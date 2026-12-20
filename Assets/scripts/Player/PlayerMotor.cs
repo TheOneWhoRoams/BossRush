@@ -17,6 +17,7 @@ public class PlayerMotor : MonoBehaviour
     [SerializeField] private float rollStaminaCost = 25f;
 
     [Header("Movement")]
+    [SerializeField] private float shootMoveSpeed = 2.5f;
     [SerializeField] private float moveSpeed = 6f;
     [SerializeField] private float rotationSpeed = 12f;
 
@@ -73,7 +74,23 @@ public class PlayerMotor : MonoBehaviour
             }
             return;
         }
+        if (_stateMachine.IsShooting)
+        {
+            Vector3 moveDir = GetCameraRelativeMoveDir();
 
+            Vector3 camForward = cameraTransform.forward;
+            camForward.y = 0f;
+            if (camForward.sqrMagnitude > 0.01f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(camForward);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
+            }
+
+            Vector3 finalVelocity = moveDir * shootMoveSpeed;
+            finalVelocity.y = _verticalVelocity;
+            _controller.Move(finalVelocity * Time.deltaTime);
+            return;
+        }
         if (_stateMachine.CanMoveXZ)
             HandleGroundMovement();
     }
