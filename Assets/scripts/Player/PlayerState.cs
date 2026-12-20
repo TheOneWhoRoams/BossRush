@@ -9,7 +9,8 @@ public enum PlayerState
     Rolling,
     Airborne,
     Staggered,
-    Attacking
+    Attacking,
+    Shooting
 }
 
 public class PlayerStateMachine : MonoBehaviour
@@ -26,6 +27,7 @@ public class PlayerStateMachine : MonoBehaviour
     public bool CanJump => CanMoveXZ;
     public bool CanRoll => CanMoveXZ;
     public bool CanAttack => CanMoveXZ || CurrentState == PlayerState.Airborne;
+    public bool IsShooting => CurrentState == PlayerState.Shooting;
 
     public void SetState(PlayerState newState)
     {

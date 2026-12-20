@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections;
 
 [RequireComponent(typeof(CharacterController))]
 [RequireComponent(typeof(ReadInput))]
@@ -7,6 +8,13 @@ public class PlayerMotor : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private Transform cameraTransform;
+    [SerializeField] private Transform visualModel;
+
+    [Header("Roll")]
+    [SerializeField] private float rollSpeed = 10f;
+    [SerializeField] private float rollDuration = 0.45f;
+    [SerializeField] private float iFrameDuration = 0.3f;
+    [SerializeField] private float rollStaminaCost = 25f;
 
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 6f;
@@ -17,6 +25,7 @@ public class PlayerMotor : MonoBehaviour
     [SerializeField] private float horizontalJumpForce = 7f;
     [SerializeField] private float gravity = -20f;
 
+    private Resources _resources;
     private CharacterController _controller;
     private ReadInput _input;
     private PlayerStateMachine _stateMachine;
@@ -26,6 +35,7 @@ public class PlayerMotor : MonoBehaviour
 
     private void Awake()
     {
+        _resources = GetComponent<Resources>();
         _controller = GetComponent<CharacterController>();
         _input = GetComponent<ReadInput>();
         _stateMachine = GetComponent<PlayerStateMachine>();
@@ -34,8 +44,17 @@ public class PlayerMotor : MonoBehaviour
             cameraTransform = Camera.main.transform;
     }
 
-    private void OnEnable() => _input.OnJumpPressed += HandleJump;
-    private void OnDisable() => _input.OnJumpPressed -= HandleJump;
+    private void OnEnable()
+    {
+        _input.OnJumpPressed += HandleJump;
+        _input.OnRollPressed += HandleRoll;
+    }
+
+    private void OnDisable()
+    {
+        _input.OnJumpPressed -= HandleJump;
+        _input.OnRollPressed -= HandleRoll;
+    }
 
     private void Update()
     {
@@ -58,7 +77,49 @@ public class PlayerMotor : MonoBehaviour
         if (_stateMachine.CanMoveXZ)
             HandleGroundMovement();
     }
+    private void HandleRoll()
+    {
+        if (!_stateMachine.CanRoll || !_controller.isGrounded || !_resources.HasStamina()) return;
 
+        Vector3 rollDir = GetCameraRelativeMoveDir();
+        if (rollDir.sqrMagnitude < 0.01f)
+            rollDir = transform.forward; // Roll forward if no WASD input
+
+        transform.rotation = Quaternion.LookRotation(rollDir);
+        StartCoroutine(RollRoutine(rollDir.normalized));
+    }
+
+    private IEnumerator RollRoutine(Vector3 rollDir)
+    {
+        _stateMachine.SetState(PlayerState.Rolling);
+        _resources.SpendStamina(rollStaminaCost);
+        _resources.IsInvulnerable = true;
+
+        float elapsed = 0f;
+        while (elapsed < rollDuration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / rollDuration);
+
+            if (elapsed >= iFrameDuration)
+                _resources.IsInvulnerable = false;
+
+            Vector3 velocity = rollDir * rollSpeed;
+            velocity.y = _verticalVelocity;
+            _controller.Move(velocity * Time.deltaTime);
+
+            if (visualModel != null)
+                visualModel.localRotation = Quaternion.Euler(360f * t, 0f, 0f);
+
+            yield return null;
+        }
+
+        _resources.IsInvulnerable = false;
+        if (visualModel != null)
+            visualModel.localRotation = Quaternion.identity;
+
+        _stateMachine.SetState(PlayerState.Idle);
+    }
     private void HandleGroundMovement()
     {
         Vector3 moveDir = GetCameraRelativeMoveDir();

@@ -136,7 +136,7 @@
                     "name": "",
                     "id": "de2b33c5-f03d-482b-bde3-490661aa603f",
                     "path": "<Keyboard>/r",
-                    "interactions": "",
+                    "interactions": "Press(behavior=2)",
                     "processors": "",
                     "groups": "",
                     "action": "Shoot",

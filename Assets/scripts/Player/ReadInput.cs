@@ -13,8 +13,9 @@ public class ReadInput : MonoBehaviour
     public event Action OnHeavyAttackPressed;
     public event Action OnShootPressed;
     public event Action OnDrinkPotionPressed;
+    public event Action OnShootReleased;
 
-   
+
     private void OnGroundMove(InputValue value)
     {
         MoveInput = value.Get<Vector2>();
@@ -66,8 +67,13 @@ public class ReadInput : MonoBehaviour
     {
         if (value.isPressed)
         {
-            Debug.Log("Shoot");
+            Debug.Log("Shoot Pressed");
             OnShootPressed?.Invoke();
+        }
+        else
+        {
+            Debug.Log("Shoot Released");
+            OnShootReleased?.Invoke();
         }
     }
 
