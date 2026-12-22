@@ -203,8 +203,10 @@ public class PlayerCombat : MonoBehaviour
         Ray ray = Camera.main.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
         if (Physics.Raycast(ray, out RaycastHit hit, rangedRange, targetLayers))
         {
-            if (hit.collider.TryGetComponent(out IDamageable target))
+            IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
+            if (target != null)
                 target.TakeDamage(rangedDamage);
+           
         }
     }
 
@@ -217,7 +219,8 @@ public class PlayerCombat : MonoBehaviour
         {
             if (col.transform.root == transform) continue;
 
-            if (col.TryGetComponent(out IDamageable target) && _hitTargets.Add(target))
+            IDamageable target = col.GetComponentInParent<IDamageable>();
+            if (target != null && _hitTargets.Add(target))
                 target.TakeDamage(dmg);
         }
     }
