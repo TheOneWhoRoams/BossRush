@@ -1,0 +1,107 @@
+using System;
+using UnityEngine;
+
+public enum PlayerState
+{
+    Idle,
+    Moving,
+    Sprinting,
+    Rolling,
+    Airborne,
+    Staggered,
+    Attacking,
+    Shooting
+}
+
+public class PlayerStateMachine : MonoBehaviour
+{
+    private PlayerState _currentState = PlayerState.Idle;
+
+    public PlayerState CurrentState
+    {
+        get { return _currentState; }
+    }
+
+    public event Action<PlayerState, PlayerState> OnStateChanged;
+
+    public bool CanMoveXZ
+    {
+        get
+        {
+            switch (_currentState)
+            {
+                case PlayerState.Idle:
+                case PlayerState.Moving:
+                case PlayerState.Sprinting:
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+    }
+
+    public bool CanJump
+    {
+        get { return CanMoveXZ; }
+    }
+
+    public bool CanRoll
+    {
+        get { return CanMoveXZ; }
+    }
+
+    public bool CanAttack
+    {
+        get
+        {
+            if (CanMoveXZ == true)
+            {
+                return true;
+            }
+
+            if (_currentState == PlayerState.Airborne)
+            {
+                return true;
+            }
+
+            return false;
+        }
+    }
+
+    public bool IsShooting
+    {
+        get { return _currentState == PlayerState.Shooting; }
+    }
+
+    public bool CanSprint(float currentStamina)
+    {
+        if (CanMoveXZ == false)
+        {
+            return false;
+        }
+
+        if (currentStamina <= 0f)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    public void SetState(PlayerState newState)
+    {
+        if (_currentState == newState)
+        {
+            return;
+        }
+
+        PlayerState previousState = _currentState;
+        _currentState = newState;
+
+        if (OnStateChanged != null)
+        {
+            OnStateChanged.Invoke(previousState, newState);
+        }
+    }
+}

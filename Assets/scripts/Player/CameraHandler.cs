@@ -12,8 +12,12 @@ public class CameraHandler : MonoBehaviour
     [SerializeField] private float aimDistance = 3f;
     [SerializeField] private float aimLerpSpeed = 10f;
 
+    private const float MinPitch = -25f;
+    private const float MaxPitch = 65f;
+
     private float _yaw;
     private float _pitch = 15f;
+
     private ReadInput _input;
     private PlayerStateMachine _stateMachine;
 
@@ -37,21 +41,66 @@ public class CameraHandler : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (target == null || _input == null) return;
+        if (target == null || _input == null)
+        {
+            return;
+        }
 
+        UpdateCameraAngles();
+        UpdateAimZoom();
+        UpdateCameraPosition();
+    }
+
+    private bool IsAiming()
+    {
+        if (_stateMachine == null)
+        {
+            return false;
+        }
+
+        return _stateMachine.IsShooting;
+    }
+
+    private void UpdateCameraAngles()
+    {
         _yaw += _input.LookInput.x * sensitivity;
         _pitch -= _input.LookInput.y * sensitivity;
-        _pitch = Mathf.Clamp(_pitch, -25f, 65f);
+        _pitch = Mathf.Clamp(_pitch, MinPitch, MaxPitch);
+    }
 
-        bool shooting = _stateMachine != null && _stateMachine.IsShooting;
-        _currentOffset = Vector3.Lerp(_currentOffset, shooting ? aimOffset : cameraOffset, aimLerpSpeed * Time.deltaTime);
-        _currentDistance = Mathf.Lerp(_currentDistance, shooting ? aimDistance : distance, aimLerpSpeed * Time.deltaTime);
+    private void UpdateAimZoom()
+    {
+        Vector3 desiredOffset;
+        float desiredDistance;
 
-        Quaternion rotation = Quaternion.Euler(_pitch, _yaw, 0f);
-        Quaternion yawOnly = Quaternion.Euler(0f, _yaw, 0f);
-        Vector3 focusPoint = target.position + (yawOnly * _currentOffset);
+        if (IsAiming() == true)
+        {
+            desiredOffset = aimOffset;
+            desiredDistance = aimDistance;
+        }
+        else
+        {
+            desiredOffset = cameraOffset;
+            desiredDistance = distance;
+        }
 
-        transform.position = focusPoint - (rotation * Vector3.forward * _currentDistance);
+        float blendStep = aimLerpSpeed * Time.deltaTime;
+        _currentOffset = Vector3.Lerp(_currentOffset, desiredOffset, blendStep);
+        _currentDistance = Mathf.Lerp(_currentDistance, desiredDistance, blendStep);
+    }
+
+    private void UpdateCameraPosition()
+    {
+        // Horizontal rotation only, so the shoulder offset stays to the player's right when looking up/down
+        Quaternion horizontalRotation = Quaternion.Euler(0f, _yaw, 0f);
+        Vector3 rotatedOffset = horizontalRotation * _currentOffset;
+        Vector3 focusPoint = target.position + rotatedOffset;
+
+        // Full rotation gives the camera's look direction; stepping backwards places the camera behind the focus point
+        Quaternion fullRotation = Quaternion.Euler(_pitch, _yaw, 0f);
+        Vector3 lookDirection = fullRotation * Vector3.forward;
+
+        transform.position = focusPoint - (lookDirection * _currentDistance);
         transform.LookAt(focusPoint);
     }
 }

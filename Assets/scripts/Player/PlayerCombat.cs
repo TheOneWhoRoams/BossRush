@@ -35,12 +35,18 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float rangedRange = 50f;
     [SerializeField] private float cubeSpinSpeed = 360f;
 
+    private const float HeavyStartAngleX = -80f;
+    private const float HeavyEndAngleX = 45f;
+    private const float ChargedCubeScaleMultiplier = 1.4f;
+    private const float CrosshairSize = 6f;
+
     private ReadInput _input;
     private PlayerStateMachine _stateMachine;
     private Resources _resources;
 
     private bool _swingRight = true;
-    private readonly HashSet<IDamageable> _hitTargets = new();
+    private readonly HashSet<IDamageable> _hitTargets = new HashSet<IDamageable>();
+    private readonly Collider[] _hitboxResults = new Collider[16];
 
     private float _chargeTimer;
     private bool _isCharged;
@@ -53,7 +59,9 @@ public class PlayerCombat : MonoBehaviour
         _resources = GetComponent<Resources>();
 
         if (blade != null)
+        {
             blade.gameObject.SetActive(false);
+        }
 
         if (chargeCube != null)
         {
@@ -80,96 +88,124 @@ public class PlayerCombat : MonoBehaviour
 
     private void Update()
     {
-        if (!_stateMachine.IsShooting) return;
+        UpdateRangedCharge();
+    }
 
-        if (!_isCharged)
+    private bool CanStartAttack()
+    {
+        if (_stateMachine.CanAttack == false)
         {
-            _chargeTimer += Time.deltaTime;
-            if (chargeCube != null)
-                chargeCube.Rotate(Vector3.up * cubeSpinSpeed * Time.deltaTime, Space.Self);
-
-            if (_chargeTimer >= chargeTime)
-            {
-                _isCharged = true;
-                if (chargeCube != null)
-                    chargeCube.localScale = _cubeBaseScale * 1.4f;
-            }
+            return false;
         }
+
+        if (_resources.HasStamina() == false)
+        {
+            return false;
+        }
+
+        return true;
     }
 
     private void HandleLightAttack()
     {
-        if (!_stateMachine.CanAttack || !_resources.HasStamina()) return;
-        StartCoroutine(LightAttackRoutine());
-    }
-
-    private IEnumerator LightAttackRoutine()
-    {
-        _stateMachine.SetState(PlayerState.Attacking);
-        _resources.SpendStamina(staminaCost);
-        _hitTargets.Clear();
-
-        float startY = _swingRight ? -swingAngle : swingAngle;
-        float endY = _swingRight ? swingAngle : -swingAngle;
-        _swingRight = !_swingRight;
-
-        Quaternion startRot = Quaternion.Euler(0f, startY, 0f);
-        Quaternion endRot = Quaternion.Euler(0f, endY, 0f);
-
-        weaponPivot.localRotation = startRot;
-        blade.gameObject.SetActive(true);
-        yield return new WaitForSeconds(windupTime);
-
-        float elapsed = 0f;
-        while (elapsed < activeTime)
+        if (CanStartAttack() == false)
         {
-            elapsed += Time.deltaTime;
-            weaponPivot.localRotation = Quaternion.Slerp(startRot, endRot, Mathf.Clamp01(elapsed / activeTime));
-            CheckHitbox(damage);
-            yield return null;
+            return;
         }
 
-        blade.gameObject.SetActive(false);
-        yield return new WaitForSeconds(recoveryTime);
-        _stateMachine.SetState(PlayerState.Idle);
+        float startAngleY;
+        float endAngleY;
+
+        if (_swingRight == true)
+        {
+            startAngleY = -swingAngle;
+            endAngleY = swingAngle;
+            _swingRight = false;
+        }
+        else
+        {
+            startAngleY = swingAngle;
+            endAngleY = -swingAngle;
+            _swingRight = true;
+        }
+
+        Quaternion startRotation = Quaternion.Euler(0f, startAngleY, 0f);
+        Quaternion endRotation = Quaternion.Euler(0f, endAngleY, 0f);
+
+        StartCoroutine(MeleeSwingRoutine(
+            damage,
+            staminaCost,
+            windupTime,
+            activeTime,
+            recoveryTime,
+            startRotation,
+            endRotation
+        ));
     }
 
     private void HandleHeavyAttack()
     {
-        if (!_stateMachine.CanAttack || !_resources.HasStamina()) return;
-        StartCoroutine(HeavyAttackRoutine());
+        if (CanStartAttack() == false)
+        {
+            return;
+        }
+
+        Quaternion startRotation = Quaternion.Euler(HeavyStartAngleX, 0f, 0f);
+        Quaternion endRotation = Quaternion.Euler(HeavyEndAngleX, 0f, 0f);
+
+        StartCoroutine(MeleeSwingRoutine(
+            heavyDamage,
+            heavyStaminaCost,
+            heavyWindup,
+            heavyActive,
+            heavyRecovery,
+            startRotation,
+            endRotation
+        ));
     }
 
-    private IEnumerator HeavyAttackRoutine()
+    private IEnumerator MeleeSwingRoutine(
+        float attackDamage,
+        float attackStaminaCost,
+        float windupDuration,
+        float activeDuration,
+        float recoveryDuration,
+        Quaternion startRotation,
+        Quaternion endRotation)
     {
         _stateMachine.SetState(PlayerState.Attacking);
-        _resources.SpendStamina(heavyStaminaCost);
+        _resources.SpendStamina(attackStaminaCost);
         _hitTargets.Clear();
 
-        Quaternion startRot = Quaternion.Euler(-80f, 0f, 0f);
-        Quaternion endRot = Quaternion.Euler(45f, 0f, 0f);
-
-        weaponPivot.localRotation = startRot;
+        weaponPivot.localRotation = startRotation;
         blade.gameObject.SetActive(true);
-        yield return new WaitForSeconds(heavyWindup);
+
+        yield return new WaitForSeconds(windupDuration);
 
         float elapsed = 0f;
-        while (elapsed < heavyActive)
+        while (elapsed < activeDuration)
         {
             elapsed += Time.deltaTime;
-            weaponPivot.localRotation = Quaternion.Slerp(startRot, endRot, Mathf.Clamp01(elapsed / heavyActive));
-            CheckHitbox(heavyDamage);
+            float progress = Mathf.Clamp01(elapsed / activeDuration);
+
+            weaponPivot.localRotation = Quaternion.Slerp(startRotation, endRotation, progress);
+            CheckHitbox(attackDamage);
+
             yield return null;
         }
 
         blade.gameObject.SetActive(false);
-        yield return new WaitForSeconds(heavyRecovery);
+
+        yield return new WaitForSeconds(recoveryDuration);
         _stateMachine.SetState(PlayerState.Idle);
     }
 
     private void HandleShootPressed()
     {
-        if (!_stateMachine.CanAttack || !_resources.HasStamina()) return;
+        if (CanStartAttack() == false)
+        {
+            return;
+        }
 
         _stateMachine.SetState(PlayerState.Shooting);
         _chargeTimer = 0f;
@@ -182,14 +218,50 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
-    private void HandleShootReleased()
+    private void UpdateRangedCharge()
     {
-        if (!_stateMachine.IsShooting) return;
+        if (_stateMachine.IsShooting == false)
+        {
+            return;
+        }
+
+        if (_isCharged == true)
+        {
+            return;
+        }
+
+        _chargeTimer += Time.deltaTime;
 
         if (chargeCube != null)
-            chargeCube.gameObject.SetActive(false);
+        {
+            float spinAmount = cubeSpinSpeed * Time.deltaTime;
+            chargeCube.Rotate(Vector3.up * spinAmount, Space.Self);
+        }
 
-        if (_isCharged)
+        if (_chargeTimer >= chargeTime)
+        {
+            _isCharged = true;
+
+            if (chargeCube != null)
+            {
+                chargeCube.localScale = _cubeBaseScale * ChargedCubeScaleMultiplier;
+            }
+        }
+    }
+
+    private void HandleShootReleased()
+    {
+        if (_stateMachine.IsShooting == false)
+        {
+            return;
+        }
+
+        if (chargeCube != null)
+        {
+            chargeCube.gameObject.SetActive(false);
+        }
+
+        if (_isCharged == true)
         {
             _resources.SpendStamina(rangedStaminaCost);
             FireRaycast();
@@ -200,34 +272,72 @@ public class PlayerCombat : MonoBehaviour
 
     private void FireRaycast()
     {
-        Ray ray = Camera.main.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-        if (Physics.Raycast(ray, out RaycastHit hit, rangedRange, targetLayers))
+        if (Camera.main == null)
         {
-            IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
-            if (target != null)
-                target.TakeDamage(rangedDamage);
-           
+            return;
+        }
+
+        Vector3 screenCenter = new Vector3(0.5f, 0.5f, 0f);
+        Ray ray = Camera.main.ViewportPointToRay(screenCenter);
+
+        RaycastHit hit;
+        bool hitSomething = Physics.Raycast(ray, out hit, rangedRange, targetLayers);
+
+        if (hitSomething == false)
+        {
+            return;
+        }
+
+        IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
+
+        if (target != null)
+        {
+            target.TakeDamage(rangedDamage);
         }
     }
 
-    private void CheckHitbox(float dmg)
+    private void CheckHitbox(float attackDamage)
     {
         Vector3 halfExtents = blade.lossyScale * 0.5f;
-        Collider[] hits = Physics.OverlapBox(blade.position, halfExtents, blade.rotation, targetLayers);
 
-        foreach (Collider col in hits)
+        // Reuses _hitboxResults instead of creating a new array every frame; hitCount tells us how many slots are valid this frame
+        int hitCount = Physics.OverlapBoxNonAlloc(blade.position, halfExtents, _hitboxResults, blade.rotation, targetLayers);
+
+        for (int i = 0; i < hitCount; i++)
         {
-            if (col.transform.root == transform) continue;
+            Collider col = _hitboxResults[i];
 
-            IDamageable target = col.GetComponentInParent<IDamageable>();
-            if (target != null && _hitTargets.Add(target))
-                target.TakeDamage(dmg);
+            bool isSelf = col.transform.root == transform;
+            if (isSelf == false)
+            {
+                IDamageable target = col.GetComponentInParent<IDamageable>();
+
+                if (target != null)
+                {
+                    bool alreadyHitThisSwing = _hitTargets.Contains(target);
+
+                    if (alreadyHitThisSwing == false)
+                    {
+                        _hitTargets.Add(target);
+                        target.TakeDamage(attackDamage);
+                    }
+                }
+            }
         }
     }
 
     private void OnGUI()
     {
-        if (!_stateMachine.IsShooting) return;
-        GUI.Box(new Rect(Screen.width * 0.5f - 3f, Screen.height * 0.5f - 3f, 6f, 6f), GUIContent.none);
+        if (_stateMachine.IsShooting == false)
+        {
+            return;
+        }
+
+        float halfSize = CrosshairSize * 0.5f;
+        float posX = (Screen.width * 0.5f) - halfSize;
+        float posY = (Screen.height * 0.5f) - halfSize;
+
+        Rect crosshairRect = new Rect(posX, posY, CrosshairSize, CrosshairSize);
+        GUI.Box(crosshairRect, GUIContent.none);
     }
 }

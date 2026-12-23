@@ -4,85 +4,141 @@ using UnityEngine.InputSystem;
 
 public class ReadInput : MonoBehaviour
 {
-    public Vector2 MoveInput { get; private set; }
-    public Vector2 LookInput { get; private set; }
+    [SerializeField] private bool logInputs = false;
+
+    private Vector2 _moveInput;
+    private Vector2 _lookInput;
+
+    public Vector2 MoveInput
+    {
+        get { return _moveInput; }
+    }
+
+    public Vector2 LookInput
+    {
+        get { return _lookInput; }
+    }
 
     public event Action OnJumpPressed;
     public event Action OnRollPressed;
     public event Action OnLightAttackPressed;
     public event Action OnHeavyAttackPressed;
     public event Action OnShootPressed;
-    public event Action OnDrinkPotionPressed;
     public event Action OnShootReleased;
-
+    public event Action OnDrinkPotionPressed;
 
     private void OnGroundMove(InputValue value)
     {
-        MoveInput = value.Get<Vector2>();
-        
+        _moveInput = value.Get<Vector2>();
     }
+
     private void OnLook(InputValue value)
     {
-        LookInput = value.Get<Vector2>();
-        
+        _lookInput = value.Get<Vector2>();
     }
 
     private void OnJump(InputValue value)
     {
-        if (value.isPressed)
+        if (value.isPressed == false)
         {
-            Debug.Log("Jump");
-            OnJumpPressed?.Invoke();
+            return;
+        }
+
+        LogInput("Jump");
+
+        if (OnJumpPressed != null)
+        {
+            OnJumpPressed.Invoke();
         }
     }
 
     private void OnRoll(InputValue value)
     {
-        if (value.isPressed)
+        if (value.isPressed == false)
         {
-            Debug.Log("Roll");
-            OnRollPressed?.Invoke();
+            return;
+        }
+
+        LogInput("Roll");
+
+        if (OnRollPressed != null)
+        {
+            OnRollPressed.Invoke();
         }
     }
 
     private void OnLAttack(InputValue value)
     {
-        if (value.isPressed)
+        if (value.isPressed == false)
         {
-            Debug.Log("Light Attack");
-            OnLightAttackPressed?.Invoke();
+            return;
+        }
+
+        LogInput("Light Attack");
+
+        if (OnLightAttackPressed != null)
+        {
+            OnLightAttackPressed.Invoke();
         }
     }
 
     private void OnHAttack(InputValue value)
     {
-        if (value.isPressed)
+        if (value.isPressed == false)
         {
-            Debug.Log("Heavy Attack");
-            OnHeavyAttackPressed?.Invoke();
+            return;
+        }
+
+        LogInput("Heavy Attack");
+
+        if (OnHeavyAttackPressed != null)
+        {
+            OnHeavyAttackPressed.Invoke();
         }
     }
 
     private void OnShoot(InputValue value)
     {
-        if (value.isPressed)
+        if (value.isPressed == true)
         {
-            Debug.Log("Shoot Pressed");
-            OnShootPressed?.Invoke();
+            LogInput("Shoot Pressed");
+
+            if (OnShootPressed != null)
+            {
+                OnShootPressed.Invoke();
+            }
         }
         else
         {
-            Debug.Log("Shoot Released");
-            OnShootReleased?.Invoke();
+            LogInput("Shoot Released");
+
+            if (OnShootReleased != null)
+            {
+                OnShootReleased.Invoke();
+            }
         }
     }
 
     private void OnDrinkPotion(InputValue value)
     {
-        if (value.isPressed)
+        if (value.isPressed == false)
         {
-            Debug.Log("Drink Potion");
-            OnDrinkPotionPressed?.Invoke();
+            return;
+        }
+
+        LogInput("Drink Potion");
+
+        if (OnDrinkPotionPressed != null)
+        {
+            OnDrinkPotionPressed.Invoke();
+        }
+    }
+
+    private void LogInput(string actionName)
+    {
+        if (logInputs == true)
+        {
+            Debug.Log(actionName);
         }
     }
 }

@@ -1,9 +1,10 @@
-using UnityEngine;
 using System.Collections;
+using UnityEngine;
 
 [RequireComponent(typeof(CharacterController))]
 [RequireComponent(typeof(ReadInput))]
 [RequireComponent(typeof(PlayerStateMachine))]
+[RequireComponent(typeof(Resources))]
 public class PlayerMotor : MonoBehaviour
 {
     [Header("References")]
@@ -26,6 +27,10 @@ public class PlayerMotor : MonoBehaviour
     [SerializeField] private float horizontalJumpForce = 7f;
     [SerializeField] private float gravity = -20f;
 
+    private const float MovementThreshold = 0.01f;
+    private const float GroundedStickVelocity = -2f;
+    private const float FullRollSpinDegrees = 360f;
+
     private Resources _resources;
     private CharacterController _controller;
     private ReadInput _input;
@@ -42,7 +47,9 @@ public class PlayerMotor : MonoBehaviour
         _stateMachine = GetComponent<PlayerStateMachine>();
 
         if (cameraTransform == null && Camera.main != null)
+        {
             cameraTransform = Camera.main.transform;
+        }
     }
 
     private void OnEnable()
@@ -63,50 +70,136 @@ public class PlayerMotor : MonoBehaviour
 
         if (_stateMachine.CurrentState == PlayerState.Airborne)
         {
-            Vector3 finalVelocity = _airVelocity;
-            finalVelocity.y = _verticalVelocity;
-            _controller.Move(finalVelocity * Time.deltaTime);
-
-            if (_controller.isGrounded && _verticalVelocity <= 0f)
-            {
-                _airVelocity = Vector3.zero;
-                _stateMachine.SetState(PlayerState.Idle);
-            }
+            HandleAirborneMovement();
             return;
         }
-        if (_stateMachine.IsShooting)
+
+        if (_stateMachine.IsShooting == true)
         {
-            Vector3 moveDir = GetCameraRelativeMoveDir();
-
-            Vector3 camForward = cameraTransform.forward;
-            camForward.y = 0f;
-            if (camForward.sqrMagnitude > 0.01f)
-            {
-                Quaternion targetRot = Quaternion.LookRotation(camForward);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
-            }
-
-            Vector3 finalVelocity = moveDir * shootMoveSpeed;
-            finalVelocity.y = _verticalVelocity;
-            _controller.Move(finalVelocity * Time.deltaTime);
+            HandleShootingMovement();
             return;
         }
-        if (_stateMachine.CanMoveXZ)
+
+        if (_stateMachine.CanMoveXZ == true)
+        {
             HandleGroundMovement();
+        }
     }
+
+    private bool CanStartRoll()
+    {
+        if (_stateMachine.CanRoll == false)
+        {
+            return false;
+        }
+
+        if (_controller.isGrounded == false)
+        {
+            return false;
+        }
+
+        if (_resources.HasStamina() == false)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool CanStartJump()
+    {
+        if (_stateMachine.CanJump == false)
+        {
+            return false;
+        }
+
+        if (_controller.isGrounded == false)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private void HandleAirborneMovement()
+    {
+        Vector3 finalVelocity = _airVelocity;
+        finalVelocity.y = _verticalVelocity;
+
+        _controller.Move(finalVelocity * Time.deltaTime);
+
+        bool hasLanded = _controller.isGrounded == true && _verticalVelocity <= 0f;
+        if (hasLanded == true)
+        {
+            _airVelocity = Vector3.zero;
+            _stateMachine.SetState(PlayerState.Idle);
+        }
+    }
+
+    private void HandleShootingMovement()
+    {
+        Vector3 moveDirection = GetCameraRelativeMoveDir();
+
+        if (cameraTransform != null)
+        {
+            Vector3 cameraForward = cameraTransform.forward;
+            cameraForward.y = 0f;
+
+            if (cameraForward.sqrMagnitude > MovementThreshold)
+            {
+                RotateTowardsDirection(cameraForward);
+            }
+        }
+
+        Vector3 finalVelocity = moveDirection * shootMoveSpeed;
+        finalVelocity.y = _verticalVelocity;
+
+        _controller.Move(finalVelocity * Time.deltaTime);
+    }
+
+    private void HandleGroundMovement()
+    {
+        Vector3 moveDirection = GetCameraRelativeMoveDir();
+        bool isMoving = moveDirection.sqrMagnitude > MovementThreshold;
+
+        if (isMoving == true)
+        {
+            _stateMachine.SetState(PlayerState.Moving);
+            RotateTowardsDirection(moveDirection);
+        }
+        else
+        {
+            _stateMachine.SetState(PlayerState.Idle);
+        }
+
+        Vector3 finalVelocity = moveDirection * moveSpeed;
+        finalVelocity.y = _verticalVelocity;
+
+        _controller.Move(finalVelocity * Time.deltaTime);
+    }
+
     private void HandleRoll()
     {
-        if (!_stateMachine.CanRoll || !_controller.isGrounded || !_resources.HasStamina()) return;
+        if (CanStartRoll() == false)
+        {
+            return;
+        }
 
-        Vector3 rollDir = GetCameraRelativeMoveDir();
-        if (rollDir.sqrMagnitude < 0.01f)
-            rollDir = transform.forward; // Roll forward if no WASD input
+        Vector3 rollDirection = GetCameraRelativeMoveDir();
 
-        transform.rotation = Quaternion.LookRotation(rollDir);
-        StartCoroutine(RollRoutine(rollDir.normalized));
+        // Roll forward if no movement keys are held
+        if (rollDirection.sqrMagnitude < MovementThreshold)
+        {
+            rollDirection = transform.forward;
+        }
+
+        rollDirection.Normalize();
+        transform.rotation = Quaternion.LookRotation(rollDirection);
+
+        StartCoroutine(RollRoutine(rollDirection));
     }
 
-    private IEnumerator RollRoutine(Vector3 rollDir)
+    private IEnumerator RollRoutine(Vector3 rollDirection)
     {
         _stateMachine.SetState(PlayerState.Rolling);
         _resources.SpendStamina(rollStaminaCost);
@@ -116,75 +209,88 @@ public class PlayerMotor : MonoBehaviour
         while (elapsed < rollDuration)
         {
             elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / rollDuration);
+            float progress = Mathf.Clamp01(elapsed / rollDuration);
 
             if (elapsed >= iFrameDuration)
+            {
                 _resources.IsInvulnerable = false;
+            }
 
-            Vector3 velocity = rollDir * rollSpeed;
+            Vector3 velocity = rollDirection * rollSpeed;
             velocity.y = _verticalVelocity;
             _controller.Move(velocity * Time.deltaTime);
 
             if (visualModel != null)
-                visualModel.localRotation = Quaternion.Euler(360f * t, 0f, 0f);
+            {
+                float spinAngleX = FullRollSpinDegrees * progress;
+                visualModel.localRotation = Quaternion.Euler(spinAngleX, 0f, 0f);
+            }
 
             yield return null;
         }
 
         _resources.IsInvulnerable = false;
+
         if (visualModel != null)
+        {
             visualModel.localRotation = Quaternion.identity;
+        }
 
         _stateMachine.SetState(PlayerState.Idle);
-    }
-    private void HandleGroundMovement()
-    {
-        Vector3 moveDir = GetCameraRelativeMoveDir();
-
-        if (moveDir.sqrMagnitude > 0.01f)
-        {
-            _stateMachine.SetState(PlayerState.Moving);
-            Quaternion targetRot = Quaternion.LookRotation(moveDir);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
-        }
-        else
-        {
-            _stateMachine.SetState(PlayerState.Idle);
-        }
-
-        Vector3 finalVelocity = moveDir * moveSpeed;
-        finalVelocity.y = _verticalVelocity;
-        _controller.Move(finalVelocity * Time.deltaTime);
     }
 
     private void HandleGravity()
     {
-        if (_controller.isGrounded && _verticalVelocity < 0f)
-            _verticalVelocity = -2f;
+        // Small downward push keeps CharacterController.isGrounded reliably snapped to the floor
+        if (_controller.isGrounded == true && _verticalVelocity < 0f)
+        {
+            _verticalVelocity = GroundedStickVelocity;
+        }
 
         _verticalVelocity += gravity * Time.deltaTime;
     }
 
     private void HandleJump()
     {
-        if (!_stateMachine.CanJump || !_controller.isGrounded) return;
+        if (CanStartJump() == false)
+        {
+            return;
+        }
 
-        Vector3 moveDir = GetCameraRelativeMoveDir();
-        _airVelocity = moveDir * horizontalJumpForce;
+        Vector3 moveDirection = GetCameraRelativeMoveDir();
+        _airVelocity = moveDirection * horizontalJumpForce;
+
+        // Standard physics formula (v = sqrt(-2 * g * h)) to reach exact jumpHeight
         _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
 
         _stateMachine.SetState(PlayerState.Airborne);
     }
 
+    private void RotateTowardsDirection(Vector3 direction)
+    {
+        Quaternion targetRotation = Quaternion.LookRotation(direction);
+        float turnStep = rotationSpeed * Time.deltaTime;
+        transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, turnStep);
+    }
+
     private Vector3 GetCameraRelativeMoveDir()
     {
-        Vector2 moveInput = _input.MoveInput;
-        Vector3 camForward = cameraTransform.forward;
-        Vector3 camRight = cameraTransform.right;
-        camForward.y = 0f;
-        camRight.y = 0f;
+        if (cameraTransform == null)
+        {
+            return Vector3.zero;
+        }
 
-        Vector3 dir = camForward.normalized * moveInput.y + camRight.normalized * moveInput.x;
-        return Vector3.ClampMagnitude(dir, 1f);
+        Vector2 moveInput = _input.MoveInput;
+
+        Vector3 cameraForward = cameraTransform.forward;
+        Vector3 cameraRight = cameraTransform.right;
+        cameraForward.y = 0f;
+        cameraRight.y = 0f;
+
+        Vector3 forwardMovement = cameraForward.normalized * moveInput.y;
+        Vector3 rightMovement = cameraRight.normalized * moveInput.x;
+        Vector3 combinedDirection = forwardMovement + rightMovement;
+
+        return Vector3.ClampMagnitude(combinedDirection, 1f);
     }
 }
