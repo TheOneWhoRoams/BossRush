@@ -2,35 +2,83 @@ using UnityEngine;
 
 public class DebugMenu : MonoBehaviour
 {
+    [SerializeField] private bool showMenu = true;
     [SerializeField] private Resources playerResources;
     [SerializeField] private PlayerStateMachine stateMachine;
-    [SerializeField] private Resources targetResources; 
+    [SerializeField] private Resources targetResources;
+
+    private const float BoxPosX = 15f;
+    private const float BoxPosY = 15f;
+    private const float BoxWidth = 240f;
+    private const float BoxHeight = 140f;
+    private const float SectionSpacing = 8f;
 
     private void Awake()
     {
-        if (playerResources == null) playerResources = GetComponent<Resources>();
-        if (stateMachine == null) stateMachine = GetComponent<PlayerStateMachine>();
+        if (playerResources == null)
+        {
+            playerResources = GetComponent<Resources>();
+        }
+
+        if (stateMachine == null)
+        {
+            stateMachine = GetComponent<PlayerStateMachine>();
+        }
     }
 
     private void OnGUI()
     {
-        GUILayout.BeginArea(new Rect(15, 15, 240, 140), GUI.skin.box);
-
-        if (stateMachine != null)
-            GUILayout.Label($"State: {stateMachine.CurrentState}");
-
-        if (playerResources != null)
+        if (showMenu == false)
         {
-            GUILayout.Label($"Player HP: {playerResources.CurrentHealth:F0}");
-            GUILayout.Label($"Player Stamina: {playerResources.CurrentStamina:F1}");
+            return;
         }
 
-        if (targetResources != null)
-        {
-            GUILayout.Space(8);
-            GUILayout.Label($"{targetResources.name} HP: {targetResources.CurrentHealth:F0}");
-        }
+        Rect menuArea = new Rect(BoxPosX, BoxPosY, BoxWidth, BoxHeight);
+        GUILayout.BeginArea(menuArea, GUI.skin.box);
+
+        DrawPlayerState();
+        DrawPlayerResources();
+        DrawTargetResources();
 
         GUILayout.EndArea();
+    }
+
+    private void DrawPlayerState()
+    {
+        if (stateMachine == null)
+        {
+            return;
+        }
+
+        string stateText = "State: " + stateMachine.CurrentState;
+        GUILayout.Label(stateText);
+    }
+
+    private void DrawPlayerResources()
+    {
+        if (playerResources == null)
+        {
+            return;
+        }
+
+        // "F0" formats a float with 0 decimal places; "F1" keeps 1 decimal place
+        string healthText = playerResources.CurrentHealth.ToString("F0");
+        string staminaText = playerResources.CurrentStamina.ToString("F1");
+
+        GUILayout.Label("Player HP: " + healthText);
+        GUILayout.Label("Player Stamina: " + staminaText);
+    }
+
+    private void DrawTargetResources()
+    {
+        if (targetResources == null)
+        {
+            return;
+        }
+
+        GUILayout.Space(SectionSpacing);
+
+        string targetHealthText = targetResources.CurrentHealth.ToString("F0");
+        GUILayout.Label(targetResources.name + " HP: " + targetHealthText);
     }
 }

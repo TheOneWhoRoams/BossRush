@@ -5,15 +5,35 @@ public class Resources : MonoBehaviour, IDamageable
 {
     [Header("Health")]
     [SerializeField] private float maxHealth = 100f;
-    public float CurrentHealth { get; private set; }
 
     [Header("Stamina")]
     [SerializeField] private float maxStamina = 100f;
     [SerializeField] private float staminaRegenRate = 25f;
     [SerializeField] private float staminaRegenDelay = 1f;
-    public float CurrentStamina { get; private set; }
-    public bool IsInvulnerable { get; set; }
+
+    [Header("Debug")]
+    [SerializeField] private bool logDamage = true;
+
+    private float _currentHealth;
+    private float _currentStamina;
+    private bool _isInvulnerable;
     private float _regenTimer;
+
+    public float CurrentHealth
+    {
+        get { return _currentHealth; }
+    }
+
+    public float CurrentStamina
+    {
+        get { return _currentStamina; }
+    }
+
+    public bool IsInvulnerable
+    {
+        get { return _isInvulnerable; }
+        set { _isInvulnerable = value; }
+    }
 
     public event Action<float, float> OnHealthChanged;   // current, max
     public event Action<float, float> OnStaminaChanged;  // current, max
@@ -21,11 +41,41 @@ public class Resources : MonoBehaviour, IDamageable
 
     private void Awake()
     {
-        CurrentHealth = maxHealth;
-        CurrentStamina = maxStamina;
+        _currentHealth = maxHealth;
+        _currentStamina = maxStamina;
     }
 
     private void Update()
+    {
+        UpdateStaminaRegen();
+    }
+
+    public bool HasStamina()
+    {
+        return _currentStamina > 0f;
+    }
+
+    public bool IsDead()
+    {
+        return _currentHealth <= 0f;
+    }
+
+    private bool CanTakeDamage()
+    {
+        if (_isInvulnerable == true)
+        {
+            return false;
+        }
+
+        if (IsDead() == true)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private void UpdateStaminaRegen()
     {
         if (_regenTimer > 0f)
         {
@@ -33,34 +83,67 @@ public class Resources : MonoBehaviour, IDamageable
             return;
         }
 
-        if (CurrentStamina < maxStamina)
+        if (_currentStamina >= maxStamina)
         {
-            CurrentStamina = Mathf.Min(maxStamina, CurrentStamina + staminaRegenRate * Time.deltaTime);
-            OnStaminaChanged?.Invoke(CurrentStamina, maxStamina);
+            return;
+        }
+
+        float regenAmount = staminaRegenRate * Time.deltaTime;
+        _currentStamina = _currentStamina + regenAmount;
+
+        if (_currentStamina > maxStamina)
+        {
+            _currentStamina = maxStamina;
+        }
+
+        if (OnStaminaChanged != null)
+        {
+            OnStaminaChanged.Invoke(_currentStamina, maxStamina);
         }
     }
 
     public void TakeDamage(float amount)
     {
-        if (IsInvulnerable || CurrentHealth <= 0f) return;
-        if (CurrentHealth <= 0f) return;
+        if (CanTakeDamage() == false)
+        {
+            return;
+        }
 
-        CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
-        Debug.Log($"{gameObject.name} took {amount} damage. HP: {CurrentHealth}/{maxHealth}");
-        OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
+        _currentHealth = _currentHealth - amount;
 
-        if (CurrentHealth <= 0f)
-            OnDied?.Invoke();
+        if (_currentHealth < 0f)
+        {
+            _currentHealth = 0f;
+        }
+
+        if (logDamage == true)
+        {
+            Debug.Log(gameObject.name + " took " + amount + " damage. HP: " + _currentHealth + "/" + maxHealth);
+        }
+
+        if (OnHealthChanged != null)
+        {
+            OnHealthChanged.Invoke(_currentHealth, maxHealth);
+        }
+
+        if (IsDead() == true)
+        {
+            if (OnDied != null)
+            {
+                OnDied.Invoke();
+            }
+        }
     }
-
-    public bool HasStamina() => CurrentStamina > 0f;
-
-
 
     public void SpendStamina(float amount)
     {
-        CurrentStamina -= amount;
+        // Intentionally allowed to go negative (Soulslike stamina debt) so actions work with a sliver of stamina left
+        _currentStamina = _currentStamina - amount;
         _regenTimer = staminaRegenDelay;
-        OnStaminaChanged?.Invoke(CurrentStamina, maxStamina);
+
+        if (OnStaminaChanged != null)
+        {
+            OnStaminaChanged.Invoke(_currentStamina, maxStamina);
+        }
     }
 }
