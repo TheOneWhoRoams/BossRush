@@ -11,6 +11,9 @@ public class Resources : MonoBehaviour, IDamageable
     [SerializeField] private float staminaRegenRate = 25f;
     [SerializeField] private float staminaRegenDelay = 1f;
 
+    [Header("Misc")]
+    [SerializeField] private float flaskCount = 5f;
+
     [Header("Debug")]
     [SerializeField] private bool logDamage = true;
 
@@ -134,7 +137,15 @@ public class Resources : MonoBehaviour, IDamageable
             }
         }
     }
+    public void RestoreHealth(float amount)
+    {
+        _currentHealth += amount;
 
+        if (OnHealthChanged != null)
+        {
+            OnHealthChanged.Invoke(_currentHealth, maxHealth);
+        }
+    }
     public void SpendStamina(float amount)
     {
         // Intentionally allowed to go negative (Soulslike stamina debt) so actions work with a sliver of stamina left

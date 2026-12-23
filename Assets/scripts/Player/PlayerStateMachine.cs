@@ -10,7 +10,8 @@ public enum PlayerState
     Airborne,
     Staggered,
     Attacking,
-    Shooting
+    Shooting,
+    Healing
 }
 
 public class PlayerStateMachine : MonoBehaviour
