@@ -19,6 +19,7 @@ public class PlayerMotor : MonoBehaviour
 
     [Header("Movement")]
     [SerializeField] private float shootMoveSpeed = 2.5f;
+    [SerializeField] private float healMoveSpeed = 2.8f;
     [SerializeField] private float moveSpeed = 6f;
     [SerializeField] private float rotationSpeed = 12f;
 
@@ -79,13 +80,32 @@ public class PlayerMotor : MonoBehaviour
             HandleShootingMovement();
             return;
         }
+        if (_stateMachine.IsHealing == true)
+        {
+            HandleHealingMovement();
+            return;
+        }
 
         if (_stateMachine.CanMoveXZ == true)
         {
             HandleGroundMovement();
         }
     }
+    private void HandleHealingMovement()
+    {
+        Vector3 moveDirection = GetCameraRelativeMoveDir();
+        bool isMoving = moveDirection.sqrMagnitude > MovementThreshold;
 
+        if (isMoving == true)
+        {
+            RotateTowardsDirection(moveDirection);
+        }
+
+        Vector3 finalVelocity = moveDirection * healMoveSpeed;
+        finalVelocity.y = _verticalVelocity;
+
+        _controller.Move(finalVelocity * Time.deltaTime);
+    }
     private bool CanStartRoll()
     {
         if (_stateMachine.CanRoll == false)

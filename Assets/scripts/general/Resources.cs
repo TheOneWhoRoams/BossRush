@@ -13,11 +13,13 @@ public class Resources : MonoBehaviour, IDamageable
 
     [Header("Misc")]
     [SerializeField] private float flaskCount = 5f;
+    [SerializeField] private float flaskRestoreAmount = 40f;
 
     [Header("Debug")]
     [SerializeField] private bool logDamage = true;
 
     private float _currentHealth;
+    private float _currentFlasks;
     private float _currentStamina;
     private bool _isInvulnerable;
     private float _regenTimer;
@@ -25,6 +27,10 @@ public class Resources : MonoBehaviour, IDamageable
     public float CurrentHealth
     {
         get { return _currentHealth; }
+    }
+    public float CurrentFlasks
+    {
+        get { return _currentFlasks; }
     }
 
     public float CurrentStamina
@@ -44,6 +50,7 @@ public class Resources : MonoBehaviour, IDamageable
 
     private void Awake()
     {
+        _currentFlasks = flaskCount;
         _currentHealth = maxHealth;
         _currentStamina = maxStamina;
     }
@@ -137,9 +144,24 @@ public class Resources : MonoBehaviour, IDamageable
             }
         }
     }
-    public void RestoreHealth(float amount)
+    public void Heal(float amount)
     {
-        _currentHealth += amount;
+        if (IsDead() == true)
+        {
+            return;
+        }
+
+        _currentHealth = _currentHealth + amount;
+
+        if (_currentHealth > maxHealth)
+        {
+            _currentHealth = maxHealth;
+        }
+
+        if (logDamage == true)
+        {
+            Debug.Log(gameObject.name + " healed for " + amount + ". HP: " + _currentHealth + "/" + maxHealth);
+        }
 
         if (OnHealthChanged != null)
         {

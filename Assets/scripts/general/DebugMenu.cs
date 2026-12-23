@@ -5,12 +5,13 @@ public class DebugMenu : MonoBehaviour
     [SerializeField] private bool showMenu = true;
     [SerializeField] private Resources playerResources;
     [SerializeField] private PlayerStateMachine stateMachine;
+    [SerializeField] private PlayerHealing playerHealing;
     [SerializeField] private Resources targetResources;
 
     private const float BoxPosX = 15f;
     private const float BoxPosY = 15f;
     private const float BoxWidth = 240f;
-    private const float BoxHeight = 140f;
+    private const float BoxHeight = 165f;
     private const float SectionSpacing = 8f;
 
     private void Awake()
@@ -23,6 +24,11 @@ public class DebugMenu : MonoBehaviour
         if (stateMachine == null)
         {
             stateMachine = GetComponent<PlayerStateMachine>();
+        }
+
+        if (playerHealing == null)
+        {
+            playerHealing = GetComponent<PlayerHealing>();
         }
     }
 
@@ -38,6 +44,7 @@ public class DebugMenu : MonoBehaviour
 
         DrawPlayerState();
         DrawPlayerResources();
+        DrawPlayerFlasks();
         DrawTargetResources();
 
         GUILayout.EndArea();
@@ -67,6 +74,17 @@ public class DebugMenu : MonoBehaviour
 
         GUILayout.Label("Player HP: " + healthText);
         GUILayout.Label("Player Stamina: " + staminaText);
+    }
+
+    private void DrawPlayerFlasks()
+    {
+        if (playerHealing == null)
+        {
+            return;
+        }
+
+        string flaskText = playerHealing.CurrentFlasks.ToString();
+        GUILayout.Label("Player Flasks: " + flaskText);
     }
 
     private void DrawTargetResources()

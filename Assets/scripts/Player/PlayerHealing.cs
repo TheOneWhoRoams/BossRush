@@ -1,0 +1,110 @@
+using System.Collections;
+using UnityEngine;
+
+[RequireComponent(typeof(ReadInput))]
+[RequireComponent(typeof(PlayerStateMachine))]
+[RequireComponent(typeof(Resources))]
+public class PlayerHealing : MonoBehaviour
+{
+    [Header("Visuals")]
+    [SerializeField] private Transform flaskVisual;
+
+    [Header("Healing Stats")]
+    [SerializeField] private float healAmount = 40f;
+    [SerializeField] private int maxFlasks = 3;
+    [SerializeField] private float healDuration = 1.5f;
+    [SerializeField] private float healDelay = 0.7f;
+
+    private ReadInput _input;
+    private PlayerStateMachine _stateMachine;
+    private Resources _resources;
+
+    private int _currentFlasks;
+
+    public int CurrentFlasks
+    {
+        get { return _currentFlasks; }
+    }
+
+    private void Awake()
+    {
+        _input = GetComponent<ReadInput>();
+        _stateMachine = GetComponent<PlayerStateMachine>();
+        _resources = GetComponent<Resources>();
+
+        _currentFlasks = maxFlasks;
+
+        if (flaskVisual != null)
+        {
+            flaskVisual.gameObject.SetActive(false);
+        }
+    }
+
+    private void OnEnable()
+    {
+        _input.OnDrinkPotionPressed += HandleFlaskPressed;
+    }
+
+    private void OnDisable()
+    {
+        _input.OnDrinkPotionPressed -= HandleFlaskPressed;
+    }
+
+    private bool CanStartHeal()
+    {
+        if (_stateMachine.CanHeal == false)
+        {
+            return false;
+        }
+
+        if (_resources.CurrentHealth <= 0f)
+        {
+            return false;
+        }
+
+        if (_currentFlasks <= 0)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private void HandleFlaskPressed()
+    {
+        if (CanStartHeal() == false)
+        {
+            return;
+        }
+
+        StartCoroutine(HealRoutine());
+    }
+
+    private IEnumerator HealRoutine()
+    {
+        _stateMachine.SetState(PlayerState.Healing);
+        _currentFlasks = _currentFlasks - 1;
+
+        if (flaskVisual != null)
+        {
+            flaskVisual.gameObject.SetActive(true);
+        }
+
+        yield return new WaitForSeconds(healDelay);
+
+        _resources.Heal(healAmount);
+
+        float remainingTime = healDuration - healDelay;
+        if (remainingTime > 0f)
+        {
+            yield return new WaitForSeconds(remainingTime);
+        }
+
+        if (flaskVisual != null)
+        {
+            flaskVisual.gameObject.SetActive(false);
+        }
+
+        _stateMachine.SetState(PlayerState.Idle);
+    }
+}
