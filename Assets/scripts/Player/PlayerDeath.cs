@@ -12,6 +12,7 @@ public class PlayerDeath : MonoBehaviour
 
     [Header("Respawn Timing")]
     [SerializeField] private float respawnDelay = 2f;
+    [SerializeField] private bool respawnSelf = false;
 
     [Header("Shatter Animation")]
     [SerializeField] private int shatterPieceCount = 16;
@@ -127,8 +128,12 @@ public class PlayerDeath : MonoBehaviour
         }
 
         HideAllShards();
-        RespawnPlayer();
-        _isHandlingDeath = false;
+
+        if (respawnSelf == true)
+        {
+            RespawnPlayer();
+            _isHandlingDeath = false;
+        }
     }
 
     private void RespawnPlayer()

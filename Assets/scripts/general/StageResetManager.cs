@@ -1,0 +1,76 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public class StageResetManager : MonoBehaviour
+{
+    [Header("Watched Entities")]
+    [SerializeField] private Resources playerResources;
+    [SerializeField] private Resources bossResources;
+
+    [Header("Reset Timing")]
+    [SerializeField] private float resetDelay = 2.5f;
+
+    private bool _isResetting;
+
+    private void OnEnable()
+    {
+        if (playerResources != null)
+        {
+            playerResources.OnDied += HandleEntityDied;
+        }
+
+        if (bossResources != null)
+        {
+            bossResources.OnDied += HandleEntityDied;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (playerResources != null)
+        {
+            playerResources.OnDied -= HandleEntityDied;
+        }
+
+        if (bossResources != null)
+        {
+            bossResources.OnDied -= HandleEntityDied;
+        }
+    }
+
+    private void HandleEntityDied()
+    {
+        if (_isResetting == true)
+        {
+            return;
+        }
+
+        _isResetting = true;
+        StartCoroutine(ResetStageRoutine());
+    }
+
+    private IEnumerator ResetStageRoutine()
+    {
+        if (resetDelay > 0f)
+        {
+            yield return new WaitForSeconds(resetDelay);
+        }
+
+        ReloadActiveScene();
+    }
+
+    private void ReloadActiveScene()
+    {
+        Scene activeScene = SceneManager.GetActiveScene();
+
+        if (activeScene.buildIndex >= 0)
+        {
+            SceneManager.LoadScene(activeScene.buildIndex);
+        }
+        else
+        {
+            SceneManager.LoadScene(activeScene.name);
+        }
+    }
+}
