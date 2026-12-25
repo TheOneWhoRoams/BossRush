@@ -7,11 +7,18 @@ using UnityEngine;
 public class BossBlueprintStorage
 {
     public const string BlueprintExtension = ".bossrush";
-    private const string BlueprintsFolderName = "BossBlueprints";
+    private const string BlueprintsFolderName = "BossRush";
     private const string FallbackFileName = "untitled_boss";
 
     public string GetBlueprintsDirectory()
     {
+        string documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+
+        if (string.IsNullOrWhiteSpace(documentsPath) == false)
+        {
+            return Path.Combine(documentsPath, BlueprintsFolderName);
+        }
+
         return Path.Combine(Application.persistentDataPath, BlueprintsFolderName);
     }
 

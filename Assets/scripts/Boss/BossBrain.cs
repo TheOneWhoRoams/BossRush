@@ -217,6 +217,13 @@ public class BossBrain : MonoBehaviour
 
     private void LoadInitialBlueprint()
     {
+        BossSession activeSession = BossSession.Instance;
+        if (activeSession != null && activeSession.HasCustomBlueprint == true)
+        {
+            LoadBlueprint(activeSession.ActiveBlueprint);
+            return;
+        }
+
         bool hasValidDefault = false;
         if (defaultBlueprint != null && defaultBlueprint.rules != null)
         {

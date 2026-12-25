@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -58,8 +59,9 @@ public class BossBuilderController : MonoBehaviour
         CreateProceduralAssets();
         EnsureEventSystem();
         BuildBuilderCanvas();
+        Canvas.ForceUpdateCanvases();
+        LoadPendingBlueprintIfAny();
         UpdateThreatSummary();
-        SetStatus("Click '+ Add Node' in the top bar, then click anywhere on the blueprint to place a rule.");
     }
 
     private void Start()
@@ -155,7 +157,11 @@ public class BossBuilderController : MonoBehaviour
 
         if (saved == true)
         {
-            SetStatus("Saved " + _workingBlueprint.rules.Count.ToString() + " rule(s) to: " + savedPath);
+            string savedFileName = Path.GetFileName(savedPath);
+            BossSession session = BossSession.GetOrCreate();
+            session.SetActiveBlueprint(_workingBlueprint, savedFileName);
+
+            SetStatus("Saved & loaded " + savedFileName + " (" + _workingBlueprint.rules.Count.ToString() + " rule(s)) in " + _storage.GetBlueprintsDirectory());
         }
         else
         {
@@ -384,6 +390,58 @@ public class BossBuilderController : MonoBehaviour
         data.maxThreatBudget = defaultMaxThreatBudget;
         data.rules = new List<BossRuleData>();
         return data;
+    }
+
+    private void LoadPendingBlueprintIfAny()
+    {
+        BossSession session = BossSession.Instance;
+        if (session == null)
+        {
+            SetStatus("Click '+ Add Node' in the top bar, then click anywhere on the blueprint to place a rule.");
+            return;
+        }
+
+        BossBlueprintData pendingBlueprint = session.ConsumePendingEditBlueprint();
+        if (pendingBlueprint == null)
+        {
+            SetStatus("Click '+ Add Node' in the top bar, then click anywhere on the blueprint to place a rule.");
+            return;
+        }
+
+        _workingBlueprint = pendingBlueprint;
+
+        if (_workingBlueprint.maxThreatBudget <= 0)
+        {
+            _workingBlueprint.maxThreatBudget = defaultMaxThreatBudget;
+        }
+
+        if (_nameInputField != null)
+        {
+            _nameInputField.text = _workingBlueprint.blueprintName;
+        }
+
+        if (_workingBlueprint.rules != null)
+        {
+            for (int i = 0; i < _workingBlueprint.rules.Count; i++)
+            {
+                BossRuleData rule = _workingBlueprint.rules[i];
+                if (rule == null)
+                {
+                    continue;
+                }
+
+                if (string.IsNullOrEmpty(rule.nodeId) == true)
+                {
+                    rule.nodeId = "node_" + _nextNodeNumber.ToString();
+                }
+
+                _nextNodeNumber = _nextNodeNumber + 1;
+                SpawnNodeView(rule);
+            }
+        }
+
+        SyncPriorityOrder();
+        SetStatus("Editing " + _workingBlueprint.blueprintName + " (" + _nodeViews.Count.ToString() + " rule(s) restored).");
     }
 
     private void EnsureEventSystem()
