@@ -85,6 +85,11 @@ public class PlayerStateMachine : MonoBehaviour
         get { return CanMoveXZ; }
     }
 
+    public bool IsStaggered
+    {
+        get { return _currentState == PlayerState.Staggered; }
+    }
+
     public bool IsDead
     {
         get { return _currentState == PlayerState.Dead; }
@@ -112,6 +117,11 @@ public class PlayerStateMachine : MonoBehaviour
             return;
         }
 
+        if (_currentState == PlayerState.Staggered && newState != PlayerState.Dead)
+        {
+            return;
+        }
+
         if (_currentState == newState)
         {
             return;
@@ -123,6 +133,33 @@ public class PlayerStateMachine : MonoBehaviour
         if (OnStateChanged != null)
         {
             OnStateChanged.Invoke(previousState, newState);
+        }
+    }
+
+    public void EndStagger(bool isGrounded)
+    {
+        if (_currentState != PlayerState.Staggered)
+        {
+            return;
+        }
+
+        PlayerState previousState = _currentState;
+        PlayerState nextState;
+
+        if (isGrounded == true)
+        {
+            nextState = PlayerState.Idle;
+        }
+        else
+        {
+            nextState = PlayerState.Airborne;
+        }
+
+        _currentState = nextState;
+
+        if (OnStateChanged != null)
+        {
+            OnStateChanged.Invoke(previousState, nextState);
         }
     }
 

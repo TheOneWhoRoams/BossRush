@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public class BossRuleCompiler
+{
+    public delegate ICondition ConditionCreator(BossRuleData ruleData);
+    public delegate IBossCommand CommandCreator(BossRuleData ruleData);
+
+    private readonly Dictionary<BossConditionType, ConditionCreator> _conditionCreators;
+    private readonly Dictionary<BossCommandType, CommandCreator> _commandCreators;
+
+    public BossRuleCompiler()
+    {
+        _conditionCreators = new Dictionary<BossConditionType, ConditionCreator>();
+        _commandCreators = new Dictionary<BossCommandType, CommandCreator>();
+
+        RegisterDefaultConditions();
+        RegisterDefaultCommands();
+    }
+
+    public void RegisterCondition(BossConditionType conditionType, ConditionCreator creator)
+    {
+        if (creator == null)
+        {
+            return;
+        }
+
+        _conditionCreators[conditionType] = creator;
+    }
+
+    public void RegisterCommand(BossCommandType commandType, CommandCreator creator)
+    {
+        if (creator == null)
+        {
+            return;
+        }
+
+        _commandCreators[commandType] = creator;
+    }
+
+    public List<ConditionalCommand> Compile(BossBlueprintData blueprint)
+    {
+        List<ConditionalCommand> compiledCommands = new List<ConditionalCommand>();
+
+        if (blueprint == null)
+        {
+            return compiledCommands;
+        }
+
+        if (blueprint.rules == null)
+        {
+            return compiledCommands;
+        }
+
+        for (int i = 0; i < blueprint.rules.Count; i++)
+        {
+            BossRuleData ruleData = blueprint.rules[i];
+            ConditionalCommand compiledRule = CompileSingleRule(ruleData, i);
+
+            if (compiledRule != null)
+            {
+                compiledCommands.Add(compiledRule);
+            }
+        }
+
+        return compiledCommands;
+    }
+
+    private ConditionalCommand CompileSingleRule(BossRuleData ruleData, int ruleIndex)
+    {
+        if (ruleData == null)
+        {
+            return null;
+        }
+
+        ConditionCreator conditionCreator;
+        bool hasConditionCreator = _conditionCreators.TryGetValue(ruleData.conditionType, out conditionCreator);
+        if (hasConditionCreator == false || conditionCreator == null)
+        {
+            Debug.LogWarning("BossRuleCompiler: No condition registered for " + ruleData.conditionType.ToString() + " at rule index " + ruleIndex.ToString() + ".");
+            return null;
+        }
+
+        CommandCreator commandCreator;
+        bool hasCommandCreator = _commandCreators.TryGetValue(ruleData.commandType, out commandCreator);
+        if (hasCommandCreator == false || commandCreator == null)
+        {
+            Debug.LogWarning("BossRuleCompiler: No command registered for " + ruleData.commandType.ToString() + " at rule index " + ruleIndex.ToString() + ".");
+            return null;
+        }
+
+        ICondition condition = conditionCreator(ruleData);
+        IBossCommand command = commandCreator(ruleData);
+
+        if (condition == null || command == null)
+        {
+            return null;
+        }
+
+        return new ConditionalCommand(condition, command, ruleData.cooldownDuration);
+    }
+
+    private void RegisterDefaultConditions()
+    {
+        RegisterCondition(BossConditionType.PlayerDistanceLessThan, CreatePlayerDistanceLessThanCondition);
+    }
+
+    private void RegisterDefaultCommands()
+    {
+        RegisterCommand(BossCommandType.RadialShockwave, CreateRadialShockwaveCommand);
+    }
+
+    private ICondition CreatePlayerDistanceLessThanCondition(BossRuleData ruleData)
+    {
+        return new PlayerDistanceLessThanCondition(ruleData.conditionThreshold);
+    }
+
+    private IBossCommand CreateRadialShockwaveCommand(BossRuleData ruleData)
+    {
+        return new RadialShockwaveCommand(
+            ruleData.windupDuration,
+            ruleData.recoveryDuration,
+            ruleData.damage,
+            ruleData.radius,
+            ruleData.poiseDamage,
+            ruleData.knockbackForce,
+            ruleData.knockbackUpwardForce
+        );
+    }
+}

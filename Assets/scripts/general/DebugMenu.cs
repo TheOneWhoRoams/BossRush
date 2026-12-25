@@ -11,7 +11,7 @@ public class DebugMenu : MonoBehaviour
     private const float BoxPosX = 15f;
     private const float BoxPosY = 15f;
     private const float BoxWidth = 240f;
-    private const float BoxHeight = 165f;
+    private const float BoxHeight = 195f;
     private const float SectionSpacing = 8f;
 
     private void Awake()
@@ -71,9 +71,11 @@ public class DebugMenu : MonoBehaviour
         // "F0" formats a float with 0 decimal places; "F1" keeps 1 decimal place
         string healthText = playerResources.CurrentHealth.ToString("F0");
         string staminaText = playerResources.CurrentStamina.ToString("F1");
+        string poiseText = playerResources.CurrentPoise.ToString("F0");
 
         GUILayout.Label("Player HP: " + healthText);
         GUILayout.Label("Player Stamina: " + staminaText);
+        GUILayout.Label("Player Poise: " + poiseText);
     }
 
     private void DrawPlayerFlasks()

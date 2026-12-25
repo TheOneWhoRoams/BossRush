@@ -7,6 +7,7 @@ public class StageResetManager : MonoBehaviour
     [Header("Watched Entities")]
     [SerializeField] private Resources playerResources;
     [SerializeField] private Resources bossResources;
+    [SerializeField] private BossBrain bossBrain;
 
     [Header("Reset Timing")]
     [SerializeField] private float resetDelay = 2.5f;
@@ -41,6 +42,11 @@ public class StageResetManager : MonoBehaviour
 
     private void HandleEntityDied()
     {
+        if (bossBrain != null)
+        {
+            bossBrain.StopAndReset();
+        }
+
         if (_isResetting == true)
         {
             return;

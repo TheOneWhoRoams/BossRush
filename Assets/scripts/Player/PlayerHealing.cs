@@ -44,12 +44,14 @@ public class PlayerHealing : MonoBehaviour
     {
         _input.OnDrinkPotionPressed += HandleFlaskPressed;
         _resources.OnDied += HandleDied;
+        _stateMachine.OnStateChanged += HandleStateChanged;
     }
 
     private void OnDisable()
     {
         _input.OnDrinkPotionPressed -= HandleFlaskPressed;
         _resources.OnDied -= HandleDied;
+        _stateMachine.OnStateChanged -= HandleStateChanged;
     }
 
     public void ResetFlasks()
@@ -63,7 +65,20 @@ public class PlayerHealing : MonoBehaviour
         }
     }
 
+    private void HandleStateChanged(PlayerState previousState, PlayerState newState)
+    {
+        if (newState == PlayerState.Staggered)
+        {
+            InterruptHealing();
+        }
+    }
+
     private void HandleDied()
+    {
+        InterruptHealing();
+    }
+
+    private void InterruptHealing()
     {
         StopAllCoroutines();
 

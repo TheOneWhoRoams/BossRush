@@ -28,6 +28,12 @@ public class PlayerMotor : MonoBehaviour
     [SerializeField] private float horizontalJumpForce = 7f;
     [SerializeField] private float gravity = -20f;
 
+    [Header("Stagger & Knockback")]
+    [SerializeField] private float staggerDuration = 1.2f;
+    [SerializeField] private float knockbackGroundDrag = 28f;
+    [SerializeField] private float knockbackAirDrag = 2f;
+    [SerializeField] private Color staggerTintColor = Color.red;
+
     private const float MovementThreshold = 0.01f;
     private const float GroundedStickVelocity = -2f;
     private const float FullRollSpinDegrees = 360f;
@@ -38,7 +44,13 @@ public class PlayerMotor : MonoBehaviour
     private PlayerStateMachine _stateMachine;
 
     private Vector3 _airVelocity;
+    private Vector3 _knockbackVelocity;
     private float _verticalVelocity;
+
+    private Renderer[] _visualRenderers;
+    private MaterialPropertyBlock _staggerPropertyBlock;
+    private int _baseColorPropertyId;
+    private int _legacyColorPropertyId;
 
     private void Awake()
     {
@@ -51,6 +63,8 @@ public class PlayerMotor : MonoBehaviour
         {
             cameraTransform = Camera.main.transform;
         }
+
+        InitializeStaggerVisuals();
     }
 
     private void OnEnable()
@@ -58,6 +72,7 @@ public class PlayerMotor : MonoBehaviour
         _input.OnJumpPressed += HandleJump;
         _input.OnRollPressed += HandleRoll;
         _resources.OnDied += HandleDied;
+        _resources.OnPoiseBroken += HandlePoiseBroken;
     }
 
     private void OnDisable()
@@ -65,6 +80,10 @@ public class PlayerMotor : MonoBehaviour
         _input.OnJumpPressed -= HandleJump;
         _input.OnRollPressed -= HandleRoll;
         _resources.OnDied -= HandleDied;
+        _resources.OnPoiseBroken -= HandlePoiseBroken;
+
+        _knockbackVelocity = Vector3.zero;
+        ClearStaggerVisual();
     }
 
     private void Update()
@@ -75,6 +94,12 @@ public class PlayerMotor : MonoBehaviour
         }
 
         HandleGravity();
+
+        if (_stateMachine.IsStaggered == true)
+        {
+            HandleStaggerMovement();
+            return;
+        }
 
         if (_stateMachine.CurrentState == PlayerState.Airborne)
         {
@@ -98,12 +123,171 @@ public class PlayerMotor : MonoBehaviour
             HandleGroundMovement();
         }
     }
+
+    public void ApplyKnockback(Vector3 horizontalDirection, float horizontalForce, float upwardForce)
+    {
+        if (_stateMachine.IsDead == true)
+        {
+            return;
+        }
+
+        if (_resources.CanTakeDamage() == false)
+        {
+            return;
+        }
+
+        Vector3 flatDirection = horizontalDirection;
+        flatDirection.y = 0f;
+
+        if (flatDirection.sqrMagnitude < MovementThreshold)
+        {
+            flatDirection = -transform.forward;
+            flatDirection.y = 0f;
+        }
+
+        if (flatDirection.sqrMagnitude >= MovementThreshold)
+        {
+            flatDirection.Normalize();
+        }
+
+        if (horizontalForce < 0f)
+        {
+            horizontalForce = 0f;
+        }
+
+        _knockbackVelocity = flatDirection * horizontalForce;
+
+        if (upwardForce > 0f)
+        {
+            _verticalVelocity = upwardForce;
+        }
+    }
+
+    private void HandlePoiseBroken()
+    {
+        if (_stateMachine.IsDead == true)
+        {
+            return;
+        }
+
+        StopAllCoroutines();
+        _airVelocity = Vector3.zero;
+        _resources.IsInvulnerable = false;
+
+        if (visualModel != null)
+        {
+            visualModel.localRotation = Quaternion.identity;
+        }
+
+        _stateMachine.SetState(PlayerState.Staggered);
+        ApplyStaggerVisual();
+        StartCoroutine(StaggerRoutine());
+    }
+
+    private IEnumerator StaggerRoutine()
+    {
+        float duration = staggerDuration;
+        if (duration < 0f)
+        {
+            duration = 0f;
+        }
+
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed = elapsed + Time.deltaTime;
+            yield return null;
+        }
+
+        ClearStaggerVisual();
+        _knockbackVelocity = Vector3.zero;
+        _resources.RestorePoise();
+        _stateMachine.EndStagger(_controller.isGrounded);
+    }
+
+    private void HandleStaggerMovement()
+    {
+        Vector3 finalVelocity = _knockbackVelocity;
+        finalVelocity.y = _verticalVelocity;
+
+        _controller.Move(finalVelocity * Time.deltaTime);
+
+        float drag;
+        bool isOnGround = _controller.isGrounded == true && _verticalVelocity <= 0f;
+        if (isOnGround == true)
+        {
+            drag = knockbackGroundDrag;
+        }
+        else
+        {
+            drag = knockbackAirDrag;
+        }
+
+        _knockbackVelocity = Vector3.MoveTowards(_knockbackVelocity, Vector3.zero, drag * Time.deltaTime);
+    }
+
+    private void InitializeStaggerVisuals()
+    {
+        _staggerPropertyBlock = new MaterialPropertyBlock();
+        _baseColorPropertyId = Shader.PropertyToID("_BaseColor");
+        _legacyColorPropertyId = Shader.PropertyToID("_Color");
+
+        if (visualModel != null)
+        {
+            _visualRenderers = visualModel.GetComponentsInChildren<Renderer>(true);
+        }
+        else
+        {
+            _visualRenderers = new Renderer[0];
+        }
+    }
+
+    private void ApplyStaggerVisual()
+    {
+        if (_visualRenderers == null || _staggerPropertyBlock == null)
+        {
+            return;
+        }
+
+        _staggerPropertyBlock.Clear();
+        _staggerPropertyBlock.SetColor(_baseColorPropertyId, staggerTintColor);
+        _staggerPropertyBlock.SetColor(_legacyColorPropertyId, staggerTintColor);
+
+        for (int i = 0; i < _visualRenderers.Length; i++)
+        {
+            Renderer currentRenderer = _visualRenderers[i];
+            if (currentRenderer != null)
+            {
+                currentRenderer.SetPropertyBlock(_staggerPropertyBlock);
+            }
+        }
+    }
+
+    private void ClearStaggerVisual()
+    {
+        if (_visualRenderers == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _visualRenderers.Length; i++)
+        {
+            Renderer currentRenderer = _visualRenderers[i];
+            if (currentRenderer != null)
+            {
+                currentRenderer.SetPropertyBlock(null);
+            }
+        }
+    }
+
     private void HandleDied()
     {
         StopAllCoroutines();
         _airVelocity = Vector3.zero;
+        _knockbackVelocity = Vector3.zero;
         _verticalVelocity = 0f;
         _resources.IsInvulnerable = false;
+        ClearStaggerVisual();
 
         if (visualModel != null)
         {

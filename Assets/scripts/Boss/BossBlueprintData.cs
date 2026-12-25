@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+
+public enum BossConditionType
+{
+    PlayerDistanceLessThan = 0
+}
+
+public enum BossCommandType
+{
+    RadialShockwave = 0
+}
+
+[Serializable]
+public class BossRuleData
+{
+    public BossConditionType conditionType = BossConditionType.PlayerDistanceLessThan;
+    public float conditionThreshold = 12f;
+    public BossCommandType commandType = BossCommandType.RadialShockwave;
+    public float windupDuration = 1.2f;
+    public float recoveryDuration = 1.0f;
+    public float cooldownDuration = 4.0f;
+    public float damage = 25f;
+    public float radius = 10f;
+    public float poiseDamage = 100f;
+    public float knockbackForce = 18f;
+    public float knockbackUpwardForce = 6f;
+    public int threatCost = 10;
+}
+
+[Serializable]
+public class BossBlueprintData
+{
+    public string blueprintName = "Default_Boss_Blueprint";
+    public int maxThreatBudget = 100;
+    public List<BossRuleData> rules = new List<BossRuleData>();
+
+    public int CalculateTotalThreatCost()
+    {
+        if (rules == null)
+        {
+            return 0;
+        }
+
+        int totalCost = 0;
+
+        for (int i = 0; i < rules.Count; i++)
+        {
+            BossRuleData currentRule = rules[i];
+            if (currentRule == null)
+            {
+                continue;
+            }
+
+            if (currentRule.threatCost > 0)
+            {
+                totalCost = totalCost + currentRule.threatCost;
+            }
+        }
+
+        return totalCost;
+    }
+
+    public static BossBlueprintData CreateDefaultVerticalSlice()
+    {
+        BossBlueprintData blueprint = new BossBlueprintData();
+        blueprint.blueprintName = "Tree_VerticalSlice";
+        blueprint.maxThreatBudget = 100;
+        blueprint.rules = new List<BossRuleData>();
+
+        BossRuleData shockwaveRule = new BossRuleData();
+        shockwaveRule.conditionType = BossConditionType.PlayerDistanceLessThan;
+        shockwaveRule.conditionThreshold = 12f;
+        shockwaveRule.commandType = BossCommandType.RadialShockwave;
+        shockwaveRule.windupDuration = 1.2f;
+        shockwaveRule.recoveryDuration = 1.0f;
+        shockwaveRule.cooldownDuration = 4.0f;
+        shockwaveRule.damage = 25f;
+        shockwaveRule.radius = 10f;
+        shockwaveRule.poiseDamage = 100f;
+        shockwaveRule.knockbackForce = 18f;
+        shockwaveRule.knockbackUpwardForce = 6f;
+        shockwaveRule.threatCost = 10;
+
+        blueprint.rules.Add(shockwaveRule);
+        return blueprint;
+    }
+}

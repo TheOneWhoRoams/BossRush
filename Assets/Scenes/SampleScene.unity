@@ -123422,6 +123422,7 @@ GameObject:
   - component: {fileID: 1089499628}
   - component: {fileID: 1089499630}
   - component: {fileID: 1089499629}
+  - component: {fileID: 1089499631}
   m_Layer: 0
   m_Name: tree
   m_TagString: Untagged
@@ -123465,6 +123466,46 @@ MonoBehaviour:
   - {fileID: 790261404}
   - {fileID: 1940688349}
   shatterDuration: 2.5
+--- !u!114 &1089499631
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1089499627}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be95cd481f5741ed86e90161e8192c15, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BossBrain
+  bossOrigin: {fileID: 1296217661}
+  bossResources: {fileID: 283820280}
+  playerTransform: {fileID: 88313459}
+  playerStateMachine: {fileID: 88313466}
+  telegraphVisualRoot: {fileID: 711369467}
+  shockwaveMaterial: {fileID: 2100000, guid: 90dfe65c329bc15439127bac390a979c, type: 2}
+  damageableLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  overlapBufferSize: 16
+  shockwaveGroundOffsetY: 0.12
+  startEncounterOnStart: 1
+  defaultBlueprint:
+    blueprintName: Tree_VerticalSlice
+    maxThreatBudget: 100
+    rules:
+    - conditionType: 0
+      conditionThreshold: 12
+      commandType: 0
+      windupDuration: 1.2
+      recoveryDuration: 1
+      cooldownDuration: 4
+      damage: 25
+      radius: 10
+      poiseDamage: 100
+      knockbackForce: 18
+      knockbackUpwardForce: 6
+      threatCost: 10
 --- !u!114 &1089499630
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -199072,6 +199113,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StageResetManager
   playerResources: {fileID: 88313467}
   bossResources: {fileID: 283820280}
+  bossBrain: {fileID: 1089499631}
   resetDelay: 2.5
 --- !u!4 &1415919071
 Transform:

@@ -77,6 +77,7 @@ public class PlayerCombat : MonoBehaviour
         _input.OnShootPressed += HandleShootPressed;
         _input.OnShootReleased += HandleShootReleased;
         _resources.OnDied += HandleDied;
+        _stateMachine.OnStateChanged += HandleStateChanged;
     }
 
     private void OnDisable()
@@ -86,6 +87,7 @@ public class PlayerCombat : MonoBehaviour
         _input.OnShootPressed -= HandleShootPressed;
         _input.OnShootReleased -= HandleShootReleased;
         _resources.OnDied -= HandleDied;
+        _stateMachine.OnStateChanged -= HandleStateChanged;
     }
 
     private void Update()
@@ -93,7 +95,20 @@ public class PlayerCombat : MonoBehaviour
         UpdateRangedCharge();
     }
 
+    private void HandleStateChanged(PlayerState previousState, PlayerState newState)
+    {
+        if (newState == PlayerState.Staggered)
+        {
+            InterruptCombatActions();
+        }
+    }
+
     private void HandleDied()
+    {
+        InterruptCombatActions();
+    }
+
+    private void InterruptCombatActions()
     {
         StopAllCoroutines();
         _hitTargets.Clear();

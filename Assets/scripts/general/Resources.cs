@@ -11,6 +11,11 @@ public class Resources : MonoBehaviour, IDamageable
     [SerializeField] private float staminaRegenRate = 25f;
     [SerializeField] private float staminaRegenDelay = 1f;
 
+    [Header("Poise")]
+    [SerializeField] private float maxPoise = 100f;
+    [SerializeField] private float poiseRegenRate = 20f;
+    [SerializeField] private float poiseRegenDelay = 3f;
+
     [Header("Misc")]
     [SerializeField] private float flaskCount = 5f;
     [SerializeField] private float flaskRestoreAmount = 40f;
@@ -21,8 +26,10 @@ public class Resources : MonoBehaviour, IDamageable
     private float _currentHealth;
     private float _currentFlasks;
     private float _currentStamina;
+    private float _currentPoise;
     private bool _isInvulnerable;
     private float _regenTimer;
+    private float _poiseRegenTimer;
 
     public float CurrentHealth
     {
@@ -38,6 +45,16 @@ public class Resources : MonoBehaviour, IDamageable
         get { return _currentStamina; }
     }
 
+    public float CurrentPoise
+    {
+        get { return _currentPoise; }
+    }
+
+    public float MaxPoise
+    {
+        get { return maxPoise; }
+    }
+
     public bool IsInvulnerable
     {
         get { return _isInvulnerable; }
@@ -46,6 +63,8 @@ public class Resources : MonoBehaviour, IDamageable
 
     public event Action<float, float> OnHealthChanged;   // current, max
     public event Action<float, float> OnStaminaChanged;  // current, max
+    public event Action<float, float> OnPoiseChanged;    // current, max
+    public event Action OnPoiseBroken;
     public event Action OnDied;
 
     private void Awake()
@@ -53,11 +72,13 @@ public class Resources : MonoBehaviour, IDamageable
         _currentFlasks = flaskCount;
         _currentHealth = maxHealth;
         _currentStamina = maxStamina;
+        _currentPoise = maxPoise;
     }
 
     private void Update()
     {
         UpdateStaminaRegen();
+        UpdatePoiseRegen();
     }
 
     public bool HasStamina()
@@ -70,7 +91,12 @@ public class Resources : MonoBehaviour, IDamageable
         return _currentHealth <= 0f;
     }
 
-    private bool CanTakeDamage()
+    public bool IsPoiseBroken()
+    {
+        return _currentPoise <= 0f;
+    }
+
+    public bool CanTakeDamage()
     {
         if (_isInvulnerable == true)
         {
@@ -109,6 +135,93 @@ public class Resources : MonoBehaviour, IDamageable
         if (OnStaminaChanged != null)
         {
             OnStaminaChanged.Invoke(_currentStamina, maxStamina);
+        }
+    }
+
+    private void UpdatePoiseRegen()
+    {
+        if (IsDead() == true)
+        {
+            return;
+        }
+
+        if (_currentPoise <= 0f)
+        {
+            return;
+        }
+
+        if (_poiseRegenTimer > 0f)
+        {
+            _poiseRegenTimer = _poiseRegenTimer - Time.deltaTime;
+            return;
+        }
+
+        if (_currentPoise >= maxPoise)
+        {
+            return;
+        }
+
+        float regenAmount = poiseRegenRate * Time.deltaTime;
+        _currentPoise = _currentPoise + regenAmount;
+
+        if (_currentPoise > maxPoise)
+        {
+            _currentPoise = maxPoise;
+        }
+
+        if (OnPoiseChanged != null)
+        {
+            OnPoiseChanged.Invoke(_currentPoise, maxPoise);
+        }
+    }
+
+    public void TakePoiseDamage(float amount)
+    {
+        if (CanTakeDamage() == false)
+        {
+            return;
+        }
+
+        if (amount <= 0f)
+        {
+            return;
+        }
+
+        _currentPoise = _currentPoise - amount;
+        _poiseRegenTimer = poiseRegenDelay;
+
+        if (_currentPoise < 0f)
+        {
+            _currentPoise = 0f;
+        }
+
+        if (logDamage == true)
+        {
+            Debug.Log(gameObject.name + " took " + amount.ToString("F0") + " poise damage. Poise: " + _currentPoise.ToString("F0") + "/" + maxPoise.ToString("F0"));
+        }
+
+        if (OnPoiseChanged != null)
+        {
+            OnPoiseChanged.Invoke(_currentPoise, maxPoise);
+        }
+
+        if (IsPoiseBroken() == true)
+        {
+            if (OnPoiseBroken != null)
+            {
+                OnPoiseBroken.Invoke();
+            }
+        }
+    }
+
+    public void RestorePoise()
+    {
+        _currentPoise = maxPoise;
+        _poiseRegenTimer = 0f;
+
+        if (OnPoiseChanged != null)
+        {
+            OnPoiseChanged.Invoke(_currentPoise, maxPoise);
         }
     }
 
@@ -184,8 +297,10 @@ public class Resources : MonoBehaviour, IDamageable
     {
         _currentHealth = maxHealth;
         _currentStamina = maxStamina;
+        _currentPoise = maxPoise;
         _isInvulnerable = false;
         _regenTimer = 0f;
+        _poiseRegenTimer = 0f;
 
         if (OnHealthChanged != null)
         {
@@ -195,6 +310,11 @@ public class Resources : MonoBehaviour, IDamageable
         if (OnStaminaChanged != null)
         {
             OnStaminaChanged.Invoke(_currentStamina, maxStamina);
+        }
+
+        if (OnPoiseChanged != null)
+        {
+            OnPoiseChanged.Invoke(_currentPoise, maxPoise);
         }
     }
 }
