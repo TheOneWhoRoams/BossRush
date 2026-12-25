@@ -14,6 +14,11 @@ public enum BossCommandType
 [Serializable]
 public class BossRuleData
 {
+    public string nodeId = "";
+    public string nextNodeId = "";
+    public float uiPosX = 0f;
+    public float uiPosY = 0f;
+
     public BossConditionType conditionType = BossConditionType.PlayerDistanceLessThan;
     public float conditionThreshold = 12f;
     public BossCommandType commandType = BossCommandType.RadialShockwave;
@@ -69,6 +74,10 @@ public class BossBlueprintData
         blueprint.rules = new List<BossRuleData>();
 
         BossRuleData shockwaveRule = new BossRuleData();
+        shockwaveRule.nodeId = "node_1";
+        shockwaveRule.nextNodeId = "";
+        shockwaveRule.uiPosX = 0f;
+        shockwaveRule.uiPosY = 0f;
         shockwaveRule.conditionType = BossConditionType.PlayerDistanceLessThan;
         shockwaveRule.conditionThreshold = 12f;
         shockwaveRule.commandType = BossCommandType.RadialShockwave;

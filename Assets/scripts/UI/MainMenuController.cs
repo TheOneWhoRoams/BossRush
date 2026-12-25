@@ -16,6 +16,7 @@ public class MainMenuController : MonoBehaviour
 
     [Header("Scene Navigation")]
     [SerializeField] private string playSceneName = "SampleScene";
+    [SerializeField] private string createSceneName = "BossBuilder";
 
     private UnityEngine.UI.Text _statusText;
     private Font _uiFont;
@@ -46,7 +47,13 @@ public class MainMenuController : MonoBehaviour
 
     public void HandleCreateClicked()
     {
-        SetStatusMessage("Create — coming soon.");
+        if (string.IsNullOrEmpty(createSceneName) == true)
+        {
+            SetStatusMessage("Create scene name is not configured.");
+            return;
+        }
+
+        SceneManager.LoadScene(createSceneName);
     }
 
     public void HandleLoadClicked()

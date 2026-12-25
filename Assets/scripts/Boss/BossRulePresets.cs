@@ -1,0 +1,262 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public class BossRulePresets
+{
+    private readonly List<string> _conditionLabels;
+    private readonly List<string> _commandLabels;
+
+    private readonly List<string> _rangeLabels;
+    private readonly float[] _rangeValues;
+
+    private readonly List<string> _windupLabels;
+    private readonly float[] _windupValues;
+    private readonly int[] _windupThreatCosts;
+
+    private readonly List<string> _damageLabels;
+    private readonly float[] _damageValues;
+    private readonly int[] _damageThreatCosts;
+
+    private readonly List<string> _radiusLabels;
+    private readonly float[] _radiusValues;
+    private readonly int[] _radiusThreatCosts;
+
+    private readonly List<string> _cooldownLabels;
+    private readonly float[] _cooldownValues;
+    private readonly int[] _cooldownThreatCosts;
+
+    public List<string> ConditionLabels
+    {
+        get { return _conditionLabels; }
+    }
+
+    public List<string> CommandLabels
+    {
+        get { return _commandLabels; }
+    }
+
+    public List<string> RangeLabels
+    {
+        get { return _rangeLabels; }
+    }
+
+    public List<string> WindupLabels
+    {
+        get { return _windupLabels; }
+    }
+
+    public List<string> DamageLabels
+    {
+        get { return _damageLabels; }
+    }
+
+    public List<string> RadiusLabels
+    {
+        get { return _radiusLabels; }
+    }
+
+    public List<string> CooldownLabels
+    {
+        get { return _cooldownLabels; }
+    }
+
+    public BossRulePresets()
+    {
+        _conditionLabels = new List<string>();
+        _conditionLabels.Add("Player is Near");
+
+        _commandLabels = new List<string>();
+        _commandLabels.Add("Shockwave");
+
+        _rangeLabels = new List<string>();
+        _rangeLabels.Add("Close");
+        _rangeLabels.Add("Mid");
+        _rangeLabels.Add("Far");
+        _rangeValues = new float[] { 6f, 12f, 18f };
+
+        _windupLabels = new List<string>();
+        _windupLabels.Add("Fast");
+        _windupLabels.Add("Medium");
+        _windupLabels.Add("Slow");
+        _windupValues = new float[] { 0.7f, 1.2f, 1.9f };
+        _windupThreatCosts = new int[] { 15, 8, 3 };
+
+        _damageLabels = new List<string>();
+        _damageLabels.Add("Light");
+        _damageLabels.Add("Medium");
+        _damageLabels.Add("Heavy");
+        _damageValues = new float[] { 15f, 25f, 40f };
+        _damageThreatCosts = new int[] { 5, 10, 18 };
+
+        _radiusLabels = new List<string>();
+        _radiusLabels.Add("Small");
+        _radiusLabels.Add("Medium");
+        _radiusLabels.Add("Large");
+        _radiusValues = new float[] { 6f, 10f, 14f };
+        _radiusThreatCosts = new int[] { 4, 8, 14 };
+
+        _cooldownLabels = new List<string>();
+        _cooldownLabels.Add("Short");
+        _cooldownLabels.Add("Normal");
+        _cooldownLabels.Add("Long");
+        _cooldownValues = new float[] { 2.5f, 4.0f, 6.5f };
+        _cooldownThreatCosts = new int[] { 12, 6, 2 };
+    }
+
+    public float GetRangeValue(int index)
+    {
+        return GetSafeFloat(_rangeValues, index, 12f);
+    }
+
+    public float GetWindupValue(int index)
+    {
+        return GetSafeFloat(_windupValues, index, 1.2f);
+    }
+
+    public float GetDamageValue(int index)
+    {
+        return GetSafeFloat(_damageValues, index, 25f);
+    }
+
+    public float GetRadiusValue(int index)
+    {
+        return GetSafeFloat(_radiusValues, index, 10f);
+    }
+
+    public float GetCooldownValue(int index)
+    {
+        return GetSafeFloat(_cooldownValues, index, 4.0f);
+    }
+
+    public int GetRangeIndex(float value)
+    {
+        return FindNearestIndex(_rangeValues, value);
+    }
+
+    public int GetWindupIndex(float value)
+    {
+        return FindNearestIndex(_windupValues, value);
+    }
+
+    public int GetDamageIndex(float value)
+    {
+        return FindNearestIndex(_damageValues, value);
+    }
+
+    public int GetRadiusIndex(float value)
+    {
+        return FindNearestIndex(_radiusValues, value);
+    }
+
+    public int GetCooldownIndex(float value)
+    {
+        return FindNearestIndex(_cooldownValues, value);
+    }
+
+    public int CalculateThreatCost(BossRuleData ruleData)
+    {
+        if (ruleData == null)
+        {
+            return 0;
+        }
+
+        int windupIndex = GetWindupIndex(ruleData.windupDuration);
+        int damageIndex = GetDamageIndex(ruleData.damage);
+        int radiusIndex = GetRadiusIndex(ruleData.radius);
+        int cooldownIndex = GetCooldownIndex(ruleData.cooldownDuration);
+
+        int total = 0;
+        total = total + GetSafeInt(_windupThreatCosts, windupIndex, 8);
+        total = total + GetSafeInt(_damageThreatCosts, damageIndex, 10);
+        total = total + GetSafeInt(_radiusThreatCosts, radiusIndex, 8);
+        total = total + GetSafeInt(_cooldownThreatCosts, cooldownIndex, 6);
+
+        return total;
+    }
+
+    public BossRuleData CreateDefaultRule(string nodeId, float posX, float posY)
+    {
+        BossRuleData rule = new BossRuleData();
+        rule.nodeId = nodeId;
+        rule.nextNodeId = "";
+        rule.uiPosX = posX;
+        rule.uiPosY = posY;
+        rule.conditionType = BossConditionType.PlayerDistanceLessThan;
+        rule.conditionThreshold = GetRangeValue(1);
+        rule.commandType = BossCommandType.RadialShockwave;
+        rule.windupDuration = GetWindupValue(1);
+        rule.recoveryDuration = 1.0f;
+        rule.cooldownDuration = GetCooldownValue(1);
+        rule.damage = GetDamageValue(1);
+        rule.radius = GetRadiusValue(1);
+        rule.poiseDamage = 100f;
+        rule.knockbackForce = 18f;
+        rule.knockbackUpwardForce = 6f;
+        rule.threatCost = CalculateThreatCost(rule);
+
+        return rule;
+    }
+
+    private float GetSafeFloat(float[] values, int index, float fallback)
+    {
+        if (values == null || values.Length == 0)
+        {
+            return fallback;
+        }
+
+        if (index < 0)
+        {
+            return values[0];
+        }
+
+        if (index >= values.Length)
+        {
+            return values[values.Length - 1];
+        }
+
+        return values[index];
+    }
+
+    private int GetSafeInt(int[] values, int index, int fallback)
+    {
+        if (values == null || values.Length == 0)
+        {
+            return fallback;
+        }
+
+        if (index < 0)
+        {
+            return values[0];
+        }
+
+        if (index >= values.Length)
+        {
+            return values[values.Length - 1];
+        }
+
+        return values[index];
+    }
+
+    private int FindNearestIndex(float[] values, float targetValue)
+    {
+        if (values == null || values.Length == 0)
+        {
+            return 0;
+        }
+
+        int bestIndex = 0;
+        float bestDifference = Mathf.Abs(values[0] - targetValue);
+
+        for (int i = 1; i < values.Length; i++)
+        {
+            float currentDifference = Mathf.Abs(values[i] - targetValue);
+            if (currentDifference < bestDifference)
+            {
+                bestDifference = currentDifference;
+                bestIndex = i;
+            }
+        }
+
+        return bestIndex;
+    }
+}
