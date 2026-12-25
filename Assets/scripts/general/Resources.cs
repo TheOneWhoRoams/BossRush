@@ -179,4 +179,22 @@ public class Resources : MonoBehaviour, IDamageable
             OnStaminaChanged.Invoke(_currentStamina, maxStamina);
         }
     }
+
+    public void ResetResources()
+    {
+        _currentHealth = maxHealth;
+        _currentStamina = maxStamina;
+        _isInvulnerable = false;
+        _regenTimer = 0f;
+
+        if (OnHealthChanged != null)
+        {
+            OnHealthChanged.Invoke(_currentHealth, maxHealth);
+        }
+
+        if (OnStaminaChanged != null)
+        {
+            OnStaminaChanged.Invoke(_currentStamina, maxStamina);
+        }
+    }
 }

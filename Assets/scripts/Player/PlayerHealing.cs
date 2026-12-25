@@ -43,11 +43,34 @@ public class PlayerHealing : MonoBehaviour
     private void OnEnable()
     {
         _input.OnDrinkPotionPressed += HandleFlaskPressed;
+        _resources.OnDied += HandleDied;
     }
 
     private void OnDisable()
     {
         _input.OnDrinkPotionPressed -= HandleFlaskPressed;
+        _resources.OnDied -= HandleDied;
+    }
+
+    public void ResetFlasks()
+    {
+        StopAllCoroutines();
+        _currentFlasks = maxFlasks;
+
+        if (flaskVisual != null)
+        {
+            flaskVisual.gameObject.SetActive(false);
+        }
+    }
+
+    private void HandleDied()
+    {
+        StopAllCoroutines();
+
+        if (flaskVisual != null)
+        {
+            flaskVisual.gameObject.SetActive(false);
+        }
     }
 
     private bool CanStartHeal()

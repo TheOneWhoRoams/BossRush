@@ -46,9 +46,23 @@ public class CameraHandler : MonoBehaviour
             return;
         }
 
-        UpdateCameraAngles();
+        if (IsPlayerDead() == false)
+        {
+            UpdateCameraAngles();
+        }
+
         UpdateAimZoom();
         UpdateCameraPosition();
+    }
+
+    private bool IsPlayerDead()
+    {
+        if (_stateMachine == null)
+        {
+            return false;
+        }
+
+        return _stateMachine.IsDead;
     }
 
     private bool IsAiming()

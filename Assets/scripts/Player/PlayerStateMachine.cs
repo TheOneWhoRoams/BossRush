@@ -11,7 +11,8 @@ public enum PlayerState
     Staggered,
     Attacking,
     Shooting,
-    Healing
+    Healing,
+    Dead
 }
 
 public class PlayerStateMachine : MonoBehaviour
@@ -84,6 +85,11 @@ public class PlayerStateMachine : MonoBehaviour
         get { return CanMoveXZ; }
     }
 
+    public bool IsDead
+    {
+        get { return _currentState == PlayerState.Dead; }
+    }
+
     public bool CanSprint(float currentStamina)
     {
         if (CanMoveXZ == false)
@@ -101,6 +107,11 @@ public class PlayerStateMachine : MonoBehaviour
 
     public void SetState(PlayerState newState)
     {
+        if (_currentState == PlayerState.Dead)
+        {
+            return;
+        }
+
         if (_currentState == newState)
         {
             return;
@@ -112,6 +123,22 @@ public class PlayerStateMachine : MonoBehaviour
         if (OnStateChanged != null)
         {
             OnStateChanged.Invoke(previousState, newState);
+        }
+    }
+
+    public void Revive()
+    {
+        if (_currentState != PlayerState.Dead)
+        {
+            return;
+        }
+
+        PlayerState previousState = _currentState;
+        _currentState = PlayerState.Idle;
+
+        if (OnStateChanged != null)
+        {
+            OnStateChanged.Invoke(previousState, PlayerState.Idle);
         }
     }
 }

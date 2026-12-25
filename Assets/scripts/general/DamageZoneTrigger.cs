@@ -108,6 +108,12 @@ public class DamageZoneTrigger : MonoBehaviour
             return;
         }
 
+        if (_trackedCollider.enabled == false)
+        {
+            ClearTrackedTarget();
+            return;
+        }
+
         if (_trackedCollider.gameObject.activeInHierarchy == false)
         {
             ClearTrackedTarget();

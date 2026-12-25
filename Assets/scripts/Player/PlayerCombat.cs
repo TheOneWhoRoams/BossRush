@@ -76,6 +76,7 @@ public class PlayerCombat : MonoBehaviour
         _input.OnHeavyAttackPressed += HandleHeavyAttack;
         _input.OnShootPressed += HandleShootPressed;
         _input.OnShootReleased += HandleShootReleased;
+        _resources.OnDied += HandleDied;
     }
 
     private void OnDisable()
@@ -84,11 +85,30 @@ public class PlayerCombat : MonoBehaviour
         _input.OnHeavyAttackPressed -= HandleHeavyAttack;
         _input.OnShootPressed -= HandleShootPressed;
         _input.OnShootReleased -= HandleShootReleased;
+        _resources.OnDied -= HandleDied;
     }
 
     private void Update()
     {
         UpdateRangedCharge();
+    }
+
+    private void HandleDied()
+    {
+        StopAllCoroutines();
+        _hitTargets.Clear();
+        _chargeTimer = 0f;
+        _isCharged = false;
+
+        if (blade != null)
+        {
+            blade.gameObject.SetActive(false);
+        }
+
+        if (chargeCube != null)
+        {
+            chargeCube.gameObject.SetActive(false);
+        }
     }
 
     private bool CanStartAttack()

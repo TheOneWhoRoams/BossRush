@@ -57,16 +57,23 @@ public class PlayerMotor : MonoBehaviour
     {
         _input.OnJumpPressed += HandleJump;
         _input.OnRollPressed += HandleRoll;
+        _resources.OnDied += HandleDied;
     }
 
     private void OnDisable()
     {
         _input.OnJumpPressed -= HandleJump;
         _input.OnRollPressed -= HandleRoll;
+        _resources.OnDied -= HandleDied;
     }
 
     private void Update()
     {
+        if (_stateMachine.IsDead == true)
+        {
+            return;
+        }
+
         HandleGravity();
 
         if (_stateMachine.CurrentState == PlayerState.Airborne)
@@ -91,6 +98,19 @@ public class PlayerMotor : MonoBehaviour
             HandleGroundMovement();
         }
     }
+    private void HandleDied()
+    {
+        StopAllCoroutines();
+        _airVelocity = Vector3.zero;
+        _verticalVelocity = 0f;
+        _resources.IsInvulnerable = false;
+
+        if (visualModel != null)
+        {
+            visualModel.localRotation = Quaternion.identity;
+        }
+    }
+
     private void HandleHealingMovement()
     {
         Vector3 moveDirection = GetCameraRelativeMoveDir();
