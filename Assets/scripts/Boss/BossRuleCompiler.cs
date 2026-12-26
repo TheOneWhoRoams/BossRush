@@ -103,11 +103,15 @@ public class BossRuleCompiler
     private void RegisterDefaultConditions()
     {
         RegisterCondition(BossConditionType.PlayerDistanceLessThan, CreatePlayerDistanceLessThanCondition);
+        RegisterCondition(BossConditionType.PlayerDistanceGreaterThan, CreatePlayerDistanceGreaterThanCondition);
     }
 
     private void RegisterDefaultCommands()
     {
         RegisterCommand(BossCommandType.RadialShockwave, CreateRadialShockwaveCommand);
+        RegisterCommand(BossCommandType.RootSweep, CreateRootSweepCommand);
+        RegisterCommand(BossCommandType.VineLashCombo, CreateVineLashComboCommand);
+        RegisterCommand(BossCommandType.FocusLens, CreateFocusLensCommand);
     }
 
     private ICondition CreatePlayerDistanceLessThanCondition(BossRuleData ruleData)
@@ -115,9 +119,53 @@ public class BossRuleCompiler
         return new PlayerDistanceLessThanCondition(ruleData.conditionThreshold);
     }
 
+    private ICondition CreatePlayerDistanceGreaterThanCondition(BossRuleData ruleData)
+    {
+        return new PlayerDistanceGreaterThanCondition(ruleData.conditionThreshold);
+    }
+
     private IBossCommand CreateRadialShockwaveCommand(BossRuleData ruleData)
     {
         return new RadialShockwaveCommand(
+            ruleData.windupDuration,
+            ruleData.recoveryDuration,
+            ruleData.damage,
+            ruleData.radius,
+            ruleData.poiseDamage,
+            ruleData.knockbackForce,
+            ruleData.knockbackUpwardForce
+        );
+    }
+
+    private IBossCommand CreateRootSweepCommand(BossRuleData ruleData)
+    {
+        return new RootSweepCommand(
+            ruleData.windupDuration,
+            ruleData.recoveryDuration,
+            ruleData.damage,
+            ruleData.radius,
+            ruleData.poiseDamage,
+            ruleData.knockbackForce,
+            ruleData.knockbackUpwardForce
+        );
+    }
+
+    private IBossCommand CreateVineLashComboCommand(BossRuleData ruleData)
+    {
+        return new VineLashComboCommand(
+            ruleData.windupDuration,
+            ruleData.recoveryDuration,
+            ruleData.damage,
+            ruleData.radius,
+            ruleData.poiseDamage,
+            ruleData.knockbackForce,
+            ruleData.knockbackUpwardForce
+        );
+    }
+
+    private IBossCommand CreateFocusLensCommand(BossRuleData ruleData)
+    {
+        return new FocusLensCommand(
             ruleData.windupDuration,
             ruleData.recoveryDuration,
             ruleData.damage,

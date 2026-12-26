@@ -43,6 +43,7 @@ public class BossBrain : MonoBehaviour
     private BossEnrageModifier _activeEnrageModifier = BossEnrageModifier.None;
 
     private BossAttackVisuals _attackVisuals;
+    private BossCombatAttackRigs _combatAttackRigs;
 
     public bool IsEncounterActive
     {
@@ -132,6 +133,12 @@ public class BossBrain : MonoBehaviour
             _attackVisuals.Dispose();
             _attackVisuals = null;
         }
+
+        if (_combatAttackRigs != null)
+        {
+            _combatAttackRigs.Dispose();
+            _combatAttackRigs = null;
+        }
     }
 
     public void StartEncounter()
@@ -164,6 +171,7 @@ public class BossBrain : MonoBehaviour
         {
             treeVisuals.SetPhase2(false);
             treeVisuals.SetCoreExposed(false);
+            treeVisuals.ResetUpperTrunkToRest();
         }
 
         ResetAllCooldowns();
@@ -189,6 +197,11 @@ public class BossBrain : MonoBehaviour
         {
             _context.SetTelegraphVisualEnabled(false);
             _context.SetShockwaveVisualEnabled(false);
+        }
+
+        if (_combatAttackRigs != null)
+        {
+            _combatAttackRigs.HideAll();
         }
     }
 
@@ -235,6 +248,11 @@ public class BossBrain : MonoBehaviour
             telegraphRenderers
         );
 
+        _combatAttackRigs = new BossCombatAttackRigs();
+        _combatAttackRigs.Initialize(transform, gameObject.name);
+
+        Transform[] bloomSpawnPoints = CollectBloomSpawnPoints();
+
         int safeBufferSize = overlapBufferSize;
         if (safeBufferSize < MinOverlapBufferSize)
         {
@@ -259,7 +277,9 @@ public class BossBrain : MonoBehaviour
             _attackVisuals.ShockwaveRingTransform,
             _attackVisuals.ShockwaveRingRenderer,
             groundY,
-            treeVisuals
+            treeVisuals,
+            _combatAttackRigs,
+            bloomSpawnPoints
         );
 
         _context.SetTelegraphVisualEnabled(false);
@@ -333,6 +353,24 @@ public class BossBrain : MonoBehaviour
         }
 
         return telegraphVisualRoot.GetComponentsInChildren<Renderer>(true);
+    }
+
+    private Transform[] CollectBloomSpawnPoints()
+    {
+        Transform spawnRoot = transform.Find("attacks/Bloom/SpawnPoints");
+        if (spawnRoot == null)
+        {
+            return new Transform[0];
+        }
+
+        int childCount = spawnRoot.childCount;
+        Transform[] points = new Transform[childCount];
+        for (int i = 0; i < childCount; i++)
+        {
+            points[i] = spawnRoot.GetChild(i);
+        }
+
+        return points;
     }
 
     private bool CanEvaluateRules()

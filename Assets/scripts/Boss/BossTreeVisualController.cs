@@ -89,6 +89,8 @@ public class BossTreeVisualController : MonoBehaviour
 
     private bool _isCoreExposed;
     private bool _isPhase2;
+    private bool _isUpperTrunkExternallyControlled;
+    private bool _hasCachedRestTransforms;
     private float _elapsedIdleTime;
     private float _phase2Blend;
     private float _phase2PulseTimer;
@@ -119,6 +121,74 @@ public class BossTreeVisualController : MonoBehaviour
     public bool IsPhase2
     {
         get { return _isPhase2; }
+    }
+
+    public Transform TrunkAnchor
+    {
+        get { return trunkAnchor; }
+    }
+
+    public Transform UpperTrunkPivot
+    {
+        get { return upperTrunkPivot; }
+    }
+
+    public Vector3 UpperRestWorldPos
+    {
+        get
+        {
+            CacheRestTransforms();
+            return _upperRestWorldPos;
+        }
+    }
+
+    public Quaternion UpperRestWorldRot
+    {
+        get
+        {
+            CacheRestTransforms();
+            return _upperRestWorldRot;
+        }
+    }
+
+    public Transform CorePivot
+    {
+        get { return corePivot; }
+    }
+
+    public Vector3 CoreRestWorldPos
+    {
+        get
+        {
+            CacheRestTransforms();
+            return _coreRestWorldPos;
+        }
+    }
+
+    public float FloorY
+    {
+        get { return floorY; }
+    }
+
+    public void SetUpperTrunkExternallyControlled(bool isControlled)
+    {
+        _isUpperTrunkExternallyControlled = isControlled;
+    }
+
+    public void ResetUpperTrunkToRest()
+    {
+        _isUpperTrunkExternallyControlled = false;
+
+        if (_hasCachedRestTransforms == false)
+        {
+            return;
+        }
+
+        if (upperTrunkPivot != null)
+        {
+            upperTrunkPivot.position = _upperRestWorldPos;
+            upperTrunkPivot.rotation = _upperRestWorldRot;
+        }
     }
 
     public event Action<bool> OnCoreExposureChanged;
@@ -237,6 +307,9 @@ public class BossTreeVisualController : MonoBehaviour
             return;
         }
 
+        CacheRestTransforms();
+        _isUpperTrunkExternallyControlled = false;
+
         _staggerRig.BeginStagger(
             transform,
             trunkAnchor,
@@ -283,6 +356,11 @@ public class BossTreeVisualController : MonoBehaviour
 
     private void CacheRestTransforms()
     {
+        if (_hasCachedRestTransforms == true)
+        {
+            return;
+        }
+
         if (upperTrunkPivot != null)
         {
             _upperRestWorldPos = upperTrunkPivot.position;
@@ -294,6 +372,8 @@ public class BossTreeVisualController : MonoBehaviour
             _coreRestWorldPos = corePivot.position;
             _coreRestScale = corePivot.localScale;
         }
+
+        _hasCachedRestTransforms = true;
     }
 
     private void InitializeVisualRigs()
@@ -490,7 +570,7 @@ public class BossTreeVisualController : MonoBehaviour
         float freqMult = Mathf.Lerp(1f, 1.85f, _phase2Blend);
         float swayMult = Mathf.Lerp(1f, 2.2f, _phase2Blend);
 
-        if (upperTrunkPivot != null)
+        if (upperTrunkPivot != null && _isUpperTrunkExternallyControlled == false)
         {
             float hoverY = Mathf.Sin(_elapsedIdleTime * upperHoverFrequency * freqMult * TwoPi) * upperHoverAmplitude;
             float heaveY = pulseArc * phase2UpperHeaveHeight;

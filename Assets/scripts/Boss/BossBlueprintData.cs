@@ -3,12 +3,16 @@ using System.Collections.Generic;
 
 public enum BossConditionType
 {
-    PlayerDistanceLessThan = 0
+    PlayerDistanceLessThan = 0,
+    PlayerDistanceGreaterThan = 1
 }
 
 public enum BossCommandType
 {
-    RadialShockwave = 0
+    RadialShockwave = 0,
+    RootSweep = 1,
+    VineLashCombo = 2,
+    FocusLens = 3
 }
 
 public enum BossRulePhase
@@ -92,32 +96,127 @@ public class BossBlueprintData
     public static BossBlueprintData CreateDefaultVerticalSlice()
     {
         BossBlueprintData blueprint = new BossBlueprintData();
-        blueprint.blueprintName = "Tree_VerticalSlice";
+        blueprint.blueprintName = "Tree_Boss01_BaseKit";
         blueprint.maxThreatBudget = 100;
         blueprint.enrageHealthRatio = 0.5f;
         blueprint.enrageModifier = BossEnrageModifier.None;
         blueprint.enrageThreatCost = 0;
         blueprint.rules = new List<BossRuleData>();
 
-        BossRuleData shockwaveRule = new BossRuleData();
-        shockwaveRule.nodeId = "node_1";
-        shockwaveRule.nextNodeId = "";
-        shockwaveRule.uiPosX = 0f;
-        shockwaveRule.uiPosY = 0f;
-        shockwaveRule.conditionType = BossConditionType.PlayerDistanceLessThan;
-        shockwaveRule.conditionThreshold = 12f;
-        shockwaveRule.commandType = BossCommandType.RadialShockwave;
-        shockwaveRule.windupDuration = 1.2f;
-        shockwaveRule.recoveryDuration = 1.0f;
-        shockwaveRule.cooldownDuration = 4.0f;
-        shockwaveRule.damage = 25f;
-        shockwaveRule.radius = 10f;
-        shockwaveRule.poiseDamage = 100f;
-        shockwaveRule.knockbackForce = 18f;
-        shockwaveRule.knockbackUpwardForce = 6f;
-        shockwaveRule.threatCost = 10;
+        BossRuleData shockwaveRule = CreateRule(
+            "node_1",
+            0f,
+            180f,
+            BossConditionType.PlayerDistanceLessThan,
+            6f,
+            BossCommandType.RadialShockwave,
+            1.2f,
+            1.0f,
+            6.5f,
+            25f,
+            6f,
+            100f,
+            18f,
+            6f,
+            24
+        );
+
+        BossRuleData vineLashRule = CreateRule(
+            "node_2",
+            0f,
+            60f,
+            BossConditionType.PlayerDistanceLessThan,
+            12f,
+            BossCommandType.VineLashCombo,
+            1.2f,
+            1.0f,
+            4.0f,
+            25f,
+            10f,
+            90f,
+            14f,
+            4f,
+            32
+        );
+
+        BossRuleData focusLensRule = CreateRule(
+            "node_3",
+            0f,
+            -60f,
+            BossConditionType.PlayerDistanceGreaterThan,
+            18f,
+            BossCommandType.FocusLens,
+            1.2f,
+            1.65f,
+            6.5f,
+            40f,
+            10f,
+            100f,
+            14f,
+            4f,
+            36
+        );
+
+        BossRuleData rootSweepRule = CreateRule(
+            "node_4",
+            0f,
+            -180f,
+            BossConditionType.PlayerDistanceGreaterThan,
+            6f,
+            BossCommandType.RootSweep,
+            1.2f,
+            1.0f,
+            6.5f,
+            25f,
+            10f,
+            70f,
+            12f,
+            4f,
+            28
+        );
 
         blueprint.rules.Add(shockwaveRule);
+        blueprint.rules.Add(vineLashRule);
+        blueprint.rules.Add(focusLensRule);
+        blueprint.rules.Add(rootSweepRule);
         return blueprint;
+    }
+
+    private static BossRuleData CreateRule(
+        string nodeId,
+        float posX,
+        float posY,
+        BossConditionType conditionType,
+        float conditionThreshold,
+        BossCommandType commandType,
+        float windupDuration,
+        float recoveryDuration,
+        float cooldownDuration,
+        float damage,
+        float radius,
+        float poiseDamage,
+        float knockbackForce,
+        float knockbackUpwardForce,
+        int threatCost)
+    {
+        BossRuleData rule = new BossRuleData();
+        rule.nodeId = nodeId;
+        rule.nextNodeId = "";
+        rule.uiPosX = posX;
+        rule.uiPosY = posY;
+        rule.conditionType = conditionType;
+        rule.conditionThreshold = conditionThreshold;
+        rule.rulePhase = BossRulePhase.Always;
+        rule.commandType = commandType;
+        rule.windupDuration = windupDuration;
+        rule.recoveryDuration = recoveryDuration;
+        rule.cooldownDuration = cooldownDuration;
+        rule.damage = damage;
+        rule.radius = radius;
+        rule.poiseDamage = poiseDamage;
+        rule.knockbackForce = knockbackForce;
+        rule.knockbackUpwardForce = knockbackUpwardForce;
+        rule.threatCost = threatCost;
+        return rule;
     }
 }

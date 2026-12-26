@@ -16,6 +16,8 @@ public class BossContext
     private readonly MeshRenderer _shockwaveRingRenderer;
     private readonly float _shockwaveGroundY;
     private readonly BossTreeVisualController _treeVisuals;
+    private readonly BossCombatAttackRigs _attackRigs;
+    private readonly Transform[] _bloomSpawnPoints;
     private bool _isPhase2;
     private float _activeCooldownMultiplier = 1f;
     private float _activeWindupMultiplier = 1f;
@@ -75,6 +77,72 @@ public class BossContext
         get { return _treeVisuals; }
     }
 
+    public BossCombatAttackRigs AttackRigs
+    {
+        get { return _attackRigs; }
+    }
+
+    public Transform[] BloomSpawnPoints
+    {
+        get { return _bloomSpawnPoints; }
+    }
+
+    public float ArenaFloorY
+    {
+        get
+        {
+            if (_treeVisuals != null)
+            {
+                return _treeVisuals.FloorY;
+            }
+
+            if (_bossRootTransform != null)
+            {
+                return _bossRootTransform.position.y;
+            }
+
+            return 0f;
+        }
+    }
+
+    public Vector3 TrunkCenterXZ
+    {
+        get
+        {
+            if (_treeVisuals != null && _treeVisuals.TrunkAnchor != null)
+            {
+                Vector3 pos = _treeVisuals.TrunkAnchor.position;
+                return new Vector3(pos.x, 0f, pos.z);
+            }
+
+            if (_bossTransform != null)
+            {
+                Vector3 pos = _bossTransform.position;
+                return new Vector3(pos.x, 0f, pos.z);
+            }
+
+            return Vector3.zero;
+        }
+    }
+
+    public Vector3 CoreWorldPosition
+    {
+        get
+        {
+            if (_treeVisuals != null && _treeVisuals.CorePivot != null)
+            {
+                return _treeVisuals.CorePivot.position;
+            }
+
+            if (_bossTransform != null)
+            {
+                return _bossTransform.position + (Vector3.up * 2.5f);
+            }
+
+            return Vector3.up * 2.5f;
+        }
+    }
+
     public bool IsPhase2
     {
         get { return _isPhase2; }
@@ -114,7 +182,9 @@ public class BossContext
         Transform shockwaveRingTransform,
         MeshRenderer shockwaveRingRenderer,
         float shockwaveGroundY,
-        BossTreeVisualController treeVisuals)
+        BossTreeVisualController treeVisuals,
+        BossCombatAttackRigs attackRigs,
+        Transform[] bloomSpawnPoints)
     {
         _bossTransform = bossTransform;
         _bossRootTransform = bossRootTransform;
@@ -129,6 +199,8 @@ public class BossContext
         _shockwaveRingRenderer = shockwaveRingRenderer;
         _shockwaveGroundY = shockwaveGroundY;
         _treeVisuals = treeVisuals;
+        _attackRigs = attackRigs;
+        _bloomSpawnPoints = bloomSpawnPoints;
     }
 
     public void SetTelegraphVisualEnabled(bool isEnabled)

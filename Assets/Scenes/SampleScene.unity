@@ -93166,7 +93166,7 @@ Transform:
   m_GameObject: {fileID: 633751623}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -20.54955, y: 0, z: 11.10033}
+  m_LocalPosition: {x: -19.17532, y: 0, z: 7.6716385}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -142720,25 +142720,80 @@ MonoBehaviour:
   phase2HealthRatio: 0.5
   startEncounterOnStart: 1
   defaultBlueprint:
-    blueprintName: Tree_VerticalSlice
+    blueprintName: Tree_Boss01_BaseKit
     maxThreatBudget: 100
+    enrageHealthRatio: 0.5
+    enrageModifier: 0
+    enrageThreatCost: 0
     rules:
     - nodeId: node_1
       nextNodeId: 
       uiPosX: 0
-      uiPosY: 0
+      uiPosY: 180
+      conditionType: 0
+      conditionThreshold: 6
+      rulePhase: 0
+      commandType: 0
+      windupDuration: 1.2
+      recoveryDuration: 1
+      cooldownDuration: 6.5
+      damage: 25
+      radius: 6
+      poiseDamage: 100
+      knockbackForce: 18
+      knockbackUpwardForce: 6
+      threatCost: 24
+    - nodeId: node_2
+      nextNodeId: 
+      uiPosX: 0
+      uiPosY: 60
       conditionType: 0
       conditionThreshold: 12
-      commandType: 0
+      rulePhase: 0
+      commandType: 2
       windupDuration: 1.2
       recoveryDuration: 1
       cooldownDuration: 4
       damage: 25
       radius: 10
+      poiseDamage: 90
+      knockbackForce: 14
+      knockbackUpwardForce: 4
+      threatCost: 32
+    - nodeId: node_3
+      nextNodeId: 
+      uiPosX: 0
+      uiPosY: -60
+      conditionType: 1
+      conditionThreshold: 18
+      rulePhase: 0
+      commandType: 3
+      windupDuration: 1.2
+      recoveryDuration: 1.65
+      cooldownDuration: 6.5
+      damage: 40
+      radius: 10
       poiseDamage: 100
-      knockbackForce: 18
-      knockbackUpwardForce: 6
-      threatCost: 10
+      knockbackForce: 14
+      knockbackUpwardForce: 4
+      threatCost: 36
+    - nodeId: node_4
+      nextNodeId: 
+      uiPosX: 0
+      uiPosY: -180
+      conditionType: 1
+      conditionThreshold: 6
+      rulePhase: 0
+      commandType: 1
+      windupDuration: 1.2
+      recoveryDuration: 1
+      cooldownDuration: 6.5
+      damage: 25
+      radius: 10
+      poiseDamage: 70
+      knockbackForce: 12
+      knockbackUpwardForce: 4
+      threatCost: 28
 --- !u!114 &1089499632
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -286983,7 +287038,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &2113818976
 Transform:
   m_ObjectHideFlags: 0

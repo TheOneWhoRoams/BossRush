@@ -88,9 +88,13 @@ public class BossRulePresets
     {
         _conditionLabels = new List<string>();
         _conditionLabels.Add("Player is Near");
+        _conditionLabels.Add("Player is Far");
 
         _commandLabels = new List<string>();
         _commandLabels.Add("Shockwave");
+        _commandLabels.Add("Root Sweep");
+        _commandLabels.Add("Vine Lash Combo");
+        _commandLabels.Add("Focus Lens");
 
         _rangeLabels = new List<string>();
         _rangeLabels.Add("Close");
