@@ -76,8 +76,8 @@ public class RootSweepCommand : IBossCommand
             float currentY = Mathf.Lerp(floorY + StowedArmDepth, floorY + ActiveArmCenterHeight, smooth);
 
             float flash = 0.5f + (0.5f * Mathf.Sin(windupElapsed * 18f));
-            Color warnColor = Color.Lerp(new Color(0.95f, 0.28f, 0.16f, 1f), new Color(1.0f, 0.65f, 0.22f, 1f), flash);
-            float emission = Mathf.Lerp(1.8f, 3.8f, progress);
+            Color warnColor = Color.Lerp(new Color(0.76f, 0.04f, 0.04f, 1f), new Color(0.95f, 0.14f, 0.05f, 1f), flash);
+            float emission = Mathf.Lerp(1.1f, 2.2f, progress);
 
             if (rigs != null)
             {
@@ -99,7 +99,7 @@ public class RootSweepCommand : IBossCommand
         bool armPositiveHit = false;
         bool armNegativeHit = false;
         float sweepElapsed = 0f;
-        Color activeColor = new Color(1.0f, 0.18f, 0.36f, 1f);
+        Color activeColor = new Color(0.88f, 0.04f, 0.05f, 1f);
 
         while (sweepElapsed < SweepDuration)
         {
@@ -116,7 +116,7 @@ public class RootSweepCommand : IBossCommand
                     InnerDeadzoneRadius,
                     armReach,
                     activeColor,
-                    3.2f
+                    2.0f
                 );
             }
 

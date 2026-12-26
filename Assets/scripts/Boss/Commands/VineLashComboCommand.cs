@@ -10,9 +10,16 @@ public class VineLashComboCommand : IBossCommand
     private const float LashSweepHalfArc = 62f;
     private const float VineRetractDuration = 0.12f;
     private const float SlamHeaveBase = 0.72f;
-    private const float SlamDropDuration = 0.18f;
+    private const float SlamDropDurationMin = 0.18f;
+    private const float SlamDropDurationMax = 0.28f;
+    private const float SlamTrackingLockFraction = 0.65f;
+    private const float MinSlamTargetDistance = 3.5f;
+    private const float SlamOvershootBeyondVine = 2.2f;
+    private const float SlamPivotBackOffset = 2.6f;
+    private const float MinSlamPivotOffset = 1.8f;
+    private const float SlamCanopySpanLength = 4.6f;
     private const float MinSlamExposeRecovery = 0.85f;
-    private const float SlamRelevitateDuration = 0.42f;
+    private const float SlamRelevitateDuration = 0.48f;
     private const float VineInnerOffset = 1.15f;
 
     private readonly float _windupDuration;
@@ -58,7 +65,7 @@ public class VineLashComboCommand : IBossCommand
 
         float speedScale = Mathf.Clamp((_windupDuration / BaselineWindup) * context.ActiveWindupMultiplier, 0.45f, 1.75f);
         float vineReach = Mathf.Clamp(_radius * 0.85f, 4.5f, 12.5f);
-        float slamReach = Mathf.Clamp(_radius * 0.78f, 4.5f, 11.0f);
+        float maxSlamDistance = VineInnerOffset + vineReach + SlamOvershootBeyondVine;
 
         Vector3 trunkCenterXZ = context.TrunkCenterXZ;
         float floorY = context.ArenaFloorY;
@@ -104,8 +111,8 @@ public class VineLashComboCommand : IBossCommand
             yield return retract.Current;
         }
 
-        // Hit 3: Delayed Roll-Catch Upper Trunk Slam + brief Core Exposure punish window
-        IEnumerator slam = ExecuteUpperTrunkSlam(context, treeVisuals, trunkCenterXZ, floorY, slamReach, speedScale);
+        // Hit 3: Delayed Roll-Catch Upper Trunk Slam with dynamic distance tracking + Core Exposure
+        IEnumerator slam = ExecuteUpperTrunkSlam(context, treeVisuals, trunkCenterXZ, floorY, maxSlamDistance, speedScale);
         while (slam.MoveNext() == true)
         {
             yield return slam.Current;
@@ -156,13 +163,20 @@ public class VineLashComboCommand : IBossCommand
             rigs.SetVineLashVisible(true);
         }
 
+        float swingDirectionSign = 1f;
+        if (endYaw < startYaw)
+        {
+            swingDirectionSign = -1f;
+        }
+
         float windupElapsed = 0f;
-        Color telegraphColor = new Color(1.0f, 0.42f, 0.18f, 1f);
+        Color telegraphColor = new Color(0.75f, 0.04f, 0.04f, 1f);
         while (windupElapsed < windupDuration)
         {
             windupElapsed = windupElapsed + Time.deltaTime;
             float progress = Mathf.Clamp01(windupElapsed / Mathf.Max(0.05f, windupDuration));
-            float extension = Mathf.Lerp(0.30f, 1.0f, progress);
+            float extension = Mathf.Lerp(0.32f, 1.0f, progress);
+            float coilBend = -swingDirectionSign * Mathf.Lerp(0.35f, 0.90f, progress);
 
             if (rigs != null)
             {
@@ -172,8 +186,9 @@ public class VineLashComboCommand : IBossCommand
                     startYaw,
                     vineReach,
                     extension,
+                    coilBend,
                     telegraphColor,
-                    Mathf.Lerp(1.5f, 3.6f, progress)
+                    Mathf.Lerp(0.9f, 1.8f, progress)
                 );
             }
 
@@ -182,12 +197,13 @@ public class VineLashComboCommand : IBossCommand
 
         BossCombatHitHelper.ClearHitTargets(context);
         float swingElapsed = 0f;
-        Color activeColor = new Color(1.0f, 0.16f, 0.34f, 1f);
+        Color activeColor = new Color(0.88f, 0.03f, 0.04f, 1f);
         while (swingElapsed < LashSwingDuration)
         {
             swingElapsed = swingElapsed + Time.deltaTime;
             float progress = Mathf.Clamp01(swingElapsed / LashSwingDuration);
             float currentYaw = Mathf.Lerp(startYaw, endYaw, progress);
+            float whipBend = Mathf.Lerp(-swingDirectionSign * 0.95f, swingDirectionSign * 0.55f, progress);
 
             if (rigs != null)
             {
@@ -197,8 +213,9 @@ public class VineLashComboCommand : IBossCommand
                     currentYaw,
                     vineReach,
                     1.0f,
+                    whipBend,
                     activeColor,
-                    3.8f
+                    1.8f
                 );
             }
 
@@ -215,7 +232,7 @@ public class VineLashComboCommand : IBossCommand
         float vineReach)
     {
         float elapsed = 0f;
-        Color fadeColor = new Color(0.75f, 0.18f, 0.28f, 1f);
+        Color fadeColor = new Color(0.50f, 0.03f, 0.04f, 1f);
 
         while (elapsed < VineRetractDuration)
         {
@@ -230,8 +247,9 @@ public class VineLashComboCommand : IBossCommand
                     endYaw,
                     vineReach,
                     1.0f - progress,
+                    Mathf.Lerp(-0.45f, 0.0f, progress),
                     fadeColor,
-                    Mathf.Lerp(2.0f, 0.2f, progress)
+                    Mathf.Lerp(1.2f, 0.15f, progress)
                 );
             }
 
@@ -249,7 +267,7 @@ public class VineLashComboCommand : IBossCommand
         BossTreeVisualController treeVisuals,
         Vector3 trunkCenterXZ,
         float floorY,
-        float slamReach,
+        float maxSlamDistance,
         float speedScale)
     {
         Transform upperPivot = null;
@@ -265,8 +283,9 @@ public class VineLashComboCommand : IBossCommand
         }
 
         Vector3 slamDirXZ = ComputeHorizontalDirectionToPlayer(trunkCenterXZ, context.PlayerTransform);
+        float trackedDistance = ComputeClampedPlayerDistance(trunkCenterXZ, context.PlayerTransform, maxSlamDistance);
 
-        // Deliberate roll-catch heave: lift & tilt back, tracking player for the first 65%
+        // Deliberate roll-catch heave: lift & tilt back, tracking angle AND distance for the first 65%
         float heaveDuration = SlamHeaveBase * speedScale;
         float heaveElapsed = 0f;
         Vector3 heavePos = restPos + new Vector3(0f, 0.95f, 0f);
@@ -278,10 +297,13 @@ public class VineLashComboCommand : IBossCommand
             float progress = Mathf.Clamp01(heaveElapsed / Mathf.Max(0.1f, heaveDuration));
             float smooth = progress * progress * (3f - (2f * progress));
 
-            if (progress <= 0.65f)
+            if (progress <= SlamTrackingLockFraction)
             {
                 Vector3 desiredDir = ComputeHorizontalDirectionToPlayer(trunkCenterXZ, context.PlayerTransform);
                 slamDirXZ = Vector3.Slerp(slamDirXZ, desiredDir, Mathf.Clamp01(Time.deltaTime * 8f)).normalized;
+
+                float desiredDist = ComputeClampedPlayerDistance(trunkCenterXZ, context.PlayerTransform, maxSlamDistance);
+                trackedDistance = Mathf.Lerp(trackedDistance, desiredDist, Mathf.Clamp01(Time.deltaTime * 8f));
             }
 
             Vector3 tiltAxis = Vector3.Cross(Vector3.up, slamDirXZ).normalized;
@@ -297,32 +319,42 @@ public class VineLashComboCommand : IBossCommand
             yield return null;
         }
 
-        // Fast downward slam into locked direction
+        // Compute dynamic lunge pivot so the heavy trunk & canopy smash directly onto trackedDistance
+        float pivotOutwardOffset = Mathf.Max(MinSlamPivotOffset, trackedDistance - SlamPivotBackOffset);
+        float maxPivotOffset = Mathf.Max(MinSlamPivotOffset + 0.5f, maxSlamDistance - SlamPivotBackOffset);
+        float lungeNorm = Mathf.Clamp01((pivotOutwardOffset - MinSlamPivotOffset) / (maxPivotOffset - MinSlamPivotOffset));
+        float dropDuration = Mathf.Lerp(SlamDropDurationMin, SlamDropDurationMax, lungeNorm);
+        float lungeArcHeight = Mathf.Lerp(0.15f, 1.10f, lungeNorm);
+
         Vector3 slamTiltAxis = Vector3.Cross(Vector3.up, slamDirXZ).normalized;
         Vector3 slammedPos = new Vector3(
-            restPos.x + (slamDirXZ.x * 2.35f),
+            restPos.x + (slamDirXZ.x * pivotOutwardOffset),
             floorY + 1.45f,
-            restPos.z + (slamDirXZ.z * 2.35f)
+            restPos.z + (slamDirXZ.z * pivotOutwardOffset)
         );
         Quaternion slammedRot = Quaternion.AngleAxis(82f, slamTiltAxis) * restRot;
 
         BossCombatHitHelper.ClearHitTargets(context);
         float dropElapsed = 0f;
-        while (dropElapsed < SlamDropDuration)
+        while (dropElapsed < dropDuration)
         {
             dropElapsed = dropElapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(dropElapsed / SlamDropDuration);
-            float accel = progress * progress;
+            float progress = Mathf.Clamp01(dropElapsed / dropDuration);
+            float horizProgress = progress * progress * (3f - (2f * progress));
+            float vertProgress = progress * progress;
 
             if (upperPivot != null)
             {
-                upperPivot.position = Vector3.Lerp(heavePos, slammedPos, accel);
-                upperPivot.rotation = Quaternion.Slerp(heaveRot, slammedRot, accel);
+                float curX = Mathf.Lerp(heavePos.x, slammedPos.x, horizProgress);
+                float curZ = Mathf.Lerp(heavePos.z, slammedPos.z, horizProgress);
+                float curY = Mathf.Lerp(heavePos.y, slammedPos.y, vertProgress) + (Mathf.Sin(progress * Mathf.PI) * lungeArcHeight);
+                upperPivot.position = new Vector3(curX, curY, curZ);
+                upperPivot.rotation = Quaternion.Slerp(heaveRot, slammedRot, vertProgress);
             }
 
-            if (progress >= 0.45f)
+            if (progress >= 0.60f)
             {
-                ApplySlamHitCheck(context, trunkCenterXZ, floorY, slamDirXZ, slamReach);
+                ApplySlamHitCheck(context, trunkCenterXZ, floorY, slamDirXZ, pivotOutwardOffset);
             }
 
             yield return null;
@@ -333,6 +365,9 @@ public class VineLashComboCommand : IBossCommand
             upperPivot.position = slammedPos;
             upperPivot.rotation = slammedRot;
         }
+
+        // Guarantee one final impact check right on landing frame
+        ApplySlamHitCheck(context, trunkCenterXZ, floorY, slamDirXZ, pivotOutwardOffset);
 
         // Expose Core briefly during Hit 3 slam recovery (Overhead Heavy crit window)
         if (treeVisuals != null)
@@ -362,7 +397,7 @@ public class VineLashComboCommand : IBossCommand
             yield return null;
         }
 
-        // Smoothly re-levitate upper trunk and close bark shield
+        // Smoothly re-levitate upper trunk back from wherever it lunged and close bark shield
         float liftElapsed = 0f;
         while (liftElapsed < SlamRelevitateDuration)
         {
@@ -372,7 +407,9 @@ public class VineLashComboCommand : IBossCommand
 
             if (upperPivot != null)
             {
-                upperPivot.position = Vector3.Lerp(slammedPos, restPos, smooth);
+                Vector3 liftedPos = Vector3.Lerp(slammedPos, restPos, smooth);
+                liftedPos.y = liftedPos.y + (Mathf.Sin(smooth * Mathf.PI) * 0.60f);
+                upperPivot.position = liftedPos;
                 upperPivot.rotation = Quaternion.Slerp(slammedRot, restRot, smooth);
             }
 
@@ -423,18 +460,19 @@ public class VineLashComboCommand : IBossCommand
         Vector3 trunkCenterXZ,
         float floorY,
         Vector3 slamDirXZ,
-        float slamReach)
+        float pivotOutwardOffset)
     {
-        float innerStart = 1.2f;
-        float activeLength = Mathf.Max(2.0f, slamReach - innerStart);
-        float midDistance = innerStart + (activeLength * 0.5f);
+        float innerEdge = Mathf.Max(1.1f, pivotOutwardOffset - 0.35f);
+        float outerEdge = pivotOutwardOffset + SlamCanopySpanLength;
+        float activeLength = Mathf.Max(2.2f, outerEdge - innerEdge);
+        float midDistance = innerEdge + (activeLength * 0.5f);
 
         Vector3 boxCenter = new Vector3(
             trunkCenterXZ.x + (slamDirXZ.x * midDistance),
-            floorY + 1.25f,
+            floorY + 1.35f,
             trunkCenterXZ.z + (slamDirXZ.z * midDistance)
         );
-        Vector3 halfExtents = new Vector3(1.45f, 1.35f, activeLength * 0.5f);
+        Vector3 halfExtents = new Vector3(1.60f, 1.40f, activeLength * 0.5f);
         Quaternion orientation = Quaternion.LookRotation(slamDirXZ, Vector3.up);
 
         BossCombatHitHelper.ApplyOverlapBoxHit(
@@ -449,6 +487,19 @@ public class VineLashComboCommand : IBossCommand
             _knockbackUpwardForce * 0.65f,
             true
         );
+    }
+
+    private float ComputeClampedPlayerDistance(Vector3 trunkCenterXZ, Transform playerTransform, float maxDistance)
+    {
+        if (playerTransform == null)
+        {
+            return MinSlamTargetDistance;
+        }
+
+        Vector3 delta = playerTransform.position - trunkCenterXZ;
+        delta.y = 0f;
+        float horizDistance = delta.magnitude;
+        return Mathf.Clamp(horizDistance, MinSlamTargetDistance, maxDistance);
     }
 
     private float ComputeYawTowardPlayer(Vector3 trunkCenterXZ, Transform playerTransform)
