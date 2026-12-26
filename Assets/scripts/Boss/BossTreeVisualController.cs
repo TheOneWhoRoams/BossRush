@@ -28,11 +28,22 @@ public class BossTreeVisualController : MonoBehaviour
     [SerializeField] private float coreHoverAmplitude = 0.12f;
     [SerializeField] private float coreSpinSpeed = 28f;
     [SerializeField] private float barkOrbitSpeedPhase1 = 52f;
-    [SerializeField] private float barkOrbitSpeedPhase2 = 115f;
+    [SerializeField] private float barkOrbitSpeedPhase2 = 225f;
     [SerializeField] private float barkShieldedRadius = 1.15f;
     [SerializeField] private float barkExposedRadius = 2.35f;
     [SerializeField] private float barkStaggerRadius = 2.85f;
     [SerializeField] private float barkTransitionSpeed = 7.5f;
+
+    [Header("Phase 2 Visual Escalation")]
+    [SerializeField] private float phase2MinOrbitSpeed = 225f;
+    [SerializeField] private float phase2PulseDuration = 0.48f;
+    [SerializeField] private float phase2BarkBurstRadius = 1.25f;
+    [SerializeField] private float phase2UpperHeaveHeight = 0.55f;
+    [SerializeField] private float phase2BarkWaveAmplitude = 0.24f;
+    [SerializeField] private float phase2BarkRadiusBonus = 0.24f;
+    [SerializeField] private Color phase2CoreAccentColor = new Color(0.98f, 0.18f, 0.72f, 1f);
+    [SerializeField] private Color phase2BarkGlowColor = new Color(1.0f, 0.20f, 0.62f, 1f);
+    [SerializeField] private Color phase1BarkGlowColor = new Color(0.16f, 0.88f, 1.0f, 1f);
 
     [Header("Core Exposure Visuals")]
     [SerializeField] private Color coreShieldedColor = new Color(0.18f, 0.78f, 0.96f, 1f);
@@ -63,8 +74,20 @@ public class BossTreeVisualController : MonoBehaviour
     private const float CoreBounce1End = 0.70f;
     private const float CoreBounce2End = 0.88f;
     private const float CoreBounce3End = 0.98f;
+    private const float BarkClatterDuration = 0.22f;
+    private const float BarkCoreClearance = 1.45f;
     private const float SquashDecayDuration = 0.11f;
     private const float TwoPi = Mathf.PI * 2f;
+
+    private static readonly float[] BarkDropRadii = new float[] { 2.25f, 3.65f, 2.75f, 3.90f, 2.15f, 3.40f, 2.95f };
+    private static readonly float[] BarkAngleJitters = new float[] { -19f, 22f, -13f, 17f, -24f, 15f, -9f };
+    private static readonly float[] BarkDropDelays = new float[] { 0.00f, 0.09f, 0.03f, 0.13f, 0.05f, 0.11f, 0.02f };
+    private static readonly float[] BarkFallDurations = new float[] { 0.38f, 0.52f, 0.43f, 0.56f, 0.40f, 0.49f, 0.45f };
+    private static readonly float[] BarkClatterHeights = new float[] { 0.28f, 0.16f, 0.34f, 0.20f, 0.25f, 0.14f, 0.30f };
+    private static readonly float[] BarkRestPitches = new float[] { 88f, -86f, 75f, -82f, 85f, -89f, 72f };
+    private static readonly float[] BarkRestRolls = new float[] { 14f, -22f, 31f, -15f, 27f, -11f, 19f };
+    private static readonly float[] BarkRestYawOffsets = new float[] { 24f, -38f, 52f, -19f, 41f, -55f, 12f };
+    private static readonly float[] BarkRestGroundOffsets = new float[] { 0.14f, 0.13f, 0.21f, 0.15f, 0.14f, 0.12f, 0.23f };
 
     private TreeVisualState _state = TreeVisualState.Idle;
     private bool _isCoreExposed;
@@ -77,12 +100,25 @@ public class BossTreeVisualController : MonoBehaviour
     private Vector3 _barkRingRestWorldPos;
     private Vector3[] _barkSlabBaseDirs;
     private float[] _barkSlabBaseHeights;
+    private Renderer[] _barkGlowRenderers;
+
+    private Vector3[] _barkStartWorldPos;
+    private Quaternion[] _barkStartWorldRot;
+    private Vector3[] _barkTargetWorldPos;
+    private Quaternion[] _barkTargetWorldRot;
+    private Vector3[] _barkSettledWorldPos;
+    private Quaternion[] _barkSettledWorldRot;
+    private float[] _barkSlabDelays;
+    private float[] _barkSlabFallDurations;
+    private float[] _barkSlabClatterHeights;
 
     private float _elapsedIdleTime;
     private float _barkOrbitAngle;
     private float _currentBarkRadius;
     private float _currentBarkTilt;
     private float _exposureBlend;
+    private float _phase2Blend;
+    private float _phase2PulseTimer;
 
     private float _staggerElapsed;
     private float _recoveryElapsed;
@@ -101,6 +137,7 @@ public class BossTreeVisualController : MonoBehaviour
     private float _squashStrength;
 
     private MaterialPropertyBlock _corePropertyBlock;
+    private MaterialPropertyBlock _barkGlowPropertyBlock;
     private int _baseColorPropId;
     private int _emissionColorPropId;
     private int _legacyColorPropId;
@@ -126,7 +163,7 @@ public class BossTreeVisualController : MonoBehaviour
     {
         ResolveFallbackReferences();
         CacheRestTransforms();
-        InitializeCoreMaterialBlock();
+        InitializeMaterialBlocks();
         ApplyCoreColliderState();
     }
 
@@ -135,25 +172,30 @@ public class BossTreeVisualController : MonoBehaviour
         float dt = Time.deltaTime;
         _elapsedIdleTime = _elapsedIdleTime + dt;
 
+        UpdatePhase2State(dt);
+
         if (_state == TreeVisualState.Idle)
         {
             UpdateIdleMotion(dt);
+            UpdateIdleOrbitingBark(dt);
         }
         else if (_state == TreeVisualState.StaggerFalling)
         {
             UpdateStaggerFall(dt);
+            UpdateStaggerBarkFall(_staggerElapsed);
         }
         else if (_state == TreeVisualState.StaggerGrounded)
         {
             UpdateStaggerGrounded(dt);
+            KeepBarkGrounded();
         }
         else if (_state == TreeVisualState.StaggerRecovering)
         {
             UpdateStaggerRecovery(dt);
+            UpdateStaggerBarkRecovery(dt);
         }
 
-        UpdateOrbitingBark(dt);
-        UpdateCoreGlow(dt);
+        UpdateCoreAndBarkGlow(dt);
     }
 
     public void SetCoreExposed(bool exposed)
@@ -174,7 +216,13 @@ public class BossTreeVisualController : MonoBehaviour
 
     public void SetPhase2(bool phase2Active)
     {
+        bool wasPhase2 = _isPhase2;
         _isPhase2 = phase2Active;
+
+        if (_isPhase2 == true && wasPhase2 == false)
+        {
+            _phase2PulseTimer = phase2PulseDuration;
+        }
     }
 
     [ContextMenu("Preview: Trigger Stagger Fall + Ping-Pong Bounce")]
@@ -225,6 +273,7 @@ public class BossTreeVisualController : MonoBehaviour
             corePivot.localScale = _coreRestScale;
         }
 
+        ComputeBarkScatterTargets();
         SetCoreExposed(true);
     }
 
@@ -252,6 +301,8 @@ public class BossTreeVisualController : MonoBehaviour
             _coreSettledRot = corePivot.rotation;
             corePivot.localScale = _coreRestScale;
         }
+
+        CaptureSettledBarkTransforms();
 
         _recoveryElapsed = 0f;
         _state = TreeVisualState.StaggerRecovering;
@@ -291,35 +342,50 @@ public class BossTreeVisualController : MonoBehaviour
         _currentBarkRadius = barkShieldedRadius;
         _currentBarkTilt = -14f;
 
+        int count = 0;
         if (orbitingBarkSlabs != null)
         {
-            int count = orbitingBarkSlabs.Length;
-            _barkSlabBaseDirs = new Vector3[count];
-            _barkSlabBaseHeights = new float[count];
-
-            for (int i = 0; i < count; i++)
-            {
-                float angle = (TwoPi / Mathf.Max(1, count)) * i;
-                _barkSlabBaseDirs[i] = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-
-                float heightOffset = 0f;
-                if (orbitingBarkSlabs[i] != null)
-                {
-                    heightOffset = orbitingBarkSlabs[i].localPosition.y;
-                }
-                _barkSlabBaseHeights[i] = heightOffset;
-            }
+            count = orbitingBarkSlabs.Length;
         }
-        else
+
+        _barkSlabBaseDirs = new Vector3[count];
+        _barkSlabBaseHeights = new float[count];
+        _barkGlowRenderers = new Renderer[count];
+        _barkStartWorldPos = new Vector3[count];
+        _barkStartWorldRot = new Quaternion[count];
+        _barkTargetWorldPos = new Vector3[count];
+        _barkTargetWorldRot = new Quaternion[count];
+        _barkSettledWorldPos = new Vector3[count];
+        _barkSettledWorldRot = new Quaternion[count];
+        _barkSlabDelays = new float[count];
+        _barkSlabFallDurations = new float[count];
+        _barkSlabClatterHeights = new float[count];
+
+        for (int i = 0; i < count; i++)
         {
-            _barkSlabBaseDirs = new Vector3[0];
-            _barkSlabBaseHeights = new float[0];
+            float angle = (TwoPi / Mathf.Max(1, count)) * i;
+            _barkSlabBaseDirs[i] = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+
+            float heightOffset = 0f;
+            Transform slab = orbitingBarkSlabs[i];
+            if (slab != null)
+            {
+                heightOffset = slab.localPosition.y;
+                Transform glowChild = slab.Find("InnerArcaneGlow");
+                if (glowChild != null)
+                {
+                    _barkGlowRenderers[i] = glowChild.GetComponent<Renderer>();
+                }
+            }
+
+            _barkSlabBaseHeights[i] = heightOffset;
         }
     }
 
-    private void InitializeCoreMaterialBlock()
+    private void InitializeMaterialBlocks()
     {
         _corePropertyBlock = new MaterialPropertyBlock();
+        _barkGlowPropertyBlock = new MaterialPropertyBlock();
         _baseColorPropId = Shader.PropertyToID("_BaseColor");
         _emissionColorPropId = Shader.PropertyToID("_EmissionColor");
         _legacyColorPropId = Shader.PropertyToID("_Color");
@@ -331,6 +397,37 @@ public class BossTreeVisualController : MonoBehaviour
         {
             coreCollider.enabled = _isCoreExposed;
         }
+    }
+
+    private void UpdatePhase2State(float dt)
+    {
+        float targetPhase2 = 0f;
+        if (_isPhase2 == true)
+        {
+            targetPhase2 = 1f;
+        }
+
+        _phase2Blend = Mathf.MoveTowards(_phase2Blend, targetPhase2, dt * 3.5f);
+
+        if (_phase2PulseTimer > 0f)
+        {
+            _phase2PulseTimer = _phase2PulseTimer - dt;
+            if (_phase2PulseTimer < 0f)
+            {
+                _phase2PulseTimer = 0f;
+            }
+        }
+    }
+
+    private float GetPhase2PulseArc()
+    {
+        if (_phase2PulseTimer <= 0f || phase2PulseDuration <= 0.01f)
+        {
+            return 0f;
+        }
+
+        float progress = 1f - Mathf.Clamp01(_phase2PulseTimer / phase2PulseDuration);
+        return Mathf.Sin(progress * Mathf.PI);
     }
 
     private void ComputeStaggerDirections(Transform instigator)
@@ -361,25 +458,307 @@ public class BossTreeVisualController : MonoBehaviour
         _bounceDirXZ = (sidewaysRot * _fallDirXZ).normalized;
     }
 
+    private void ComputeBarkScatterTargets()
+    {
+        if (orbitingBarkSlabs == null)
+        {
+            return;
+        }
+
+        Vector3 centerXZ = new Vector3(_coreRestWorldPos.x, 0f, _coreRestWorldPos.z);
+        Vector3 coreLandingXZ = centerXZ + (_bounceDirXZ * coreDropRadius);
+
+        for (int i = 0; i < orbitingBarkSlabs.Length; i++)
+        {
+            Transform slab = orbitingBarkSlabs[i];
+            if (slab == null)
+            {
+                continue;
+            }
+
+            _barkStartWorldPos[i] = slab.position;
+            _barkStartWorldRot[i] = slab.rotation;
+
+            int idx = i % BarkDropRadii.Length;
+            float targetRadius = BarkDropRadii[idx];
+            float angleJitter = BarkAngleJitters[idx];
+
+            Vector3 currentOutward = new Vector3(slab.position.x - centerXZ.x, 0f, slab.position.z - centerXZ.z);
+            if (currentOutward.sqrMagnitude < 0.001f)
+            {
+                currentOutward = _barkSlabBaseDirs[i];
+            }
+            currentOutward.Normalize();
+
+            Vector3 scatterDir = (Quaternion.AngleAxis(angleJitter, Vector3.up) * currentOutward).normalized;
+            Vector3 candidateXZ = centerXZ + (scatterDir * targetRadius);
+
+            // Keep scattered bark clear of the Core's exact landing spot
+            float distToCore = Vector3.Distance(candidateXZ, coreLandingXZ);
+            if (distToCore < BarkCoreClearance)
+            {
+                scatterDir = (Quaternion.AngleAxis(42f, Vector3.up) * scatterDir).normalized;
+                candidateXZ = centerXZ + (scatterDir * targetRadius);
+            }
+
+            _barkTargetWorldPos[i] = new Vector3(
+                candidateXZ.x,
+                floorY + BarkRestGroundOffsets[idx],
+                candidateXZ.z
+            );
+
+            Quaternion facing = Quaternion.LookRotation(scatterDir, Vector3.up);
+            Quaternion yawJitter = Quaternion.Euler(0f, BarkRestYawOffsets[idx], 0f);
+            Quaternion restTilt = Quaternion.Euler(BarkRestPitches[idx], 0f, BarkRestRolls[idx]);
+            _barkTargetWorldRot[i] = facing * yawJitter * restTilt;
+
+            _barkSlabDelays[i] = BarkDropDelays[idx];
+            _barkSlabFallDurations[i] = BarkFallDurations[idx];
+            _barkSlabClatterHeights[i] = BarkClatterHeights[idx];
+        }
+    }
+
+    private void CaptureSettledBarkTransforms()
+    {
+        if (orbitingBarkSlabs == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < orbitingBarkSlabs.Length; i++)
+        {
+            Transform slab = orbitingBarkSlabs[i];
+            if (slab != null)
+            {
+                _barkSettledWorldPos[i] = slab.position;
+                _barkSettledWorldRot[i] = slab.rotation;
+            }
+        }
+    }
+
     private void UpdateIdleMotion(float dt)
     {
+        float pulseArc = GetPhase2PulseArc();
+        float freqMult = Mathf.Lerp(1f, 1.85f, _phase2Blend);
+        float swayMult = Mathf.Lerp(1f, 2.2f, _phase2Blend);
+
         if (upperTrunkPivot != null)
         {
-            float hoverY = Mathf.Sin(_elapsedIdleTime * upperHoverFrequency * TwoPi) * upperHoverAmplitude;
-            float swayX = Mathf.Sin(_elapsedIdleTime * 0.42f * TwoPi) * upperSwayDegrees;
-            float swayZ = Mathf.Cos(_elapsedIdleTime * 0.35f * TwoPi) * upperSwayDegrees;
+            float hoverY = Mathf.Sin(_elapsedIdleTime * upperHoverFrequency * freqMult * TwoPi) * upperHoverAmplitude;
+            float heaveY = pulseArc * phase2UpperHeaveHeight;
+            float swayX = Mathf.Sin(_elapsedIdleTime * 0.42f * freqMult * TwoPi) * (upperSwayDegrees * swayMult);
+            float swayZ = Mathf.Cos(_elapsedIdleTime * 0.35f * freqMult * TwoPi) * (upperSwayDegrees * swayMult);
 
-            upperTrunkPivot.position = _upperRestWorldPos + new Vector3(0f, hoverY, 0f);
+            upperTrunkPivot.position = _upperRestWorldPos + new Vector3(0f, hoverY + heaveY, 0f);
             upperTrunkPivot.rotation = _upperRestWorldRot * Quaternion.Euler(swayX, 0f, swayZ);
         }
 
         if (corePivot != null)
         {
-            float coreHoverY = Mathf.Sin((_elapsedIdleTime * upperHoverFrequency * TwoPi) + 1.1f) * coreHoverAmplitude;
+            float coreHoverY = Mathf.Sin((_elapsedIdleTime * upperHoverFrequency * freqMult * TwoPi) + 1.1f) * coreHoverAmplitude;
+            float spinMult = Mathf.Lerp(1f, 3.2f, _phase2Blend);
             corePivot.position = _coreRestWorldPos + new Vector3(0f, coreHoverY, 0f);
-            corePivot.Rotate(Vector3.up * (coreSpinSpeed * dt), Space.World);
-            corePivot.localScale = _coreRestScale;
+            corePivot.Rotate(Vector3.up * (coreSpinSpeed * spinMult * dt), Space.World);
+
+            float scalePulse = 1f + (pulseArc * 0.22f);
+            corePivot.localScale = _coreRestScale * scalePulse;
         }
+    }
+
+    private void UpdateIdleOrbitingBark(float dt)
+    {
+        if (orbitingBarkRing == null || orbitingBarkSlabs == null)
+        {
+            return;
+        }
+
+        float p2Speed = Mathf.Max(barkOrbitSpeedPhase2, phase2MinOrbitSpeed);
+        float targetOrbitSpeed = Mathf.Lerp(barkOrbitSpeedPhase1, p2Speed, _phase2Blend);
+        float pulseArc = GetPhase2PulseArc();
+
+        float targetRadius = barkShieldedRadius + (_phase2Blend * phase2BarkRadiusBonus);
+        float targetTilt = Mathf.Lerp(-14f, 6f, _phase2Blend);
+
+        if (_isCoreExposed == true)
+        {
+            targetRadius = barkExposedRadius + (_phase2Blend * 0.2f);
+            targetTilt = 52f;
+            targetOrbitSpeed = targetOrbitSpeed * 0.72f;
+        }
+
+        targetRadius = targetRadius + (pulseArc * phase2BarkBurstRadius);
+        targetTilt = targetTilt + (pulseArc * 38f);
+
+        float blend = Mathf.Clamp01(barkTransitionSpeed * dt);
+        _currentBarkRadius = Mathf.Lerp(_currentBarkRadius, targetRadius, blend);
+        _currentBarkTilt = Mathf.Lerp(_currentBarkTilt, targetTilt, blend);
+        orbitingBarkRing.position = Vector3.Lerp(orbitingBarkRing.position, _barkRingRestWorldPos, blend);
+
+        _barkOrbitAngle = _barkOrbitAngle + (targetOrbitSpeed * dt);
+        if (_barkOrbitAngle > 360f)
+        {
+            _barkOrbitAngle = _barkOrbitAngle - 360f;
+        }
+
+        orbitingBarkRing.rotation = Quaternion.Euler(0f, _barkOrbitAngle, 0f);
+
+        float waveFreq = Mathf.Lerp(2.2f, 6.8f, _phase2Blend);
+        float waveAmp = Mathf.Lerp(0.08f, phase2BarkWaveAmplitude, _phase2Blend);
+
+        for (int i = 0; i < orbitingBarkSlabs.Length; i++)
+        {
+            Transform slab = orbitingBarkSlabs[i];
+            if (slab == null)
+            {
+                continue;
+            }
+
+            Vector3 dir = _barkSlabBaseDirs[i];
+            float phaseOffset = i * 1.15f;
+            float wave = Mathf.Sin((_elapsedIdleTime * waveFreq) + phaseOffset) * waveAmp;
+            float tiltJitter = Mathf.Cos((_elapsedIdleTime * waveFreq * 0.8f) + phaseOffset) * (13f * _phase2Blend);
+            float radialJitter = Mathf.Sin((_elapsedIdleTime * waveFreq * 1.3f) + phaseOffset) * (0.14f * _phase2Blend);
+            float baseH = _barkSlabBaseHeights[i];
+
+            float slabRadius = _currentBarkRadius + radialJitter;
+            slab.localPosition = new Vector3(
+                dir.x * slabRadius,
+                baseH + wave,
+                dir.z * slabRadius
+            );
+
+            Quaternion outwardFacing = Quaternion.LookRotation(dir, Vector3.up);
+            slab.localRotation = outwardFacing * Quaternion.Euler(_currentBarkTilt + tiltJitter, 0f, 0f);
+        }
+    }
+
+    private void UpdateStaggerBarkFall(float elapsed)
+    {
+        if (orbitingBarkSlabs == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < orbitingBarkSlabs.Length; i++)
+        {
+            Transform slab = orbitingBarkSlabs[i];
+            if (slab == null)
+            {
+                continue;
+            }
+
+            float delay = _barkSlabDelays[i];
+            float fallDur = _barkSlabFallDurations[i];
+            float clatterHeight = _barkSlabClatterHeights[i];
+            float localElapsed = elapsed - delay;
+
+            Vector3 startPos = _barkStartWorldPos[i];
+            Vector3 targetPos = _barkTargetWorldPos[i];
+            Quaternion startRot = _barkStartWorldRot[i];
+            Quaternion targetRot = _barkTargetWorldRot[i];
+
+            if (localElapsed <= 0f)
+            {
+                slab.position = startPos;
+                slab.rotation = startRot;
+            }
+            else if (localElapsed < fallDur)
+            {
+                float u = Mathf.Clamp01(localElapsed / Mathf.Max(0.01f, fallDur));
+                float horizU = u * 0.80f;
+                float posX = Mathf.Lerp(startPos.x, targetPos.x, horizU);
+                float posZ = Mathf.Lerp(startPos.z, targetPos.z, horizU);
+                float posY = Mathf.Lerp(startPos.y, targetPos.y, u * u);
+
+                slab.position = new Vector3(posX, posY, posZ);
+                slab.rotation = Quaternion.Slerp(startRot, targetRot, u * 0.85f);
+            }
+            else if (localElapsed < fallDur + BarkClatterDuration)
+            {
+                float u = Mathf.Clamp01((localElapsed - fallDur) / BarkClatterDuration);
+                float horizU = Mathf.Lerp(0.80f, 1.0f, u);
+                float posX = Mathf.Lerp(startPos.x, targetPos.x, horizU);
+                float posZ = Mathf.Lerp(startPos.z, targetPos.z, horizU);
+                float posY = targetPos.y + (4f * clatterHeight * u * (1f - u));
+
+                slab.position = new Vector3(posX, posY, posZ);
+                slab.rotation = Quaternion.Slerp(startRot, targetRot, Mathf.Lerp(0.85f, 1.0f, u));
+            }
+            else
+            {
+                slab.position = targetPos;
+                slab.rotation = targetRot;
+            }
+        }
+    }
+
+    private void KeepBarkGrounded()
+    {
+        if (orbitingBarkSlabs == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < orbitingBarkSlabs.Length; i++)
+        {
+            Transform slab = orbitingBarkSlabs[i];
+            if (slab != null)
+            {
+                slab.position = _barkTargetWorldPos[i];
+                slab.rotation = _barkTargetWorldRot[i];
+            }
+        }
+    }
+
+    private void UpdateStaggerBarkRecovery(float dt)
+    {
+        if (orbitingBarkRing == null || orbitingBarkSlabs == null)
+        {
+            return;
+        }
+
+        float p2Speed = Mathf.Max(barkOrbitSpeedPhase2, phase2MinOrbitSpeed);
+        float orbitSpeed = Mathf.Lerp(barkOrbitSpeedPhase1, p2Speed, _phase2Blend);
+        _barkOrbitAngle = _barkOrbitAngle + (orbitSpeed * dt);
+        if (_barkOrbitAngle > 360f)
+        {
+            _barkOrbitAngle = _barkOrbitAngle - 360f;
+        }
+
+        orbitingBarkRing.position = _barkRingRestWorldPos;
+        orbitingBarkRing.rotation = Quaternion.Euler(0f, _barkOrbitAngle, 0f);
+
+        float duration = Mathf.Max(0.15f, staggerRecoveryDuration);
+        float targetRadius = barkShieldedRadius + (_phase2Blend * phase2BarkRadiusBonus);
+        float targetTilt = Mathf.Lerp(-14f, 6f, _phase2Blend);
+
+        for (int i = 0; i < orbitingBarkSlabs.Length; i++)
+        {
+            Transform slab = orbitingBarkSlabs[i];
+            if (slab == null)
+            {
+                continue;
+            }
+
+            float slabDelay = _barkSlabDelays[i] * 0.85f;
+            float effectiveDur = Mathf.Max(0.15f, duration - slabDelay);
+            float u = Mathf.Clamp01((_recoveryElapsed - slabDelay) / effectiveDur);
+            float smooth = u * u * (3f - (2f * u));
+
+            Vector3 dir = _barkSlabBaseDirs[i];
+            Vector3 orbitLocalPos = new Vector3(dir.x * targetRadius, _barkSlabBaseHeights[i], dir.z * targetRadius);
+            Vector3 orbitWorldPos = orbitingBarkRing.TransformPoint(orbitLocalPos);
+            Quaternion orbitWorldRot = orbitingBarkRing.rotation * Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(targetTilt, 0f, 0f);
+
+            Vector3 pos = Vector3.Lerp(_barkSettledWorldPos[i], orbitWorldPos, smooth);
+            pos.y = pos.y + (Mathf.Sin(smooth * Mathf.PI) * 0.55f);
+
+            slab.position = pos;
+            slab.rotation = Quaternion.Slerp(_barkSettledWorldRot[i], orbitWorldRot, smooth);
+        }
+
+        _currentBarkRadius = targetRadius;
+        _currentBarkTilt = targetTilt;
     }
 
     private void UpdateStaggerFall(float dt)
@@ -623,80 +1002,8 @@ public class BossTreeVisualController : MonoBehaviour
         }
     }
 
-    private void UpdateOrbitingBark(float dt)
+    private void UpdateCoreAndBarkGlow(float dt)
     {
-        if (orbitingBarkRing == null || orbitingBarkSlabs == null)
-        {
-            return;
-        }
-
-        float targetOrbitSpeed = barkOrbitSpeedPhase1;
-        if (_isPhase2 == true)
-        {
-            targetOrbitSpeed = barkOrbitSpeedPhase2;
-        }
-
-        float targetRadius = barkShieldedRadius;
-        float targetTilt = -14f;
-        Vector3 targetRingWorldPos = _barkRingRestWorldPos;
-
-        if (_state == TreeVisualState.StaggerFalling || _state == TreeVisualState.StaggerGrounded)
-        {
-            targetRadius = barkStaggerRadius;
-            targetTilt = 74f;
-            targetOrbitSpeed = targetOrbitSpeed * 0.35f;
-            targetRingWorldPos = _barkRingRestWorldPos + new Vector3(0f, -0.75f, 0f);
-        }
-        else if (_isCoreExposed == true)
-        {
-            targetRadius = barkExposedRadius;
-            targetTilt = 52f;
-            targetOrbitSpeed = targetOrbitSpeed * 0.65f;
-        }
-
-        float blend = Mathf.Clamp01(barkTransitionSpeed * dt);
-        _currentBarkRadius = Mathf.Lerp(_currentBarkRadius, targetRadius, blend);
-        _currentBarkTilt = Mathf.Lerp(_currentBarkTilt, targetTilt, blend);
-        orbitingBarkRing.position = Vector3.Lerp(orbitingBarkRing.position, targetRingWorldPos, blend);
-
-        _barkOrbitAngle = _barkOrbitAngle + (targetOrbitSpeed * dt);
-        if (_barkOrbitAngle > 360f)
-        {
-            _barkOrbitAngle = _barkOrbitAngle - 360f;
-        }
-
-        orbitingBarkRing.rotation = Quaternion.Euler(0f, _barkOrbitAngle, 0f);
-
-        for (int i = 0; i < orbitingBarkSlabs.Length; i++)
-        {
-            Transform slab = orbitingBarkSlabs[i];
-            if (slab == null)
-            {
-                continue;
-            }
-
-            Vector3 dir = _barkSlabBaseDirs[i];
-            float wave = Mathf.Sin((_elapsedIdleTime * 2.2f) + (i * 0.9f)) * 0.08f;
-            float baseH = _barkSlabBaseHeights[i];
-
-            slab.localPosition = new Vector3(
-                dir.x * _currentBarkRadius,
-                baseH + wave,
-                dir.z * _currentBarkRadius
-            );
-
-            Quaternion outwardFacing = Quaternion.LookRotation(dir, Vector3.up);
-            slab.localRotation = outwardFacing * Quaternion.Euler(_currentBarkTilt, 0f, 0f);
-        }
-    }
-
-    private void UpdateCoreGlow(float dt)
-    {
-        if (coreEnergyRenderers == null || _corePropertyBlock == null)
-        {
-            return;
-        }
-
         float targetExposure = 0f;
         if (_isCoreExposed == true)
         {
@@ -705,24 +1012,53 @@ public class BossTreeVisualController : MonoBehaviour
 
         _exposureBlend = Mathf.MoveTowards(_exposureBlend, targetExposure, dt * 5f);
 
-        float pulseFreq = Mathf.Lerp(2.0f, 7.5f, _exposureBlend);
+        float pulseArc = GetPhase2PulseArc();
+        float pulseFreq = Mathf.Lerp(2.0f, 7.5f, _exposureBlend) + (_phase2Blend * 5.0f);
         float pulse = 0.5f + (0.5f * Mathf.Sin(_elapsedIdleTime * pulseFreq));
 
-        Color activeColor = Color.Lerp(coreShieldedColor, coreExposedColor, _exposureBlend);
-        float baseEmission = Mathf.Lerp(coreShieldedEmission, coreExposedEmission, _exposureBlend);
-        float finalEmission = baseEmission * Mathf.Lerp(0.85f, 1.25f, pulse);
-
-        _corePropertyBlock.Clear();
-        _corePropertyBlock.SetColor(_baseColorPropId, activeColor);
-        _corePropertyBlock.SetColor(_legacyColorPropId, activeColor);
-        _corePropertyBlock.SetColor(_emissionColorPropId, activeColor * finalEmission);
-
-        for (int i = 0; i < coreEnergyRenderers.Length; i++)
+        if (coreEnergyRenderers != null && _corePropertyBlock != null)
         {
-            Renderer r = coreEnergyRenderers[i];
-            if (r != null)
+            Color baseCoreColor = Color.Lerp(coreShieldedColor, coreExposedColor, _exposureBlend);
+            float p2Shift = _phase2Blend * (0.45f + (0.40f * pulse));
+            Color finalCoreColor = Color.Lerp(baseCoreColor, phase2CoreAccentColor, p2Shift);
+
+            float baseEmission = Mathf.Lerp(coreShieldedEmission, coreExposedEmission, _exposureBlend);
+            float p2EmissionBoost = (_phase2Blend * 1.6f) + (pulseArc * 2.5f);
+            float finalEmission = (baseEmission + p2EmissionBoost) * Mathf.Lerp(0.85f, 1.30f, pulse);
+
+            _corePropertyBlock.Clear();
+            _corePropertyBlock.SetColor(_baseColorPropId, finalCoreColor);
+            _corePropertyBlock.SetColor(_legacyColorPropId, finalCoreColor);
+            _corePropertyBlock.SetColor(_emissionColorPropId, finalCoreColor * finalEmission);
+
+            for (int i = 0; i < coreEnergyRenderers.Length; i++)
             {
-                r.SetPropertyBlock(_corePropertyBlock);
+                Renderer r = coreEnergyRenderers[i];
+                if (r != null)
+                {
+                    r.SetPropertyBlock(_corePropertyBlock);
+                }
+            }
+        }
+
+        if (_barkGlowRenderers != null && _barkGlowPropertyBlock != null)
+        {
+            Color barkGlowColor = Color.Lerp(phase1BarkGlowColor, phase2BarkGlowColor, _phase2Blend);
+            float barkEmission = Mathf.Lerp(1.6f, 3.6f, _phase2Blend) + (pulseArc * 2.4f);
+            barkEmission = barkEmission * Mathf.Lerp(0.82f, 1.25f, pulse);
+
+            _barkGlowPropertyBlock.Clear();
+            _barkGlowPropertyBlock.SetColor(_baseColorPropId, barkGlowColor);
+            _barkGlowPropertyBlock.SetColor(_legacyColorPropId, barkGlowColor);
+            _barkGlowPropertyBlock.SetColor(_emissionColorPropId, barkGlowColor * barkEmission);
+
+            for (int i = 0; i < _barkGlowRenderers.Length; i++)
+            {
+                Renderer r = _barkGlowRenderers[i];
+                if (r != null)
+                {
+                    r.SetPropertyBlock(_barkGlowPropertyBlock);
+                }
             }
         }
     }
@@ -734,12 +1070,13 @@ public class BossTreeVisualController : MonoBehaviour
             return;
         }
 
-        float panelWidth = 220f;
-        float panelHeight = 148f;
+        float panelWidth = 230f;
+        float panelHeight = 166f;
         Rect panelRect = new Rect(Screen.width - panelWidth - 15f, 15f, panelWidth, panelHeight);
 
         GUILayout.BeginArea(panelRect, GUI.skin.box);
-        GUILayout.Label("Tree Visual Preview");
+        GUILayout.Label("Tree Visual Preview (Hold Alt)");
+
         string coreLabel = "SHIELDED";
         if (_isCoreExposed == true)
         {
@@ -758,10 +1095,10 @@ public class BossTreeVisualController : MonoBehaviour
             ToggleCoreExposedPreview();
         }
 
-        string p2Label = "Phase 2 Bark: OFF";
+        string p2Label = "Phase 2 Enrage: OFF";
         if (_isPhase2 == true)
         {
-            p2Label = "Phase 2 Bark: ON";
+            p2Label = "Phase 2 Enrage: ON";
         }
 
         if (GUILayout.Button(p2Label) == true)
