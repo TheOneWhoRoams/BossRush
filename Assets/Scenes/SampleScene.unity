@@ -142784,6 +142784,23 @@ MonoBehaviour:
       conditionType: 1
       conditionThreshold: 6
       rulePhase: 0
+      commandType: 4
+      windupDuration: 1.2
+      recoveryDuration: 1
+      cooldownDuration: 10
+      damage: 25
+      radius: 10
+      poiseDamage: 40
+      knockbackForce: 10
+      knockbackUpwardForce: 3
+      threatCost: 28
+    - nodeId: node_5
+      nextNodeId: 
+      uiPosX: 0
+      uiPosY: -300
+      conditionType: 1
+      conditionThreshold: 6
+      rulePhase: 0
       commandType: 1
       windupDuration: 1.2
       recoveryDuration: 1

@@ -109,7 +109,13 @@ public class ProceduralUiDropdownBuilder
         BuildArrowLabel(dropdownObject.transform, resolvedStyle);
 
         UnityEngine.UI.Text itemLabelText;
-        RectTransform templateRect = BuildPopupTemplate(dropdownObject.transform, resolvedStyle, out itemLabelText);
+        float resolvedTemplateHeight = ComputeTemplateHeight(options, resolvedStyle);
+        RectTransform templateRect = BuildPopupTemplate(
+            dropdownObject.transform,
+            resolvedStyle,
+            resolvedTemplateHeight,
+            out itemLabelText
+        );
 
         dropdown.template = templateRect;
         dropdown.captionText = captionText;
@@ -178,9 +184,34 @@ public class ProceduralUiDropdownBuilder
         arrowText.raycastTarget = false;
     }
 
+    private float ComputeTemplateHeight(List<string> options, ProceduralDropdownStyle style)
+    {
+        int count = 1;
+        if (options != null && options.Count > 0)
+        {
+            count = options.Count;
+        }
+
+        float desiredHeight = (count * style.ItemHeight) + 6f;
+        float maxHeight = 240f;
+        if (desiredHeight > maxHeight)
+        {
+            desiredHeight = maxHeight;
+        }
+
+        float minHeight = style.ItemHeight + 4f;
+        if (desiredHeight < minHeight)
+        {
+            desiredHeight = minHeight;
+        }
+
+        return desiredHeight;
+    }
+
     private RectTransform BuildPopupTemplate(
         Transform parent,
         ProceduralDropdownStyle style,
+        float templateHeight,
         out UnityEngine.UI.Text itemLabelText)
     {
         GameObject templateObject = new GameObject("Template");
@@ -190,7 +221,7 @@ public class ProceduralUiDropdownBuilder
         templateRect.anchorMax = new Vector2(1f, 0f);
         templateRect.pivot = new Vector2(0.5f, 1f);
         templateRect.anchoredPosition = new Vector2(0f, -2f);
-        templateRect.sizeDelta = new Vector2(0f, style.TemplateHeight);
+        templateRect.sizeDelta = new Vector2(0f, templateHeight);
 
         UnityEngine.UI.Image templateImage = templateObject.AddComponent<UnityEngine.UI.Image>();
         templateImage.sprite = _whiteSprite;

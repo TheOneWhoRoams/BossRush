@@ -112,6 +112,7 @@ public class BossRuleCompiler
         RegisterCommand(BossCommandType.RootSweep, CreateRootSweepCommand);
         RegisterCommand(BossCommandType.VineLashCombo, CreateVineLashComboCommand);
         RegisterCommand(BossCommandType.FocusLens, CreateFocusLensCommand);
+        RegisterCommand(BossCommandType.Bloom, CreateBloomCommand);
     }
 
     private ICondition CreatePlayerDistanceLessThanCondition(BossRuleData ruleData)
@@ -166,6 +167,19 @@ public class BossRuleCompiler
     private IBossCommand CreateFocusLensCommand(BossRuleData ruleData)
     {
         return new FocusLensCommand(
+            ruleData.windupDuration,
+            ruleData.recoveryDuration,
+            ruleData.damage,
+            ruleData.radius,
+            ruleData.poiseDamage,
+            ruleData.knockbackForce,
+            ruleData.knockbackUpwardForce
+        );
+    }
+
+    private IBossCommand CreateBloomCommand(BossRuleData ruleData)
+    {
+        return new BloomCommand(
             ruleData.windupDuration,
             ruleData.recoveryDuration,
             ruleData.damage,

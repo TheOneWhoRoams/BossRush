@@ -44,6 +44,8 @@ public class BossBrain : MonoBehaviour
 
     private BossAttackVisuals _attackVisuals;
     private BossCombatAttackRigs _combatAttackRigs;
+    private BossBloomFlowerPool _bloomFlowerPool;
+    private BossVolatilePool _volatilePool;
 
     public bool IsEncounterActive
     {
@@ -118,6 +120,8 @@ public class BossBrain : MonoBehaviour
 
     private void Update()
     {
+        TickPersistentHazards();
+
         if (CanEvaluateRules() == false)
         {
             return;
@@ -138,6 +142,18 @@ public class BossBrain : MonoBehaviour
         {
             _combatAttackRigs.Dispose();
             _combatAttackRigs = null;
+        }
+
+        if (_bloomFlowerPool != null)
+        {
+            _bloomFlowerPool.Dispose();
+            _bloomFlowerPool = null;
+        }
+
+        if (_volatilePool != null)
+        {
+            _volatilePool.Dispose();
+            _volatilePool = null;
         }
     }
 
@@ -172,6 +188,16 @@ public class BossBrain : MonoBehaviour
             treeVisuals.SetPhase2(false);
             treeVisuals.SetCoreExposed(false);
             treeVisuals.ResetUpperTrunkToRest();
+        }
+
+        if (_bloomFlowerPool != null)
+        {
+            _bloomFlowerPool.StowAllFlowers();
+        }
+
+        if (_volatilePool != null)
+        {
+            _volatilePool.ClearAll();
         }
 
         ResetAllCooldowns();
@@ -253,6 +279,23 @@ public class BossBrain : MonoBehaviour
 
         Transform[] bloomSpawnPoints = CollectBloomSpawnPoints();
 
+        Vector3 trunkCenterXZ = new Vector3(bossOrigin.position.x, 0f, bossOrigin.position.z);
+        float arenaFloorY = transform.position.y;
+        if (treeVisuals != null)
+        {
+            if (treeVisuals.TrunkAnchor != null)
+            {
+                trunkCenterXZ = new Vector3(treeVisuals.TrunkAnchor.position.x, 0f, treeVisuals.TrunkAnchor.position.z);
+            }
+            arenaFloorY = treeVisuals.FloorY;
+        }
+
+        _bloomFlowerPool = new BossBloomFlowerPool();
+        _bloomFlowerPool.Initialize(transform, gameObject.name, bloomSpawnPoints, trunkCenterXZ, arenaFloorY);
+
+        _volatilePool = new BossVolatilePool();
+        _volatilePool.Initialize(transform, gameObject.name);
+
         int safeBufferSize = overlapBufferSize;
         if (safeBufferSize < MinOverlapBufferSize)
         {
@@ -279,6 +322,8 @@ public class BossBrain : MonoBehaviour
             groundY,
             treeVisuals,
             _combatAttackRigs,
+            _bloomFlowerPool,
+            _volatilePool,
             bloomSpawnPoints
         );
 
@@ -371,6 +416,26 @@ public class BossBrain : MonoBehaviour
         }
 
         return points;
+    }
+
+    private void TickPersistentHazards()
+    {
+        if (_isEncounterActive == false || _volatilePool == null || _context == null)
+        {
+            return;
+        }
+
+        if (bossResources != null && bossResources.IsDead() == true)
+        {
+            return;
+        }
+
+        if (playerStateMachine != null && playerStateMachine.IsDead == true)
+        {
+            return;
+        }
+
+        _volatilePool.Tick(Time.deltaTime, _context);
     }
 
     private bool CanEvaluateRules()

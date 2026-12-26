@@ -17,6 +17,8 @@ public class BossContext
     private readonly float _shockwaveGroundY;
     private readonly BossTreeVisualController _treeVisuals;
     private readonly BossCombatAttackRigs _attackRigs;
+    private readonly BossBloomFlowerPool _bloomFlowers;
+    private readonly BossVolatilePool _volatilePool;
     private readonly Transform[] _bloomSpawnPoints;
     private bool _isPhase2;
     private float _activeCooldownMultiplier = 1f;
@@ -80,6 +82,16 @@ public class BossContext
     public BossCombatAttackRigs AttackRigs
     {
         get { return _attackRigs; }
+    }
+
+    public BossBloomFlowerPool BloomFlowers
+    {
+        get { return _bloomFlowers; }
+    }
+
+    public BossVolatilePool VolatilePool
+    {
+        get { return _volatilePool; }
     }
 
     public Transform[] BloomSpawnPoints
@@ -184,6 +196,8 @@ public class BossContext
         float shockwaveGroundY,
         BossTreeVisualController treeVisuals,
         BossCombatAttackRigs attackRigs,
+        BossBloomFlowerPool bloomFlowers,
+        BossVolatilePool volatilePool,
         Transform[] bloomSpawnPoints)
     {
         _bossTransform = bossTransform;
@@ -200,6 +214,8 @@ public class BossContext
         _shockwaveGroundY = shockwaveGroundY;
         _treeVisuals = treeVisuals;
         _attackRigs = attackRigs;
+        _bloomFlowers = bloomFlowers;
+        _volatilePool = volatilePool;
         _bloomSpawnPoints = bloomSpawnPoints;
     }
 

@@ -12,7 +12,8 @@ public enum BossCommandType
     RadialShockwave = 0,
     RootSweep = 1,
     VineLashCombo = 2,
-    FocusLens = 3
+    FocusLens = 3,
+    Bloom = 4
 }
 
 public enum BossRulePhase
@@ -157,10 +158,28 @@ public class BossBlueprintData
             36
         );
 
-        BossRuleData rootSweepRule = CreateRule(
+        BossRuleData bloomRule = CreateRule(
             "node_4",
             0f,
             -180f,
+            BossConditionType.PlayerDistanceGreaterThan,
+            6f,
+            BossCommandType.Bloom,
+            1.2f,
+            1.0f,
+            10.0f,
+            25f,
+            10f,
+            40f,
+            10f,
+            3f,
+            28
+        );
+
+        BossRuleData rootSweepRule = CreateRule(
+            "node_5",
+            0f,
+            -300f,
             BossConditionType.PlayerDistanceGreaterThan,
             6f,
             BossCommandType.RootSweep,
@@ -178,6 +197,7 @@ public class BossBlueprintData
         blueprint.rules.Add(shockwaveRule);
         blueprint.rules.Add(vineLashRule);
         blueprint.rules.Add(focusLensRule);
+        blueprint.rules.Add(bloomRule);
         blueprint.rules.Add(rootSweepRule);
         return blueprint;
     }

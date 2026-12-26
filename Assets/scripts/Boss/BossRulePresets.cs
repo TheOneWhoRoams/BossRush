@@ -95,6 +95,7 @@ public class BossRulePresets
         _commandLabels.Add("Root Sweep");
         _commandLabels.Add("Vine Lash Combo");
         _commandLabels.Add("Focus Lens");
+        _commandLabels.Add("Bloom");
 
         _rangeLabels = new List<string>();
         _rangeLabels.Add("Close");
