@@ -3,11 +3,14 @@ using UnityEngine;
 
 public class FocusLensCommand : IBossCommand
 {
-    private const float AimLockDuration = 0.25f;
-    private const float MinTrackingDuration = 0.35f;
-    private const float BeamActiveDuration = 0.28f;
-    private const float BeamHitRadius = 0.55f;
-    private const float BeamOuterWidth = 0.72f;
+    private const float AimLockDuration = 0.11f;
+    private const float LateTelegraphCueDuration = 0.35f;
+    private const float MinTrackingDuration = 0.55f;
+    private const float BeamActiveDuration = 0.26f;
+    private const float BeamDamageDuration = 0.14f;
+    private const float BeamHitRadius = 1.15f;
+    private const float BeamOuterWidth = 1.85f;
+    private const float FloorPassThroughExtension = 0.8f;
     private const float MinPostShotRecovery = 1.65f;
     private const float PlayerChestHeightOffset = 0.9f;
     private const float RangeScaleFromRadius = 3.5f;
@@ -67,7 +70,7 @@ public class FocusLensCommand : IBossCommand
             rigs.SetFocusBeamVisible(false);
         }
 
-        // 1. Tracking laser telegraph follows player's chest from the exposed Core
+        // 1. Tracking laser telegraph follows player's chest right up to the final snap
         Vector3 lockedOrigin = context.CoreWorldPosition;
         Vector3 lockedEnd = ComputeBeamEndPoint(lockedOrigin, context.PlayerTransform, floorY, beamRange);
 
@@ -76,16 +79,27 @@ public class FocusLensCommand : IBossCommand
         {
             trackElapsed = trackElapsed + Time.deltaTime;
             float progress = Mathf.Clamp01(trackElapsed / trackingDuration);
+            float timeRemaining = trackingDuration - trackElapsed;
 
             lockedOrigin = context.CoreWorldPosition;
             lockedEnd = ComputeBeamEndPoint(lockedOrigin, context.PlayerTransform, floorY, beamRange);
 
             Color trackColor = Color.Lerp(
                 new Color(0.25f, 0.95f, 1.0f, 1f),
-                new Color(1.0f, 0.45f, 0.25f, 1f),
+                new Color(1.0f, 0.38f, 0.14f, 1f),
                 progress
             );
-            float trackWidth = Mathf.Lerp(0.06f, 0.12f, progress);
+            float trackWidth = Mathf.Lerp(0.08f, 0.16f, progress);
+
+            // Late tracking cadence cue: rapidly pulse bright crimson-orange while STILL tracking
+            if (timeRemaining <= LateTelegraphCueDuration)
+            {
+                float cueU = 1f - Mathf.Clamp01(timeRemaining / LateTelegraphCueDuration);
+                float pulse = 0.5f + (0.5f * Mathf.Sin(trackElapsed * 42f));
+                Color hotColor = new Color(1.0f, 0.14f, 0.30f, 1f);
+                trackColor = Color.Lerp(trackColor, Color.Lerp(hotColor, Color.white, pulse * 0.65f), cueU);
+                trackWidth = Mathf.Lerp(0.16f, 0.28f, cueU) + (pulse * 0.05f);
+            }
 
             if (rigs != null)
             {
@@ -95,14 +109,14 @@ public class FocusLensCommand : IBossCommand
             yield return null;
         }
 
-        // 2. Aim-lock snap cue (~0.25s): stop tracking and flash crimson-white
+        // 2. Crisp aim-lock snap (~0.11s): freezes trajectory and flashes white-hot right before firing
         float lockElapsed = 0f;
         while (lockElapsed < AimLockDuration)
         {
             lockElapsed = lockElapsed + Time.deltaTime;
-            float flash = 0.5f + (0.5f * Mathf.Sin(lockElapsed * 55f));
-            Color lockColor = Color.Lerp(new Color(1.0f, 0.15f, 0.45f, 1f), Color.white, flash);
-            float lockWidth = Mathf.Lerp(0.14f, 0.24f, flash);
+            float flash = 0.5f + (0.5f * Mathf.Sin(lockElapsed * 75f));
+            Color lockColor = Color.Lerp(new Color(1.0f, 0.18f, 0.42f, 1f), Color.white, 0.55f + (flash * 0.45f));
+            float lockWidth = Mathf.Lerp(0.30f, 0.48f, flash);
 
             if (rigs != null)
             {
@@ -147,7 +161,7 @@ public class FocusLensCommand : IBossCommand
                 );
             }
 
-            if (progress <= 0.78f)
+            if (beamElapsed <= BeamDamageDuration)
             {
                 BossCombatHitHelper.ApplyOverlapCapsuleHit(
                     context,
@@ -226,9 +240,10 @@ public class FocusLensCommand : IBossCommand
         if (direction.y < -0.01f)
         {
             float distToFloor = (floorY - origin.y) / direction.y;
-            if (distToFloor > 1.5f && distToFloor < effectiveDistance)
+            float extendedFloorDist = distToFloor + FloorPassThroughExtension;
+            if (distToFloor > 1.5f && extendedFloorDist < effectiveDistance)
             {
-                effectiveDistance = distToFloor;
+                effectiveDistance = extendedFloorDist;
             }
         }
 

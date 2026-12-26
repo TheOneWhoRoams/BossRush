@@ -4,26 +4,29 @@ using UnityEngine;
 public class GlyphRuptureCommand : IBossCommand
 {
     private const float PlayerSprintSpeed = 9.5f;
-    private const float FairWindupReactionMargin = 0.50f;
-    private const float MinInnerRadius = 3.5f;
-    private const float OuterRingMinMaxRadius = 28.0f;
-    private const float OuterRingExtraBandWidth = 16.0f;
-    private const float InnerBorderFlowerOffset = 2.0f;
+    private const float MeleeStartOffset = 2.0f;
+    private const float FairWindupReactionMargin = 0.55f;
+    private const float SmallInnerBlastRadius = 15.0f;
+    private const float MediumInnerBlastRadius = 20.0f;
+    private const float LargeInnerBlastRadius = 22.5f;
+    private const float OuterRingMinMaxRadius = 34.0f;
+    private const float OuterRingExtraBandWidth = 12.0f;
+    private const float InnerBorderFlowerOffset = 1.5f;
 
     private const float InnerDamageShare = 0.35f;
     private const float OuterDamageShare = 0.65f;
-    private const float MinInnerKnockbackForce = 22.0f;
-    private const float MinInnerKnockbackUpward = 6.5f;
+    private const float MinInnerKnockbackForce = 26.0f;
+    private const float MinInnerKnockbackUpward = 7.0f;
     private const float OuterPoiseMultiplier = 0.60f;
     private const float OuterKnockbackMultiplier = 0.45f;
     private const float OuterKnockbackUpMultiplier = 0.40f;
 
-    private const float InnerPulseDuration = 0.28f;
+    private const float InnerPulseDuration = 0.30f;
     private const float MinRingScale = 0.35f;
-    private const float BaseOuterTelegraphDuration = 0.72f;
-    private const float MinOuterTelegraphDuration = 0.52f;
+    private const float BaseOuterTelegraphDuration = 0.78f;
+    private const float MinOuterTelegraphDuration = 0.55f;
     private const float OuterDetonationFlashDuration = 0.30f;
-    private const float MinCorePunishRecovery = 1.25f;
+    private const float MinCorePunishRecovery = 1.75f;
     private const float FlowerStowDuration = 0.38f;
     private const int MaxFollowUpFlowers = 12;
 
@@ -67,11 +70,7 @@ public class GlyphRuptureCommand : IBossCommand
         Vector3 origin = new Vector3(trunkXZ.x, floorY, trunkXZ.z);
         Vector3 blastCenter = new Vector3(trunkXZ.x, floorY + 1.0f, trunkXZ.z);
 
-        float innerRadius = _radius;
-        if (innerRadius < MinInnerRadius)
-        {
-            innerRadius = MinInnerRadius;
-        }
+        float innerRadius = ResolveArenaInnerBlastRadius(_radius);
 
         float outerRadius = innerRadius + OuterRingExtraBandWidth;
         if (outerRadius < OuterRingMinMaxRadius)
@@ -128,7 +127,13 @@ public class GlyphRuptureCommand : IBossCommand
         context.UpdateShockwaveVisual(origin, innerRadius, 0.14f);
         context.SetShockwaveVisualEnabled(true);
 
-        float fairMinWindup = (innerRadius / PlayerSprintSpeed) + FairWindupReactionMargin;
+        float sprintDistance = innerRadius - MeleeStartOffset;
+        if (sprintDistance < 1.0f)
+        {
+            sprintDistance = 1.0f;
+        }
+
+        float fairMinWindup = (sprintDistance / PlayerSprintSpeed) + FairWindupReactionMargin;
         float scaledWindup = _windupDuration * context.ActiveWindupMultiplier;
         float effectiveWindup = scaledWindup;
         if (effectiveWindup < fairMinWindup)
@@ -414,6 +419,21 @@ public class GlyphRuptureCommand : IBossCommand
         {
             flowerPool.UpdateFlowerPose(i, _followUpFlowerSockets[i], emerge, open, true, glowIntensity);
         }
+    }
+
+    private float ResolveArenaInnerBlastRadius(float ruleSizeRadius)
+    {
+        if (ruleSizeRadius < 8f)
+        {
+            return SmallInnerBlastRadius;
+        }
+
+        if (ruleSizeRadius <= 12f)
+        {
+            return MediumInnerBlastRadius;
+        }
+
+        return LargeInnerBlastRadius;
     }
 
     private float ClampNonNegative(float value)
