@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class CameraHandler : MonoBehaviour
 {
@@ -23,11 +24,50 @@ public class CameraHandler : MonoBehaviour
 
     private Vector3 _currentOffset;
     private float _currentDistance;
+    private InputAction _cursorUnlockAction;
+    private bool _isCursorUnlocked;
+
+    private void Awake()
+    {
+        _cursorUnlockAction = new InputAction("UnlockCursor", InputActionType.Button);
+        _cursorUnlockAction.AddBinding("<Keyboard>/leftAlt");
+        _cursorUnlockAction.AddBinding("<Keyboard>/rightAlt");
+    }
+
+    private void OnEnable()
+    {
+        if (_cursorUnlockAction != null)
+        {
+            _cursorUnlockAction.performed += HandleCursorUnlockPressed;
+            _cursorUnlockAction.canceled += HandleCursorUnlockReleased;
+            _cursorUnlockAction.Enable();
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (_cursorUnlockAction != null)
+        {
+            _cursorUnlockAction.performed -= HandleCursorUnlockPressed;
+            _cursorUnlockAction.canceled -= HandleCursorUnlockReleased;
+            _cursorUnlockAction.Disable();
+        }
+
+        _isCursorUnlocked = false;
+    }
+
+    private void OnDestroy()
+    {
+        if (_cursorUnlockAction != null)
+        {
+            _cursorUnlockAction.Dispose();
+            _cursorUnlockAction = null;
+        }
+    }
 
     private void Start()
     {
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        SetCursorLocked(true);
 
         _currentOffset = cameraOffset;
         _currentDistance = distance;
@@ -46,13 +86,39 @@ public class CameraHandler : MonoBehaviour
             return;
         }
 
-        if (IsPlayerDead() == false)
+        if (IsPlayerDead() == false && _isCursorUnlocked == false)
         {
             UpdateCameraAngles();
         }
 
         UpdateAimZoom();
         UpdateCameraPosition();
+    }
+
+    private void HandleCursorUnlockPressed(InputAction.CallbackContext context)
+    {
+        SetCursorLocked(false);
+    }
+
+    private void HandleCursorUnlockReleased(InputAction.CallbackContext context)
+    {
+        SetCursorLocked(true);
+    }
+
+    private void SetCursorLocked(bool isLocked)
+    {
+        if (isLocked == true)
+        {
+            _isCursorUnlocked = false;
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+        else
+        {
+            _isCursorUnlocked = true;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
     }
 
     private bool IsPlayerDead()
