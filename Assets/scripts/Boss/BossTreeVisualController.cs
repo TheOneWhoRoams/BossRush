@@ -88,6 +88,10 @@ public class BossTreeVisualController : MonoBehaviour
     private static readonly float[] BarkRestRolls = new float[] { 14f, -22f, 31f, -15f, 27f, -11f, 19f };
     private static readonly float[] BarkRestYawOffsets = new float[] { 24f, -38f, 52f, -19f, 41f, -55f, 12f };
     private static readonly float[] BarkRestGroundOffsets = new float[] { 0.14f, 0.13f, 0.21f, 0.15f, 0.14f, 0.12f, 0.23f };
+    private static readonly float[] BarkOrbitRadiusOffsets = new float[] { -0.10f, 0.14f, -0.05f, 0.18f, -0.12f, 0.08f, 0.02f };
+    private static readonly float[] BarkOrbitPitchOffsets = new float[] { -8f, 12f, -14f, 9f, 16f, -11f, 6f };
+    private static readonly float[] BarkOrbitYawOffsets = new float[] { 11f, -16f, 8f, -12f, 18f, -9f, 14f };
+    private static readonly float[] BarkOrbitRollOffsets = new float[] { -15f, 19f, -9f, 22f, -18f, 13f, -21f };
 
     private TreeVisualState _state = TreeVisualState.Idle;
     private bool _isCoreExposed;
@@ -613,6 +617,7 @@ public class BossTreeVisualController : MonoBehaviour
                 continue;
             }
 
+            int idx = i % BarkOrbitRadiusOffsets.Length;
             Vector3 dir = _barkSlabBaseDirs[i];
             float phaseOffset = i * 1.15f;
             float wave = Mathf.Sin((_elapsedIdleTime * waveFreq) + phaseOffset) * waveAmp;
@@ -620,7 +625,7 @@ public class BossTreeVisualController : MonoBehaviour
             float radialJitter = Mathf.Sin((_elapsedIdleTime * waveFreq * 1.3f) + phaseOffset) * (0.14f * _phase2Blend);
             float baseH = _barkSlabBaseHeights[i];
 
-            float slabRadius = _currentBarkRadius + radialJitter;
+            float slabRadius = _currentBarkRadius + BarkOrbitRadiusOffsets[idx] + radialJitter;
             slab.localPosition = new Vector3(
                 dir.x * slabRadius,
                 baseH + wave,
@@ -628,7 +633,12 @@ public class BossTreeVisualController : MonoBehaviour
             );
 
             Quaternion outwardFacing = Quaternion.LookRotation(dir, Vector3.up);
-            slab.localRotation = outwardFacing * Quaternion.Euler(_currentBarkTilt + tiltJitter, 0f, 0f);
+            Quaternion organicAttitude = Quaternion.Euler(
+                _currentBarkTilt + BarkOrbitPitchOffsets[idx] + tiltJitter,
+                BarkOrbitYawOffsets[idx],
+                BarkOrbitRollOffsets[idx]
+            );
+            slab.localRotation = outwardFacing * organicAttitude;
         }
     }
 
@@ -745,10 +755,17 @@ public class BossTreeVisualController : MonoBehaviour
             float u = Mathf.Clamp01((_recoveryElapsed - slabDelay) / effectiveDur);
             float smooth = u * u * (3f - (2f * u));
 
+            int idx = i % BarkOrbitRadiusOffsets.Length;
             Vector3 dir = _barkSlabBaseDirs[i];
-            Vector3 orbitLocalPos = new Vector3(dir.x * targetRadius, _barkSlabBaseHeights[i], dir.z * targetRadius);
+            float slabRadius = targetRadius + BarkOrbitRadiusOffsets[idx];
+            Vector3 orbitLocalPos = new Vector3(dir.x * slabRadius, _barkSlabBaseHeights[i], dir.z * slabRadius);
             Vector3 orbitWorldPos = orbitingBarkRing.TransformPoint(orbitLocalPos);
-            Quaternion orbitWorldRot = orbitingBarkRing.rotation * Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(targetTilt, 0f, 0f);
+            Quaternion organicAttitude = Quaternion.Euler(
+                targetTilt + BarkOrbitPitchOffsets[idx],
+                BarkOrbitYawOffsets[idx],
+                BarkOrbitRollOffsets[idx]
+            );
+            Quaternion orbitWorldRot = orbitingBarkRing.rotation * Quaternion.LookRotation(dir, Vector3.up) * organicAttitude;
 
             Vector3 pos = Vector3.Lerp(_barkSettledWorldPos[i], orbitWorldPos, smooth);
             pos.y = pos.y + (Mathf.Sin(smooth * Mathf.PI) * 0.55f);

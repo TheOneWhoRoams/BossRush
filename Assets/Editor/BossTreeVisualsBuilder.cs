@@ -29,6 +29,7 @@ public static class BossTreeVisualsBuilder
         Transform sphereTransform = treeObj.transform.Find("model/Hittables/Sphere");
         Transform pivotCenterTransform = treeObj.transform.Find("model/PivotCenter");
         Transform rootsTransform = treeObj.transform.Find("model/roots");
+        Transform flowerBedsTransform = treeObj.transform.Find("model/FlowerBeds");
         Transform glyphDangerTransform = treeObj.transform.Find("attacks/Glyph_danger");
 
         if (modelTransform == null || hittablesTransform == null || trunkTransform == null || sphereTransform == null || pivotCenterTransform == null)
@@ -38,9 +39,12 @@ public static class BossTreeVisualsBuilder
 
         EnsureMaterialFolder();
 
-        Material barkDarkMat = CreateOrUpdateMaterial("BossTree_BarkDark_Mat.mat", new Color(0.18f, 0.13f, 0.11f, 1f), 0.05f, 0.18f, false, Color.black);
-        Material barkRidgeMat = CreateOrUpdateMaterial("BossTree_BarkRidge_Mat.mat", new Color(0.29f, 0.21f, 0.18f, 1f), 0.05f, 0.22f, false, Color.black);
-        Material heartwoodMat = CreateOrUpdateMaterial("BossTree_Heartwood_Mat.mat", new Color(0.43f, 0.34f, 0.29f, 1f), 0.02f, 0.16f, false, Color.black);
+        Material barkDarkMat = CreateOrUpdateMaterial("BossTree_BarkDark_Mat.mat", new Color(0.17f, 0.12f, 0.10f, 1f), 0.04f, 0.16f, false, Color.black);
+        Material barkRidgeMat = CreateOrUpdateMaterial("BossTree_BarkRidge_Mat.mat", new Color(0.28f, 0.20f, 0.16f, 1f), 0.04f, 0.20f, false, Color.black);
+        Material barkMossMat = CreateOrUpdateMaterial("BossTree_BarkMoss_Mat.mat", new Color(0.14f, 0.19f, 0.17f, 1f), 0.02f, 0.14f, false, Color.black);
+        Material heartwoodMat = CreateOrUpdateMaterial("BossTree_Heartwood_Mat.mat", new Color(0.43f, 0.34f, 0.28f, 1f), 0.02f, 0.15f, false, Color.black);
+        Material soilDarkMat = CreateOrUpdateMaterial("BossTree_SoilDark_Mat.mat", new Color(0.13f, 0.10f, 0.12f, 1f), 0.0f, 0.08f, false, Color.black);
+        Material soilMossMat = CreateOrUpdateMaterial("BossTree_SoilMoss_Mat.mat", new Color(0.17f, 0.15f, 0.21f, 1f), 0.0f, 0.12f, false, Color.black);
         Material foliageDeepMat = CreateOrUpdateMaterial("BossTree_FoliageDeep_Mat.mat", new Color(0.10f, 0.23f, 0.24f, 1f), 0.0f, 0.15f, false, Color.black);
         Material foliageMidMat = CreateOrUpdateMaterial("BossTree_FoliageMid_Mat.mat", new Color(0.15f, 0.31f, 0.30f, 1f), 0.0f, 0.18f, false, Color.black);
         Material foliageVioletMat = CreateOrUpdateMaterial("BossTree_FoliageViolet_Mat.mat", new Color(0.30f, 0.18f, 0.38f, 1f), 0.05f, 0.24f, false, Color.black);
@@ -48,7 +52,6 @@ public static class BossTreeVisualsBuilder
         Material coreShellMat = CreateOrUpdateMaterial("BossTree_CoreShell_Mat.mat", new Color(0.08f, 0.06f, 0.14f, 1f), 0.38f, 0.78f, true, new Color(0.12f, 0.05f, 0.24f, 1f));
         Material coreEnergyMat = CreateOrUpdateMaterial("BossTree_CoreEnergy_Mat.mat", new Color(0.20f, 0.88f, 1.0f, 1f), 0.10f, 0.90f, true, new Color(0.35f, 1.65f, 2.0f, 1f));
         Material corruptionMagentaMat = CreateOrUpdateMaterial("BossTree_CorruptionMagenta_Mat.mat", new Color(1.0f, 0.16f, 0.38f, 1f), 0.08f, 0.76f, true, new Color(2.4f, 0.28f, 0.80f, 1f));
-        Material socketWoodMat = CreateOrUpdateMaterial("BossTree_SocketWood_Mat.mat", new Color(0.21f, 0.16f, 0.15f, 1f), 0.05f, 0.20f, false, Color.black);
 
         Vector3 bossCenterWorld = new Vector3(trunkTransform.position.x, 0f, trunkTransform.position.z);
         int trunkLayer = trunkTransform.gameObject.layer;
@@ -59,6 +62,7 @@ public static class BossTreeVisualsBuilder
             trunkLayer,
             barkDarkMat,
             barkRidgeMat,
+            barkMossMat,
             heartwoodMat,
             arcaneSapMat,
             corruptionMagentaMat
@@ -80,6 +84,8 @@ public static class BossTreeVisualsBuilder
             trunkLayer,
             barkDarkMat,
             barkRidgeMat,
+            barkMossMat,
+            heartwoodMat,
             arcaneSapMat,
             out barkSlabs
         );
@@ -90,6 +96,7 @@ public static class BossTreeVisualsBuilder
             trunkLayer,
             barkDarkMat,
             barkRidgeMat,
+            barkMossMat,
             heartwoodMat,
             arcaneSapMat,
             foliageDeepMat,
@@ -100,13 +107,16 @@ public static class BossTreeVisualsBuilder
 
         if (rootsTransform != null)
         {
-            RebuildSprawlingRoots(
+            RebuildSprawlingRootsAndFlowerbeds(
                 rootsTransform,
+                flowerBedsTransform,
                 bossCenterWorld,
                 trunkLayer,
                 barkDarkMat,
                 barkRidgeMat,
-                socketWoodMat,
+                barkMossMat,
+                soilDarkMat,
+                soilMossMat,
                 corruptionMagentaMat
             );
         }
@@ -137,7 +147,18 @@ public static class BossTreeVisualsBuilder
         EditorSceneManager.MarkSceneDirty(treeObj.scene);
         AssetDatabase.SaveAssets();
 
-        return "OK: Built Corrupted Arcane Tree visuals and wired BossTreeVisualController on " + treeObj.name + ".";
+        return "OK: Built organic Corrupted Arcane Tree bark, full-arena roots, and flowerbed cradles on " + treeObj.name + ".";
+    }
+
+    private static float Hash01(int seed)
+    {
+        float val = Mathf.Sin((seed * 127.1f) + 311.7f) * 43758.5453f;
+        return val - Mathf.Floor(val);
+    }
+
+    private static float HashRange(int seed, float minVal, float maxVal)
+    {
+        return Mathf.Lerp(minVal, maxVal, Hash01(seed));
     }
 
     private static void EnsureMaterialFolder()
@@ -223,6 +244,7 @@ public static class BossTreeVisualsBuilder
         int layer,
         Material barkDarkMat,
         Material barkRidgeMat,
+        Material barkMossMat,
         Material heartwoodMat,
         Material arcaneSapMat,
         Material corruptionMagentaMat)
@@ -237,56 +259,124 @@ public static class BossTreeVisualsBuilder
 
         CapsuleCollider trunkCollider = trunkTransform.gameObject.AddComponent<CapsuleCollider>();
         trunkCollider.center = Vector3.zero;
-        trunkCollider.radius = 1.42f;
+        trunkCollider.radius = 1.44f;
         trunkCollider.height = LowerTrunkHeight;
         trunkCollider.direction = 1;
 
         float baseY = -LowerTrunkHeight * 0.5f;
+        float topY = LowerTrunkHeight * 0.5f;
 
-        CreatePart(trunkTransform, "LowerTrunkCore", PrimitiveType.Cylinder, new Vector3(0f, 0f, 0f), Vector3.zero, new Vector3(2.42f, LowerTrunkHeight * 0.5f, 2.42f), barkDarkMat, layer);
-        CreatePart(trunkTransform, "LowerCutHeartwood", PrimitiveType.Cylinder, new Vector3(0f, (LowerTrunkHeight * 0.5f) - 0.04f, 0f), Vector3.zero, new Vector3(2.15f, 0.06f, 2.15f), heartwoodMat, layer);
-        CreatePart(trunkTransform, "LowerCutArcanePool", PrimitiveType.Cylinder, new Vector3(0f, (LowerTrunkHeight * 0.5f) + 0.02f, 0f), Vector3.zero, new Vector3(1.52f, 0.04f, 1.52f), arcaneSapMat, layer);
+        // Slightly offset organic inner trunk mass (breaks smooth cylindrical symmetry)
+        CreatePart(trunkTransform, "LowerTrunkCore", PrimitiveType.Cylinder, new Vector3(0f, -0.02f, 0f), new Vector3(1.5f, 0f, -1.2f), new Vector3(2.38f, LowerTrunkHeight * 0.49f, 2.26f), barkDarkMat, layer);
+        CreatePart(trunkTransform, "LowerTrunkSwell", PrimitiveType.Cylinder, new Vector3(0.08f, baseY + 0.65f, -0.06f), new Vector3(-2f, 22f, 2.5f), new Vector3(2.68f, 0.72f, 2.52f), barkDarkMat, layer);
+        CreatePart(trunkTransform, "LowerCutHeartwood", PrimitiveType.Cylinder, new Vector3(0f, topY - 0.05f, 0f), new Vector3(2.2f, 0f, -1.8f), new Vector3(2.08f, 0.07f, 1.98f), heartwoodMat, layer);
+        CreatePart(trunkTransform, "LowerCutArcanePool", PrimitiveType.Cylinder, new Vector3(0.05f, topY + 0.01f, -0.04f), new Vector3(1.5f, 0f, -1.2f), new Vector3(1.42f, 0.04f, 1.32f), arcaneSapMat, layer);
 
-        int ribCount = 8;
-        for (int i = 0; i < ribCount; i++)
+        // Staggered, slightly twisted gnarled bark slabs wrapping organically around the trunk
+        int slabCount = 20;
+        for (int i = 0; i < slabCount; i++)
         {
-            float angleDeg = (360f / ribCount) * i;
-            float angleRad = angleDeg * Mathf.Deg2Rad;
+            int seed = 100 + (i * 17);
+            float baseAngle = ((360f / slabCount) * i) + HashRange(seed + 1, -11f, 11f);
+            float angleRad = baseAngle * Mathf.Deg2Rad;
             Vector3 dir = new Vector3(Mathf.Cos(angleRad), 0f, Mathf.Sin(angleRad));
 
-            float ribHeight = LowerTrunkHeight - 0.10f + ((i % 2) * 0.18f);
-            Vector3 ribPos = new Vector3(dir.x * 1.18f, baseY + (ribHeight * 0.5f), dir.z * 1.18f);
-            Vector3 ribScale = new Vector3(0.46f, ribHeight, 0.34f);
-            Vector3 ribEuler = new Vector3(0f, -angleDeg + 90f, 0f);
-            CreatePart(trunkTransform, "BarkRib_" + i.ToString(), PrimitiveType.Cube, ribPos, ribEuler, ribScale, barkRidgeMat, layer);
+            float slabHeight = HashRange(seed + 2, 1.05f, 2.55f);
+            float slabWidth = HashRange(seed + 3, 0.28f, 0.66f);
+            float slabDepth = HashRange(seed + 4, 0.20f, 0.42f);
+            float verticalPos = baseY + (slabHeight * 0.5f) + HashRange(seed + 5, 0.0f, Mathf.Max(0.1f, LowerTrunkHeight - slabHeight - 0.08f));
+            float radialDist = HashRange(seed + 6, 1.04f, 1.24f);
 
-            Vector3 buttressPos = new Vector3(dir.x * 1.48f, baseY + 0.42f, dir.z * 1.48f);
-            Vector3 buttressEuler = new Vector3(26f, -angleDeg + 90f, 0f);
-            CreatePart(trunkTransform, "RootButtress_" + i.ToString(), PrimitiveType.Cube, buttressPos, buttressEuler, new Vector3(0.56f, 1.15f, 0.50f), barkDarkMat, layer);
+            // Slight spiral lean and pitch variation so bark looks grown, not machined
+            float spiralRoll = HashRange(seed + 7, 3.5f, 10.5f);
+            float radialPitch = HashRange(seed + 8, -7f, 8f);
+            float yawJitter = HashRange(seed + 9, -10f, 10f);
 
-            if ((i % 2) == 0)
-            {
-                Vector3 veinPos = new Vector3(dir.x * 1.32f, baseY + 0.85f, dir.z * 1.32f);
-                CreatePart(trunkTransform, "CorruptionVein_" + i.ToString(), PrimitiveType.Cube, veinPos, new Vector3(6f, -angleDeg + 90f, 0f), new Vector3(0.08f, 1.35f, 0.08f), corruptionMagentaMat, layer);
-            }
+            Material slabMat = PickBarkMaterial(seed + 10, barkDarkMat, barkRidgeMat, barkMossMat);
+
+            Vector3 pos = new Vector3(dir.x * radialDist, verticalPos, dir.z * radialDist);
+            Vector3 euler = new Vector3(radialPitch, -baseAngle + 90f + yawJitter, spiralRoll);
+            CreatePart(trunkTransform, "GnarledBark_" + i.ToString(), PrimitiveType.Cube, pos, euler, new Vector3(slabWidth, slabHeight, slabDepth), slabMat, layer);
         }
 
-        int splinterCount = 10;
-        for (int i = 0; i < splinterCount; i++)
+        // Irregular base root flares & knots/burls
+        int flareCount = 7;
+        for (int i = 0; i < flareCount; i++)
         {
-            float angleDeg = (360f / splinterCount) * i + 12f;
+            int seed = 300 + (i * 19);
+            float angleDeg = ((360f / flareCount) * i) + HashRange(seed + 1, -16f, 16f);
             float angleRad = angleDeg * Mathf.Deg2Rad;
             Vector3 dir = new Vector3(Mathf.Cos(angleRad), 0f, Mathf.Sin(angleRad));
 
-            float splinterHeight = 0.42f + ((i % 3) * 0.16f);
-            Vector3 pos = new Vector3(dir.x * 1.12f, (LowerTrunkHeight * 0.5f) + (splinterHeight * 0.35f), dir.z * 1.12f);
-            Vector3 euler = new Vector3(-12f - ((i % 2) * 8f), -angleDeg + 90f, 0f);
+            float flareH = HashRange(seed + 2, 0.85f, 1.55f);
+            float flareW = HashRange(seed + 3, 0.44f, 0.78f);
+            float flareD = HashRange(seed + 4, 0.42f, 0.70f);
+            float flarePitch = HashRange(seed + 5, 22f, 38f);
+            float flareDist = HashRange(seed + 6, 1.32f, 1.60f);
+
+            Material flareMat = PickBarkMaterial(seed + 7, barkDarkMat, barkRidgeMat, barkMossMat);
+            Vector3 pos = new Vector3(dir.x * flareDist, baseY + (flareH * 0.36f), dir.z * flareDist);
+            CreatePart(trunkTransform, "BaseFlare_" + i.ToString(), PrimitiveType.Cube, pos, new Vector3(flarePitch, -angleDeg + 90f, HashRange(seed + 8, -8f, 8f)), new Vector3(flareW, flareH, flareD), flareMat, layer);
+        }
+
+        // Protruding organic burls / knots
+        int knotCount = 5;
+        for (int i = 0; i < knotCount; i++)
+        {
+            int seed = 420 + (i * 23);
+            float angleDeg = HashRange(seed + 1, 0f, 360f);
+            float angleRad = angleDeg * Mathf.Deg2Rad;
+            Vector3 dir = new Vector3(Mathf.Cos(angleRad), 0f, Mathf.Sin(angleRad));
+
+            float knotY = baseY + HashRange(seed + 2, 0.75f, 2.45f);
+            Vector3 pos = new Vector3(dir.x * 1.24f, knotY, dir.z * 1.24f);
+            Vector3 scl = new Vector3(HashRange(seed + 3, 0.34f, 0.56f), HashRange(seed + 4, 0.28f, 0.48f), HashRange(seed + 5, 0.24f, 0.40f));
+            CreatePart(trunkTransform, "TrunkBurl_" + i.ToString(), PrimitiveType.Cube, pos, new Vector3(HashRange(seed + 6, -20f, 20f), -angleDeg + 90f, HashRange(seed + 7, -18f, 18f)), scl, barkRidgeMat, layer);
+        }
+
+        // Subtle crooked corruption sap cracks peeking between bark slabs
+        int crackCount = 5;
+        for (int i = 0; i < crackCount; i++)
+        {
+            int seed = 510 + (i * 13);
+            float angleDeg = ((360f / crackCount) * i) + HashRange(seed + 1, -20f, 20f);
+            float angleRad = angleDeg * Mathf.Deg2Rad;
+            Vector3 dir = new Vector3(Mathf.Cos(angleRad), 0f, Mathf.Sin(angleRad));
+
+            Vector3 pos = new Vector3(dir.x * 1.26f, baseY + HashRange(seed + 2, 0.55f, 1.35f), dir.z * 1.26f);
+            Vector3 euler = new Vector3(HashRange(seed + 3, 4f, 12f), -angleDeg + 90f, HashRange(seed + 4, -14f, 14f));
+            CreatePart(trunkTransform, "CorruptionCrack_" + i.ToString(), PrimitiveType.Cube, pos, euler, new Vector3(0.07f, HashRange(seed + 5, 0.65f, 1.25f), 0.07f), corruptionMagentaMat, layer);
+        }
+
+        // Jagged snapped wood splinters around the severed cut edge
+        int splinterCount = 15;
+        for (int i = 0; i < splinterCount; i++)
+        {
+            int seed = 600 + (i * 29);
+            float angleDeg = ((360f / splinterCount) * i) + HashRange(seed + 1, -10f, 10f);
+            float angleRad = angleDeg * Mathf.Deg2Rad;
+            Vector3 dir = new Vector3(Mathf.Cos(angleRad), 0f, Mathf.Sin(angleRad));
+
+            float h = HashRange(seed + 2, 0.22f, 0.82f);
+            float w = HashRange(seed + 3, 0.14f, 0.34f);
+            float d = HashRange(seed + 4, 0.10f, 0.22f);
+            float dist = HashRange(seed + 5, 0.96f, 1.18f);
+            float tiltX = HashRange(seed + 6, -26f, 10f);
+            float tiltZ = HashRange(seed + 7, -14f, 14f);
+
             Material mat = barkRidgeMat;
-            if ((i % 2) == 1)
+            float roll = Hash01(seed + 8);
+            if (roll < 0.35f)
             {
                 mat = barkDarkMat;
             }
-            CreatePart(trunkTransform, "LowerSplinter_" + i.ToString(), PrimitiveType.Cube, pos, euler, new Vector3(0.28f, splinterHeight, 0.18f), mat, layer);
+            else if (roll > 0.78f)
+            {
+                mat = heartwoodMat;
+            }
+
+            Vector3 pos = new Vector3(dir.x * dist, topY + (h * 0.34f), dir.z * dist);
+            CreatePart(trunkTransform, "LowerSplinter_" + i.ToString(), PrimitiveType.Cube, pos, new Vector3(tiltX, -angleDeg + 90f, tiltZ), new Vector3(w, h, d), mat, layer);
         }
     }
 
@@ -333,6 +423,8 @@ public static class BossTreeVisualsBuilder
         int layer,
         Material barkDarkMat,
         Material barkRidgeMat,
+        Material barkMossMat,
+        Material heartwoodMat,
         Material arcaneSapMat,
         out Transform[] slabs)
     {
@@ -354,25 +446,69 @@ public static class BossTreeVisualsBuilder
 
         for (int i = 0; i < slabCount; i++)
         {
+            int seed = 800 + (i * 37);
             float angle = ((Mathf.PI * 2f) / slabCount) * i;
             Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-            float heightOffset = -0.10f;
-            if ((i % 2) == 0)
-            {
-                heightOffset = 0.10f;
-            }
+            float heightOffset = HashRange(seed + 1, -0.22f, 0.22f);
 
-            GameObject slabPivot = new GameObject("BarkSlab_" + i.ToString());
+            GameObject slabPivot = new GameObject("BarkChunk_" + i.ToString());
             slabPivot.layer = layer;
             slabPivot.transform.SetParent(ringObj.transform, false);
             slabPivot.transform.localPosition = new Vector3(dir.x * 1.15f, heightOffset, dir.z * 1.15f);
             slabPivot.transform.localRotation = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(-14f, 0f, 0f);
             slabPivot.transform.localScale = Vector3.one;
 
-            float slabHeight = 1.05f + ((i % 3) * 0.16f);
-            CreatePart(slabPivot.transform, "OuterBark", PrimitiveType.Cube, Vector3.zero, Vector3.zero, new Vector3(0.56f, slabHeight, 0.22f), barkDarkMat, layer);
-            CreatePart(slabPivot.transform, "BarkCrest", PrimitiveType.Cube, new Vector3(0f, 0.08f, 0.11f), Vector3.zero, new Vector3(0.32f, slabHeight * 0.78f, 0.12f), barkRidgeMat, layer);
-            CreatePart(slabPivot.transform, "InnerArcaneGlow", PrimitiveType.Cube, new Vector3(0f, 0f, -0.10f), Vector3.zero, new Vector3(0.34f, slabHeight * 0.55f, 0.06f), arcaneSapMat, layer);
+            // Unique asymmetrical torn bark silhouette per chunk (3-4 jagged shards instead of uniform plank)
+            float mainW = HashRange(seed + 2, 0.36f, 0.68f);
+            float mainH = HashRange(seed + 3, 0.72f, 1.32f);
+            float mainD = HashRange(seed + 4, 0.16f, 0.28f);
+            Material mainMat = PickBarkMaterial(seed + 5, barkDarkMat, barkRidgeMat, barkMossMat);
+
+            CreatePart(
+                slabPivot.transform,
+                "ChunkMain",
+                PrimitiveType.Cube,
+                Vector3.zero,
+                new Vector3(HashRange(seed + 6, -7f, 7f), HashRange(seed + 7, -10f, 10f), HashRange(seed + 8, -14f, 14f)),
+                new Vector3(mainW, mainH, mainD),
+                mainMat,
+                layer
+            );
+
+            // Secondary offset bark layer creating ragged stepped edge
+            float secSignX = 1f;
+            if (Hash01(seed + 9) < 0.5f)
+            {
+                secSignX = -1f;
+            }
+            float secSignY = 1f;
+            if (Hash01(seed + 10) < 0.5f)
+            {
+                secSignY = -1f;
+            }
+
+            Vector3 secPos = new Vector3(secSignX * HashRange(seed + 11, 0.12f, 0.24f), secSignY * HashRange(seed + 12, 0.10f, 0.28f), HashRange(seed + 13, 0.04f, 0.10f));
+            Vector3 secEuler = new Vector3(HashRange(seed + 14, -12f, 12f), HashRange(seed + 15, -18f, 18f), HashRange(seed + 16, -24f, 24f));
+            Vector3 secScale = new Vector3(HashRange(seed + 17, 0.22f, 0.42f), HashRange(seed + 18, 0.48f, 0.92f), HashRange(seed + 19, 0.11f, 0.20f));
+            Material secMat = PickBarkMaterial(seed + 20, barkRidgeMat, barkDarkMat, barkMossMat);
+            CreatePart(slabPivot.transform, "ChunkSideShard", PrimitiveType.Cube, secPos, secEuler, secScale, secMat, layer);
+
+            // Broken tapered top/bottom splinter tip
+            Vector3 tipPos = new Vector3(HashRange(seed + 21, -0.14f, 0.14f), -secSignY * (mainH * 0.46f), HashRange(seed + 22, -0.04f, 0.05f));
+            Vector3 tipEuler = new Vector3(HashRange(seed + 23, -18f, 18f), HashRange(seed + 24, -16f, 16f), HashRange(seed + 25, -30f, 30f));
+            Vector3 tipScale = new Vector3(HashRange(seed + 26, 0.12f, 0.24f), HashRange(seed + 27, 0.34f, 0.64f), HashRange(seed + 28, 0.08f, 0.15f));
+            Material tipMat = heartwoodMat;
+            if (Hash01(seed + 29) < 0.5f)
+            {
+                tipMat = barkRidgeMat;
+            }
+            CreatePart(slabPivot.transform, "ChunkSplinterTip", PrimitiveType.Cube, tipPos, tipEuler, tipScale, tipMat, layer);
+
+            // Chipped irregular inner arcane sap vein (named InnerArcaneGlow so controller drives Phase 2 color)
+            Vector3 glowPos = new Vector3(HashRange(seed + 30, -0.08f, 0.08f), HashRange(seed + 31, -0.12f, 0.12f), -(mainD * 0.50f) - 0.01f);
+            Vector3 glowEuler = new Vector3(0f, 0f, HashRange(seed + 32, -22f, 22f));
+            Vector3 glowScale = new Vector3(HashRange(seed + 33, 0.10f, 0.24f), mainH * HashRange(seed + 34, 0.35f, 0.62f), 0.05f);
+            CreatePart(slabPivot.transform, "InnerArcaneGlow", PrimitiveType.Cube, glowPos, glowEuler, glowScale, arcaneSapMat, layer);
 
             slabs[i] = slabPivot.transform;
         }
@@ -386,6 +522,7 @@ public static class BossTreeVisualsBuilder
         int layer,
         Material barkDarkMat,
         Material barkRidgeMat,
+        Material barkMossMat,
         Material heartwoodMat,
         Material arcaneSapMat,
         Material foliageDeepMat,
@@ -400,79 +537,110 @@ public static class BossTreeVisualsBuilder
         pivotCenterTransform.localScale = Vector3.one;
 
         float upperTrunkHeight = 2.85f;
-        CreatePart(pivotCenterTransform, "UpperTrunkCore", PrimitiveType.Cylinder, new Vector3(0f, upperTrunkHeight * 0.5f, 0f), Vector3.zero, new Vector3(2.34f, upperTrunkHeight * 0.5f, 2.34f), barkDarkMat, layer);
-        CreatePart(pivotCenterTransform, "UpperCutHeartwood", PrimitiveType.Cylinder, new Vector3(0f, 0.04f, 0f), Vector3.zero, new Vector3(2.08f, 0.06f, 2.08f), heartwoodMat, layer);
-        CreatePart(pivotCenterTransform, "UpperCutArcaneSeam", PrimitiveType.Cylinder, new Vector3(0f, -0.02f, 0f), Vector3.zero, new Vector3(1.48f, 0.04f, 1.48f), arcaneSapMat, layer);
+        CreatePart(pivotCenterTransform, "UpperTrunkCore", PrimitiveType.Cylinder, new Vector3(0f, upperTrunkHeight * 0.5f, 0f), new Vector3(-1.4f, 0f, 1.8f), new Vector3(2.26f, upperTrunkHeight * 0.49f, 2.18f), barkDarkMat, layer);
+        CreatePart(pivotCenterTransform, "UpperCutHeartwood", PrimitiveType.Cylinder, new Vector3(0f, 0.05f, 0f), new Vector3(-1.8f, 0f, 1.4f), new Vector3(2.02f, 0.07f, 1.94f), heartwoodMat, layer);
+        CreatePart(pivotCenterTransform, "UpperCutArcaneSeam", PrimitiveType.Cylinder, new Vector3(-0.04f, -0.01f, 0.04f), new Vector3(-1.4f, 0f, 1.2f), new Vector3(1.38f, 0.04f, 1.28f), arcaneSapMat, layer);
 
-        int ribCount = 8;
-        for (int i = 0; i < ribCount; i++)
+        // Staggered, organic gnarled bark slabs wrapping the upper trunk
+        int slabCount = 18;
+        for (int i = 0; i < slabCount; i++)
         {
-            float angleDeg = (360f / ribCount) * i + 22f;
+            int seed = 1100 + (i * 19);
+            float angleDeg = ((360f / slabCount) * i) + HashRange(seed + 1, -12f, 12f);
             float angleRad = angleDeg * Mathf.Deg2Rad;
             Vector3 dir = new Vector3(Mathf.Cos(angleRad), 0f, Mathf.Sin(angleRad));
 
-            Vector3 ribPos = new Vector3(dir.x * 1.14f, upperTrunkHeight * 0.5f, dir.z * 1.14f);
-            CreatePart(pivotCenterTransform, "UpperBarkRib_" + i.ToString(), PrimitiveType.Cube, ribPos, new Vector3(0f, -angleDeg + 90f, 0f), new Vector3(0.42f, upperTrunkHeight - 0.1f, 0.30f), barkRidgeMat, layer);
+            float h = HashRange(seed + 2, 0.95f, 2.25f);
+            float w = HashRange(seed + 3, 0.26f, 0.62f);
+            float d = HashRange(seed + 4, 0.18f, 0.36f);
+            float yPos = (h * 0.5f) + HashRange(seed + 5, 0.05f, Mathf.Max(0.1f, upperTrunkHeight - h - 0.05f));
+            float dist = HashRange(seed + 6, 1.00f, 1.20f);
+            float roll = HashRange(seed + 7, 3.5f, 10f);
+            float pitch = HashRange(seed + 8, -7f, 7f);
+
+            Material mat = PickBarkMaterial(seed + 9, barkDarkMat, barkRidgeMat, barkMossMat);
+            Vector3 pos = new Vector3(dir.x * dist, yPos, dir.z * dist);
+            CreatePart(pivotCenterTransform, "UpperBark_" + i.ToString(), PrimitiveType.Cube, pos, new Vector3(pitch, -angleDeg + 90f, roll), new Vector3(w, h, d), mat, layer);
         }
 
-        int splinterCount = 10;
+        // Jagged downward-pointing severed splinters
+        int splinterCount = 15;
         for (int i = 0; i < splinterCount; i++)
         {
-            float angleDeg = (360f / splinterCount) * i;
+            int seed = 1300 + (i * 23);
+            float angleDeg = ((360f / splinterCount) * i) + HashRange(seed + 1, -10f, 10f);
             float angleRad = angleDeg * Mathf.Deg2Rad;
             Vector3 dir = new Vector3(Mathf.Cos(angleRad), 0f, Mathf.Sin(angleRad));
 
-            float splinterHeight = 0.44f + ((i % 3) * 0.16f);
-            Vector3 pos = new Vector3(dir.x * 1.10f, -splinterHeight * 0.32f, dir.z * 1.10f);
-            Vector3 euler = new Vector3(14f + ((i % 2) * 8f), -angleDeg + 90f, 0f);
+            float h = HashRange(seed + 2, 0.22f, 0.84f);
+            float w = HashRange(seed + 3, 0.14f, 0.34f);
+            float d = HashRange(seed + 4, 0.10f, 0.20f);
+            float dist = HashRange(seed + 5, 0.94f, 1.16f);
+            float tiltX = HashRange(seed + 6, -10f, 26f);
+            float tiltZ = HashRange(seed + 7, -14f, 14f);
+
             Material mat = barkRidgeMat;
-            if ((i % 2) == 1)
+            float roll = Hash01(seed + 8);
+            if (roll < 0.35f)
             {
                 mat = barkDarkMat;
             }
-            CreatePart(pivotCenterTransform, "UpperSplinter_" + i.ToString(), PrimitiveType.Cube, pos, euler, new Vector3(0.28f, splinterHeight, 0.18f), mat, layer);
+            else if (roll > 0.78f)
+            {
+                mat = heartwoodMat;
+            }
+
+            Vector3 pos = new Vector3(dir.x * dist, -h * 0.34f, dir.z * dist);
+            CreatePart(pivotCenterTransform, "UpperSplinter_" + i.ToString(), PrimitiveType.Cube, pos, new Vector3(tiltX, -angleDeg + 90f, tiltZ), new Vector3(w, h, d), mat, layer);
         }
 
-        int boughCount = 5;
+        // Crooked 2-segment upper boughs + glowing corruption pods
+        int boughCount = 6;
         for (int i = 0; i < boughCount; i++)
         {
-            float angleDeg = (360f / boughCount) * i + 18f;
+            int seed = 1500 + (i * 31);
+            float angleDeg = ((360f / boughCount) * i) + HashRange(seed + 1, -14f, 14f);
             float angleRad = angleDeg * Mathf.Deg2Rad;
             Vector3 dir = new Vector3(Mathf.Cos(angleRad), 0f, Mathf.Sin(angleRad));
 
-            Vector3 boughPos = new Vector3(dir.x * 1.55f, upperTrunkHeight + 0.35f, dir.z * 1.55f);
-            Vector3 boughEuler = new Vector3(44f, -angleDeg + 90f, 0f);
-            CreatePart(pivotCenterTransform, "UpperBough_" + i.ToString(), PrimitiveType.Cube, boughPos, boughEuler, new Vector3(0.62f, 2.35f, 0.56f), barkDarkMat, layer);
+            float pitchA = HashRange(seed + 2, 34f, 52f);
+            Vector3 boughPos = new Vector3(dir.x * 1.48f, upperTrunkHeight + HashRange(seed + 3, 0.15f, 0.48f), dir.z * 1.48f);
+            CreatePart(pivotCenterTransform, "UpperBough_" + i.ToString(), PrimitiveType.Cube, boughPos, new Vector3(pitchA, -angleDeg + 90f, HashRange(seed + 4, -10f, 10f)), new Vector3(HashRange(seed + 5, 0.48f, 0.70f), HashRange(seed + 6, 2.0f, 2.65f), 0.52f), barkDarkMat, layer);
 
-            Vector3 podPos = new Vector3(dir.x * 2.25f, upperTrunkHeight + 0.60f, dir.z * 2.25f);
-            CreatePart(pivotCenterTransform, "CorruptionPod_" + i.ToString(), PrimitiveType.Sphere, podPos, Vector3.zero, new Vector3(0.36f, 0.48f, 0.36f), corruptionMagentaMat, layer);
+            if ((i % 2) == 0)
+            {
+                Vector3 podPos = new Vector3(dir.x * 2.25f, upperTrunkHeight + 0.58f, dir.z * 2.25f);
+                CreatePart(pivotCenterTransform, "CorruptionPod_" + i.ToString(), PrimitiveType.Sphere, podPos, Vector3.zero, new Vector3(0.36f, 0.48f, 0.36f), corruptionMagentaMat, layer);
+            }
         }
 
         Transform canopyRoot = CreateEmptyChild(pivotCenterTransform, "Canopy", new Vector3(0f, upperTrunkHeight + 0.65f, 0f), layer);
 
-        CreatePart(canopyRoot, "CanopyCore", PrimitiveType.Cube, new Vector3(0f, 0.65f, 0f), new Vector3(0f, 18f, 0f), new Vector3(4.6f, 1.65f, 4.6f), foliageDeepMat, layer);
-        CreatePart(canopyRoot, "CanopyCrownTop", PrimitiveType.Cube, new Vector3(0f, 1.55f, 0f), new Vector3(0f, 45f, 0f), new Vector3(3.1f, 1.15f, 3.1f), foliageMidMat, layer);
-        CreatePart(canopyRoot, "CanopyPeak", PrimitiveType.Cube, new Vector3(0.15f, 2.15f, -0.10f), new Vector3(6f, 12f, -5f), new Vector3(1.8f, 0.72f, 1.8f), foliageVioletMat, layer);
+        CreatePart(canopyRoot, "CanopyCore", PrimitiveType.Cube, new Vector3(0f, 0.65f, 0f), new Vector3(3f, 18f, -2f), new Vector3(4.7f, 1.65f, 4.5f), foliageDeepMat, layer);
+        CreatePart(canopyRoot, "CanopyCrownTop", PrimitiveType.Cube, new Vector3(-0.18f, 1.55f, 0.12f), new Vector3(-4f, 41f, 5f), new Vector3(3.2f, 1.15f, 3.0f), foliageMidMat, layer);
+        CreatePart(canopyRoot, "CanopyPeak", PrimitiveType.Cube, new Vector3(0.24f, 2.18f, -0.14f), new Vector3(8f, 12f, -6f), new Vector3(1.9f, 0.76f, 1.75f), foliageVioletMat, layer);
 
-        int outerClusterCount = 7;
+        int outerClusterCount = 9;
         for (int i = 0; i < outerClusterCount; i++)
         {
-            float angleDeg = (360f / outerClusterCount) * i;
+            int seed = 1700 + (i * 23);
+            float angleDeg = ((360f / outerClusterCount) * i) + HashRange(seed + 1, -12f, 12f);
             float angleRad = angleDeg * Mathf.Deg2Rad;
             Vector3 dir = new Vector3(Mathf.Cos(angleRad), 0f, Mathf.Sin(angleRad));
 
-            float dist = 2.45f + ((i % 2) * 0.45f);
-            float yOff = 0.25f + ((i % 3) * 0.28f);
+            float dist = HashRange(seed + 2, 2.20f, 3.15f);
+            float yOff = HashRange(seed + 3, 0.12f, 0.92f);
             Vector3 pos = new Vector3(dir.x * dist, yOff, dir.z * dist);
-            Vector3 scale = new Vector3(2.25f, 1.25f + ((i % 2) * 0.25f), 2.15f);
-            Vector3 euler = new Vector3(8f, -angleDeg, -6f);
+            Vector3 scale = new Vector3(HashRange(seed + 4, 1.85f, 2.65f), HashRange(seed + 5, 1.05f, 1.55f), HashRange(seed + 6, 1.75f, 2.45f));
+            Vector3 euler = new Vector3(HashRange(seed + 7, -10f, 12f), -angleDeg + HashRange(seed + 8, -18f, 18f), HashRange(seed + 9, -10f, 10f));
 
             Material clusterMat = foliageDeepMat;
-            if ((i % 3) == 1)
+            int matPick = i % 3;
+            if (matPick == 1)
             {
                 clusterMat = foliageMidMat;
             }
-            else if ((i % 3) == 2)
+            else if (matPick == 2)
             {
                 clusterMat = foliageVioletMat;
             }
@@ -481,13 +649,16 @@ public static class BossTreeVisualsBuilder
         }
     }
 
-    private static void RebuildSprawlingRoots(
+    private static void RebuildSprawlingRootsAndFlowerbeds(
         Transform rootsTransform,
+        Transform flowerBedsTransform,
         Vector3 bossCenterWorld,
         int layer,
         Material barkDarkMat,
         Material barkRidgeMat,
-        Material socketWoodMat,
+        Material barkMossMat,
+        Material soilDarkMat,
+        Material soilMossMat,
         Material corruptionMagentaMat)
     {
         ClearChildren(rootsTransform);
@@ -496,28 +667,236 @@ public static class BossTreeVisualsBuilder
         rootsTransform.rotation = Quaternion.identity;
         rootsTransform.localScale = Vector3.one;
 
-        int rootCount = 6;
-        for (int i = 0; i < rootCount; i++)
+        Vector3[] bedTargetsWorld = CollectFlowerbedTargets(flowerBedsTransform, bossCenterWorld);
+        HideLegacyFlowerbedRenderers(flowerBedsTransform);
+
+        for (int i = 0; i < bedTargetsWorld.Length; i++)
         {
-            float angleDeg = (360f / rootCount) * i + 15f;
-            float angleRad = angleDeg * Mathf.Deg2Rad;
-            Vector3 dir = new Vector3(Mathf.Cos(angleRad), 0f, Mathf.Sin(angleRad));
+            Vector3 targetWorld = new Vector3(bedTargetsWorld[i].x, 0f, bedTargetsWorld[i].z);
+            Vector3 delta = targetWorld - bossCenterWorld;
+            delta.y = 0f;
+
+            float totalDist = delta.magnitude;
+            if (totalDist < 4f)
+            {
+                continue;
+            }
+
+            Vector3 forwardDir = delta / totalDist;
+            Vector3 rightDir = new Vector3(-forwardDir.z, 0f, forwardDir.x);
 
             Transform singleRoot = CreateEmptyChild(rootsTransform, "Root_" + i.ToString(), Vector3.zero, layer);
-            singleRoot.localRotation = Quaternion.Euler(0f, -angleDeg + 90f, 0f);
+            int rootSeed = 2000 + (i * 97);
 
-            CreatePart(singleRoot, "Seg0", PrimitiveType.Cube, new Vector3(0f, 0.24f, 2.55f), new Vector3(5f, 0f, 0f), new Vector3(0.84f, 0.48f, 2.95f), barkDarkMat, layer);
-            CreatePart(singleRoot, "Seg1", PrimitiveType.Cube, new Vector3(0.18f, 0.18f, 5.25f), new Vector3(3f, 8f, 0f), new Vector3(0.64f, 0.36f, 2.95f), barkRidgeMat, layer);
-            CreatePart(singleRoot, "Seg2", PrimitiveType.Cube, new Vector3(0.42f, 0.13f, 7.95f), new Vector3(2f, -6f, 0f), new Vector3(0.46f, 0.26f, 2.85f), barkDarkMat, layer);
-            CreatePart(singleRoot, "Seg3", PrimitiveType.Cube, new Vector3(0.24f, 0.09f, 10.45f), new Vector3(0f, 4f, 0f), new Vector3(0.32f, 0.18f, 2.55f), barkRidgeMat, layer);
+            // Build 8 meandering gnarled segments from trunk edge (1.2m) out to the flowerbed (~23-26.4m)
+            int segCount = 8;
+            float startDist = 1.15f;
+            float endDist = totalDist - 1.05f;
+            float meanderAmp = HashRange(rootSeed + 1, 1.05f, 1.85f);
+            float meanderPhase = HashRange(rootSeed + 2, 0f, Mathf.PI * 2f);
+            float meanderSide = 1f;
+            if ((i % 2) == 1)
+            {
+                meanderSide = -1f;
+            }
 
-            CreatePart(singleRoot, "RootVein0", PrimitiveType.Cube, new Vector3(0f, 0.47f, 2.65f), new Vector3(5f, 0f, 0f), new Vector3(0.10f, 0.06f, 2.35f), corruptionMagentaMat, layer);
-            CreatePart(singleRoot, "RootVein1", PrimitiveType.Cube, new Vector3(0.18f, 0.35f, 5.30f), new Vector3(3f, 8f, 0f), new Vector3(0.08f, 0.05f, 2.25f), corruptionMagentaMat, layer);
+            Vector3 prevPoint = (forwardDir * startDist) + new Vector3(0f, 0.34f, 0f);
 
-            Transform socket = CreateEmptyChild(singleRoot, "DormantFlowerSocket_" + i.ToString(), new Vector3(0.26f, 0f, 11.95f), layer);
-            CreatePart(socket, "SocketBase", PrimitiveType.Cylinder, new Vector3(0f, 0.10f, 0f), Vector3.zero, new Vector3(1.35f, 0.10f, 1.35f), socketWoodMat, layer);
-            CreatePart(socket, "SocketRim", PrimitiveType.Cylinder, new Vector3(0f, 0.19f, 0f), Vector3.zero, new Vector3(1.10f, 0.08f, 1.10f), barkRidgeMat, layer);
-            CreatePart(socket, "SocketBud", PrimitiveType.Sphere, new Vector3(0f, 0.24f, 0f), Vector3.zero, new Vector3(0.54f, 0.28f, 0.54f), corruptionMagentaMat, layer);
+            for (int s = 0; s < segCount; s++)
+            {
+                int segSeed = rootSeed + 10 + (s * 13);
+                float u = (float)(s + 1) / segCount;
+                float dist = Mathf.Lerp(startDist, endDist, u);
+
+                // Sine meander tapers to 0 at trunk and right at the flowerbed so endpoints align cleanly
+                float envelope = Mathf.Sin(u * Mathf.PI);
+                float lateral = Mathf.Sin((u * Mathf.PI * 1.65f) + meanderPhase) * meanderAmp * envelope * meanderSide;
+
+                float width = Mathf.Lerp(1.12f, 0.42f, u) * HashRange(segSeed + 1, 0.90f, 1.12f);
+                float height = Mathf.Lerp(0.58f, 0.22f, u) * HashRange(segSeed + 2, 0.88f, 1.15f);
+                float centerY = (height * 0.45f) + (Mathf.Sin((u * Mathf.PI * 3.0f) + segSeed) * 0.04f);
+                if (centerY < height * 0.35f)
+                {
+                    centerY = height * 0.35f;
+                }
+
+                Vector3 nextPoint = (forwardDir * dist) + (rightDir * lateral) + new Vector3(0f, centerY, 0f);
+                Vector3 segDelta = nextPoint - prevPoint;
+                float segLen = segDelta.magnitude;
+                Vector3 midPoint = (prevPoint + nextPoint) * 0.5f;
+
+                Quaternion segRot = Quaternion.LookRotation(segDelta.normalized, Vector3.up);
+                Vector3 segEuler = segRot.eulerAngles;
+                segEuler.z = HashRange(segSeed + 3, -9f, 9f);
+
+                Material segMat = PickBarkMaterial(segSeed + 4, barkDarkMat, barkRidgeMat, barkMossMat);
+                CreatePart(singleRoot, "Seg_" + s.ToString(), PrimitiveType.Cube, midPoint, segEuler, new Vector3(width, height, segLen + 0.38f), segMat, layer);
+
+                // Occasional raised root knuckle bump on segment joints
+                if (s > 0 && s < segCount - 1 && Hash01(segSeed + 5) > 0.45f)
+                {
+                    Vector3 knuckleScale = new Vector3(width * 0.82f, height * 1.12f, width * 0.95f);
+                    CreatePart(singleRoot, "Knuckle_" + s.ToString(), PrimitiveType.Cube, prevPoint + new Vector3(0f, height * 0.14f, 0f), segEuler + new Vector3(12f, 14f, -8f), knuckleScale, barkRidgeMat, layer);
+                }
+
+                // Subtle crooked corruption fleck on selected inner/mid segments (not a straight laser stripe)
+                if (s < 5 && ((s + i) % 2) == 0)
+                {
+                    Vector3 fleckPos = midPoint + new Vector3(0f, (height * 0.48f), 0f);
+                    CreatePart(singleRoot, "RootVein_" + s.ToString(), PrimitiveType.Cube, fleckPos, segEuler + new Vector3(0f, HashRange(segSeed + 6, -12f, 12f), 0f), new Vector3(0.08f, 0.045f, segLen * 0.48f), corruptionMagentaMat, layer);
+                }
+
+                // Side-fork offshoot tapering into the ground on 2 mid-arena segments
+                if (s == 2 || s == 5)
+                {
+                    float forkSign = 1f;
+                    if (((s + i) % 2) == 1)
+                    {
+                        forkSign = -1f;
+                    }
+
+                    Vector3 forkDir = (Quaternion.AngleAxis(forkSign * HashRange(segSeed + 7, 32f, 48f), Vector3.up) * segDelta.normalized);
+                    forkDir.y = 0f;
+                    forkDir.Normalize();
+
+                    float forkLen = HashRange(segSeed + 8, 2.4f, 4.2f);
+                    Vector3 forkMid = prevPoint + (forkDir * (forkLen * 0.5f));
+                    forkMid.y = height * 0.32f;
+                    Quaternion forkRot = Quaternion.LookRotation(forkDir, Vector3.up);
+                    CreatePart(singleRoot, "Fork_" + s.ToString(), PrimitiveType.Cube, forkMid, forkRot.eulerAngles + new Vector3(5f, 0f, 0f), new Vector3(width * 0.52f, height * 0.62f, forkLen), barkDarkMat, layer);
+                }
+
+                prevPoint = nextPoint;
+            }
+
+            // Build clean grounded root-cradled flowerbed patch right at the target FlowerBed coordinate
+            Vector3 localBedCenter = targetWorld - bossCenterWorld;
+            localBedCenter.y = 0f;
+            BuildNaturalFlowerbedCradle(
+                singleRoot,
+                i,
+                localBedCenter,
+                forwardDir,
+                layer,
+                barkDarkMat,
+                barkRidgeMat,
+                soilDarkMat,
+                soilMossMat
+            );
+        }
+    }
+
+    private static void BuildNaturalFlowerbedCradle(
+        Transform parentRoot,
+        int index,
+        Vector3 localCenter,
+        Vector3 approachDir,
+        int layer,
+        Material barkDarkMat,
+        Material barkRidgeMat,
+        Material soilDarkMat,
+        Material soilMossMat)
+    {
+        Transform bedRoot = CreateEmptyChild(parentRoot, "FlowerbedCradle_" + index.ToString(), localCenter, layer);
+        int seed = 3100 + (index * 41);
+
+        // Low-profile natural soil/moss patch (~2.6m wide, barely raised off floor, sized cleanly for spawning flowers)
+        CreatePart(bedRoot, "SoilPatchMain", PrimitiveType.Cylinder, new Vector3(0f, 0.025f, 0f), new Vector3(0f, HashRange(seed + 1, 0f, 180f), 0f), new Vector3(2.65f, 0.025f, 2.45f), soilDarkMat, layer);
+        CreatePart(bedRoot, "SoilPatchInner", PrimitiveType.Cylinder, new Vector3(0.08f, 0.045f, -0.06f), new Vector3(0f, HashRange(seed + 2, 0f, 180f), 0f), new Vector3(2.05f, 0.025f, 1.92f), soilMossMat, layer);
+
+        // Two embracing root arms splitting around the bed and tapering ~2.4m past it into the ground
+        for (int side = -1; side <= 1; side += 2)
+        {
+            int armSeed = seed + 20 + (side * 7);
+            Vector3 sideVec = new Vector3(-approachDir.z, 0f, approachDir.x) * side;
+
+            Vector3 armEntry = (-approachDir * 0.95f) + (sideVec * 0.65f) + new Vector3(0f, 0.12f, 0f);
+            Vector3 armMid = (sideVec * 1.28f) + new Vector3(0f, 0.11f, 0f);
+            Vector3 armTail = (approachDir * 2.15f) + (sideVec * 0.72f) + new Vector3(0f, 0.04f, 0f);
+
+            string sideTag = "L";
+            if (side > 0)
+            {
+                sideTag = "R";
+            }
+
+            CreateRootSpan(bedRoot, "EmbraceA_" + sideTag, armEntry, armMid, 0.34f, 0.22f, barkDarkMat, layer);
+            CreateRootSpan(bedRoot, "EmbraceB_" + sideTag, armMid, armTail, 0.24f, 0.14f, barkRidgeMat, layer);
+        }
+
+        // 4 small low root tendrils gripping the soil rim organically
+        int tendrilCount = 4;
+        for (int t = 0; t < tendrilCount; t++)
+        {
+            int tSeed = seed + 50 + (t * 11);
+            float ang = ((360f / tendrilCount) * t) + HashRange(tSeed + 1, -22f, 22f);
+            float rad = ang * Mathf.Deg2Rad;
+            Vector3 d = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+
+            Vector3 tPos = new Vector3(d.x * HashRange(tSeed + 2, 1.15f, 1.40f), 0.07f, d.z * HashRange(tSeed + 2, 1.15f, 1.40f));
+            Vector3 tEuler = new Vector3(HashRange(tSeed + 3, 6f, 16f), -ang + 90f + HashRange(tSeed + 4, -24f, 24f), HashRange(tSeed + 5, -10f, 10f));
+            CreatePart(bedRoot, "RimTendril_" + t.ToString(), PrimitiveType.Cube, tPos, tEuler, new Vector3(0.24f, 0.14f, HashRange(tSeed + 6, 0.85f, 1.45f)), barkDarkMat, layer);
+        }
+    }
+
+    private static void CreateRootSpan(
+        Transform parent,
+        string name,
+        Vector3 startLocal,
+        Vector3 endLocal,
+        float width,
+        float height,
+        Material mat,
+        int layer)
+    {
+        Vector3 delta = endLocal - startLocal;
+        float len = delta.magnitude;
+        if (len < 0.05f)
+        {
+            return;
+        }
+
+        Vector3 mid = (startLocal + endLocal) * 0.5f;
+        Quaternion rot = Quaternion.LookRotation(delta / len, Vector3.up);
+        CreatePart(parent, name, PrimitiveType.Cube, mid, rot.eulerAngles, new Vector3(width, height, len + 0.22f), mat, layer);
+    }
+
+    private static Vector3[] CollectFlowerbedTargets(Transform flowerBedsTransform, Vector3 bossCenterWorld)
+    {
+        if (flowerBedsTransform != null && flowerBedsTransform.childCount > 0)
+        {
+            int count = flowerBedsTransform.childCount;
+            Vector3[] results = new Vector3[count];
+            for (int i = 0; i < count; i++)
+            {
+                results[i] = flowerBedsTransform.GetChild(i).position;
+            }
+            return results;
+        }
+
+        Vector3[] fallback = new Vector3[6];
+        for (int i = 0; i < 6; i++)
+        {
+            float ang = ((360f / 6f) * i + 15f) * Mathf.Deg2Rad;
+            fallback[i] = bossCenterWorld + new Vector3(Mathf.Cos(ang) * 24f, 0f, Mathf.Sin(ang) * 24f);
+        }
+        return fallback;
+    }
+
+    private static void HideLegacyFlowerbedRenderers(Transform flowerBedsTransform)
+    {
+        if (flowerBedsTransform == null)
+        {
+            return;
+        }
+
+        Renderer[] renderers = flowerBedsTransform.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] != null)
+            {
+                renderers[i].enabled = false;
+            }
         }
     }
 
@@ -534,7 +913,7 @@ public static class BossTreeVisualsBuilder
         glyphDangerTransform.localScale = Vector3.one;
 
         int glyphCount = 6;
-        float glyphRadius = 1.44f;
+        float glyphRadius = 1.50f;
 
         for (int i = 0; i < glyphCount; i++)
         {
@@ -545,11 +924,27 @@ public static class BossTreeVisualsBuilder
             Transform glyphRoot = CreateEmptyChild(glyphDangerTransform, "RuneGlyph_" + i.ToString(), new Vector3(dir.x * glyphRadius, 0f, dir.z * glyphRadius), layer);
             glyphRoot.localRotation = Quaternion.LookRotation(dir, Vector3.up);
 
-            // Carved arcane warning rune: tall exclamation core + diamond ward framing
             CreatePart(glyphRoot, "RuneStem", PrimitiveType.Cube, new Vector3(0f, 0.24f, 0f), Vector3.zero, new Vector3(0.16f, 0.88f, 0.08f), corruptionMagentaMat, layer);
             CreatePart(glyphRoot, "RuneDot", PrimitiveType.Cube, new Vector3(0f, -0.44f, 0f), new Vector3(0f, 0f, 45f), new Vector3(0.20f, 0.20f, 0.08f), corruptionMagentaMat, layer);
             CreatePart(glyphRoot, "RuneWingLeft", PrimitiveType.Cube, new Vector3(-0.24f, 0.08f, 0f), new Vector3(0f, 0f, 22f), new Vector3(0.08f, 0.44f, 0.07f), corruptionMagentaMat, layer);
             CreatePart(glyphRoot, "RuneWingRight", PrimitiveType.Cube, new Vector3(0.24f, 0.08f, 0f), new Vector3(0f, 0f, -22f), new Vector3(0.08f, 0.44f, 0.07f), corruptionMagentaMat, layer);
+        }
+    }
+
+    private static Material PickBarkMaterial(int seed, Material darkMat, Material ridgeMat, Material mossMat)
+    {
+        float r = Hash01(seed);
+        if (r < 0.48f)
+        {
+            return darkMat;
+        }
+        else if (r < 0.84f)
+        {
+            return ridgeMat;
+        }
+        else
+        {
+            return mossMat;
         }
     }
 
