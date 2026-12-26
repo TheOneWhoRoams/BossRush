@@ -86,6 +86,7 @@ public class BossTreeVisualController : MonoBehaviour
     private BossTreeRootGrowthRig _rootGrowthRig;
     private BossTreeStaggerRig _staggerRig;
     private BossTreeGlowController _glowController;
+    private BossBarkBlastController _barkBlastController;
     private BossDebugOverlay _debugOverlay;
     private BossBrain _bossBrain;
 
@@ -123,6 +124,19 @@ public class BossTreeVisualController : MonoBehaviour
     public bool IsPhase2
     {
         get { return _isPhase2; }
+    }
+
+    public bool IsBarkBlasted
+    {
+        get
+        {
+            if (_barkBlastController == null)
+            {
+                return false;
+            }
+
+            return _barkBlastController.IsBlastedOut;
+        }
     }
 
     public string VisualStateName
@@ -194,6 +208,11 @@ public class BossTreeVisualController : MonoBehaviour
     {
         _isUpperTrunkExternallyControlled = false;
 
+        if (_barkBlastController != null)
+        {
+            _barkBlastController.CancelImmediate();
+        }
+
         if (_hasCachedRestTransforms == false)
         {
             return;
@@ -252,9 +271,47 @@ public class BossTreeVisualController : MonoBehaviour
         _isCoreExposed = exposed;
         ApplyCoreColliderState();
 
+        if (_isCoreExposed == false && _barkBlastController != null && _barkBlastController.IsBlastedOut == true)
+        {
+            _barkBlastController.BeginRecall(orbitingBarkSlabs);
+        }
+
         if (OnCoreExposureChanged != null)
         {
             OnCoreExposureChanged.Invoke(_isCoreExposed);
+        }
+    }
+
+    public void SetCoreChargeShake(float intensity)
+    {
+        if (_barkBlastController != null)
+        {
+            _barkBlastController.SetChargeShakeIntensity(intensity);
+        }
+    }
+
+    public void TriggerBarkBlastOutward(float blastRadius)
+    {
+        if (_barkBlastController == null)
+        {
+            return;
+        }
+
+        CacheRestTransforms();
+        Vector3 blastCenter = _coreRestWorldPos;
+        if (corePivot != null)
+        {
+            blastCenter = corePivot.position;
+        }
+
+        _barkBlastController.TriggerBlastOutward(orbitingBarkSlabs, blastCenter, blastRadius, floorY);
+    }
+
+    public void RecallBlastedBark()
+    {
+        if (_barkBlastController != null)
+        {
+            _barkBlastController.BeginRecall(orbitingBarkSlabs);
         }
     }
 
@@ -324,6 +381,11 @@ public class BossTreeVisualController : MonoBehaviour
 
         CacheRestTransforms();
         _isUpperTrunkExternallyControlled = false;
+
+        if (_barkBlastController != null)
+        {
+            _barkBlastController.CancelImmediate();
+        }
 
         _staggerRig.BeginStagger(
             transform,
@@ -414,6 +476,14 @@ public class BossTreeVisualController : MonoBehaviour
         _glowController = new BossTreeGlowController();
         _glowController.Initialize();
 
+        _barkBlastController = new BossBarkBlastController();
+        int slabCount = 0;
+        if (orbitingBarkSlabs != null)
+        {
+            slabCount = orbitingBarkSlabs.Length;
+        }
+        _barkBlastController.Initialize(slabCount);
+
         _bossBrain = GetComponent<BossBrain>();
         if (_bossBrain == null)
         {
@@ -473,8 +543,34 @@ public class BossTreeVisualController : MonoBehaviour
         if (state == BossTreeVisualState.Idle)
         {
             UpdateIdleMotion(dt, pulseArc);
-            if (_barkOrbitRig != null)
+
+            bool barkBlasted = _barkBlastController != null && _barkBlastController.IsControllingBark == true;
+            if (barkBlasted == true)
             {
+                _barkBlastController.Update(
+                    dt,
+                    _elapsedIdleTime,
+                    orbitingBarkSlabs,
+                    orbitingBarkRing,
+                    barkShieldedRadius,
+                    _phase2Blend,
+                    phase2BarkRadiusBonus
+                );
+            }
+            else if (_barkOrbitRig != null)
+            {
+                float inwardPull = 0f;
+                if (_barkBlastController != null)
+                {
+                    inwardPull = _barkBlastController.GetChargeInwardPull();
+                }
+
+                float effectiveShieldedRadius = barkShieldedRadius - inwardPull;
+                if (effectiveShieldedRadius < 0.72f)
+                {
+                    effectiveShieldedRadius = 0.72f;
+                }
+
                 _barkOrbitRig.UpdateIdleOrbit(
                     dt,
                     _elapsedIdleTime,
@@ -484,7 +580,7 @@ public class BossTreeVisualController : MonoBehaviour
                     barkOrbitSpeedPhase1,
                     barkOrbitSpeedPhase2,
                     phase2MinOrbitSpeed,
-                    barkShieldedRadius,
+                    effectiveShieldedRadius,
                     barkExposedRadius,
                     phase2BarkRadiusBonus,
                     phase2BarkBurstRadius,
@@ -608,10 +704,20 @@ public class BossTreeVisualController : MonoBehaviour
         {
             float coreHoverY = Mathf.Sin((_elapsedIdleTime * upperHoverFrequency * freqMult * TwoPi) + 1.1f) * coreHoverAmplitude;
             float spinMult = Mathf.Lerp(1f, 3.2f, _phase2Blend);
-            corePivot.position = _coreRestWorldPos + new Vector3(0f, coreHoverY, 0f);
+            Vector3 shakeOffset = Vector3.zero;
+            float shakeScale = 1f;
+
+            if (_barkBlastController != null)
+            {
+                shakeOffset = _barkBlastController.GetCoreShakeOffset(_elapsedIdleTime);
+                shakeScale = _barkBlastController.GetCoreShakeScaleMultiplier(_elapsedIdleTime);
+                spinMult = spinMult * _barkBlastController.GetCoreSpinBoostMultiplier();
+            }
+
+            corePivot.position = _coreRestWorldPos + new Vector3(0f, coreHoverY, 0f) + shakeOffset;
             corePivot.Rotate(Vector3.up * (coreSpinSpeed * spinMult * dt), Space.World);
 
-            float scalePulse = 1f + (pulseArc * 0.22f);
+            float scalePulse = (1f + (pulseArc * 0.22f)) * shakeScale;
             corePivot.localScale = _coreRestScale * scalePulse;
         }
     }

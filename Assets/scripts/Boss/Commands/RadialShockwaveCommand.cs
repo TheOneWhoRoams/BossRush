@@ -7,6 +7,7 @@ public class RadialShockwaveCommand : IBossCommand
     private const float InitialRuneReveal = 0.08f;
     private const float DefaultRuneFadeDuration = 0.85f;
     private const float FlashDecayDuration = 0.24f;
+    private const float BarkRecallLeadTime = 0.42f;
 
     private readonly float _windupDuration;
     private readonly float _recoveryDuration;
@@ -45,6 +46,12 @@ public class RadialShockwaveCommand : IBossCommand
         Vector3 shockwaveOrigin = new Vector3(trunkXZ.x, context.ArenaFloorY, trunkXZ.z);
 
         context.SetTelegraphVisualEnabled(true);
+        if (context.TreeVisuals != null)
+        {
+            context.TreeVisuals.SetCoreExposed(false);
+            context.TreeVisuals.SetCoreChargeShake(0f);
+        }
+
         if (_radius > 0f)
         {
             context.UpdateShockwaveRuneVisual(shockwaveOrigin, _radius, InitialRuneReveal, 1.0f, 0.0f);
@@ -62,12 +69,18 @@ public class RadialShockwaveCommand : IBossCommand
             while (windupElapsed < effectiveWindup)
             {
                 windupElapsed = windupElapsed + Time.deltaTime;
+                float progress = Mathf.Clamp01(windupElapsed / effectiveWindup);
                 if (_radius > 0f)
                 {
-                    float progress = Mathf.Clamp01(windupElapsed / effectiveWindup);
                     float reveal = Mathf.Lerp(InitialRuneReveal, 1.02f, progress);
                     context.UpdateShockwaveRuneVisual(shockwaveOrigin, _radius, reveal, 1.0f, 0.0f);
                 }
+
+                if (context.TreeVisuals != null)
+                {
+                    context.TreeVisuals.SetCoreChargeShake(progress);
+                }
+
                 yield return null;
             }
         }
@@ -75,33 +88,68 @@ public class RadialShockwaveCommand : IBossCommand
         ApplyShockwaveHitCheck(context, context.BossTransform.position);
         context.SetTelegraphVisualEnabled(false);
 
-        float fadeDuration = CalculateFadeDuration();
-        if (fadeDuration > 0f && _radius > 0f)
+        if (context.TreeVisuals != null)
         {
-            float fadeElapsed = 0f;
-            while (fadeElapsed < fadeDuration)
-            {
-                fadeElapsed = fadeElapsed + Time.deltaTime;
-                float fadeProgress = Mathf.Clamp01(fadeElapsed / fadeDuration);
-                float flashAmount = 1.0f - Mathf.Clamp01(fadeElapsed / FlashDecayDuration);
-                float fadeAlpha = 1.0f - (fadeProgress * fadeProgress);
+            context.TreeVisuals.SetCoreChargeShake(0f);
+            context.TreeVisuals.SetCoreExposed(true);
+            context.TreeVisuals.TriggerBarkBlastOutward(_radius);
+        }
 
-                context.UpdateShockwaveRuneVisual(shockwaveOrigin, _radius, 1.08f, fadeAlpha, flashAmount);
-                yield return null;
+        if (_radius > 0f)
+        {
+            context.TriggerCoreShockwaveBurst(context.CoreWorldPosition, _radius);
+        }
+
+        float fadeDuration = CalculateFadeDuration();
+        float totalRecovery = _recoveryDuration;
+        if (totalRecovery < fadeDuration)
+        {
+            totalRecovery = fadeDuration;
+        }
+
+        bool barkRecallStarted = false;
+        float recoveryElapsed = 0f;
+        while (recoveryElapsed < totalRecovery)
+        {
+            recoveryElapsed = recoveryElapsed + Time.deltaTime;
+
+            if (fadeDuration > 0f && _radius > 0f)
+            {
+                if (recoveryElapsed < fadeDuration)
+                {
+                    float fadeProgress = Mathf.Clamp01(recoveryElapsed / fadeDuration);
+                    float flashAmount = 1.0f - Mathf.Clamp01(recoveryElapsed / FlashDecayDuration);
+                    float fadeAlpha = 1.0f - (fadeProgress * fadeProgress);
+                    context.UpdateShockwaveRuneVisual(shockwaveOrigin, _radius, 1.08f, fadeAlpha, flashAmount);
+                }
+                else
+                {
+                    context.SetShockwaveVisualEnabled(false);
+                }
             }
+
+            float timeLeft = totalRecovery - recoveryElapsed;
+            if (barkRecallStarted == false && timeLeft <= BarkRecallLeadTime)
+            {
+                barkRecallStarted = true;
+                if (context.TreeVisuals != null)
+                {
+                    context.TreeVisuals.RecallBlastedBark();
+                }
+            }
+
+            yield return null;
         }
 
         context.SetShockwaveVisualEnabled(false);
 
-        float remainingRecovery = _recoveryDuration - fadeDuration;
-        if (remainingRecovery > 0f)
+        if (context.TreeVisuals != null)
         {
-            float recoveryElapsed = 0f;
-            while (recoveryElapsed < remainingRecovery)
+            if (barkRecallStarted == false)
             {
-                recoveryElapsed = recoveryElapsed + Time.deltaTime;
-                yield return null;
+                context.TreeVisuals.RecallBlastedBark();
             }
+            context.TreeVisuals.SetCoreExposed(false);
         }
     }
 
@@ -114,6 +162,12 @@ public class RadialShockwaveCommand : IBossCommand
 
         context.SetShockwaveVisualEnabled(false);
         context.SetTelegraphVisualEnabled(false);
+
+        if (context.TreeVisuals != null)
+        {
+            context.TreeVisuals.SetCoreChargeShake(0f);
+            context.TreeVisuals.SetCoreExposed(false);
+        }
     }
 
     private void ApplyShockwaveHitCheck(BossContext context, Vector3 origin)

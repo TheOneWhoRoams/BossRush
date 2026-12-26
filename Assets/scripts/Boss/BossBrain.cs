@@ -272,6 +272,11 @@ public class BossBrain : MonoBehaviour
             _volatilePool.ClearAll();
         }
 
+        if (_attackVisuals != null)
+        {
+            _attackVisuals.ResetVfxImmediate();
+        }
+
         ResetAllCooldowns();
     }
 
@@ -496,6 +501,11 @@ public class BossBrain : MonoBehaviour
 
     private void TickPersistentHazards()
     {
+        if (_attackVisuals != null)
+        {
+            _attackVisuals.TickVfx(Time.deltaTime);
+        }
+
         if (_isEncounterActive == false || _volatilePool == null || _context == null)
         {
             return;

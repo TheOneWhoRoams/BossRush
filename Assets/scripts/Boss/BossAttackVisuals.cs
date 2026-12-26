@@ -16,6 +16,7 @@ public class BossAttackVisuals
     private Material _shockwaveRuneMaterial;
     private Texture2D _shockwaveRuneTexture;
     private BossOuterRuptureRingVisual _outerRingVisual;
+    private BossCoreShockwaveVfx _coreShockwaveVfx;
 
     public Transform ShockwaveRingTransform
     {
@@ -71,6 +72,9 @@ public class BossAttackVisuals
 
         _outerRingVisual = new BossOuterRuptureRingVisual();
         _outerRingVisual.Initialize(parentTransform, ownerName);
+
+        _coreShockwaveVfx = new BossCoreShockwaveVfx();
+        _coreShockwaveVfx.Initialize(parentTransform, ownerName);
     }
 
     public void SetShockwaveRuneEnabled(bool isEnabled)
@@ -150,6 +154,32 @@ public class BossAttackVisuals
         );
     }
 
+    public void TriggerCoreShockwaveBurst(Vector3 coreWorldPosition, float blastRadius, float arenaFloorY)
+    {
+        if (_coreShockwaveVfx == null)
+        {
+            return;
+        }
+
+        _coreShockwaveVfx.TriggerCoreBurst(coreWorldPosition, blastRadius, arenaFloorY);
+    }
+
+    public void TickVfx(float dt)
+    {
+        if (_coreShockwaveVfx != null)
+        {
+            _coreShockwaveVfx.Tick(dt);
+        }
+    }
+
+    public void ResetVfxImmediate()
+    {
+        if (_coreShockwaveVfx != null)
+        {
+            _coreShockwaveVfx.ResetImmediate();
+        }
+    }
+
     public void Dispose()
     {
         if (_shockwaveRuneMesh != null)
@@ -180,6 +210,12 @@ public class BossAttackVisuals
         {
             _outerRingVisual.Dispose();
             _outerRingVisual = null;
+        }
+
+        if (_coreShockwaveVfx != null)
+        {
+            _coreShockwaveVfx.Dispose();
+            _coreShockwaveVfx = null;
         }
 
         _shockwaveRuneRenderer = null;

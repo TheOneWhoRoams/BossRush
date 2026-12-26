@@ -315,6 +315,16 @@ public class BossContext
         );
     }
 
+    public void TriggerCoreShockwaveBurst(Vector3 coreWorldPosition, float blastRadius)
+    {
+        if (_attackVisuals == null)
+        {
+            return;
+        }
+
+        _attackVisuals.TriggerCoreShockwaveBurst(coreWorldPosition, blastRadius, ArenaFloorY);
+    }
+
     public bool IsBossCollider(Collider candidateCollider, IDamageable candidateDamageable)
     {
         if (_bossResources != null)

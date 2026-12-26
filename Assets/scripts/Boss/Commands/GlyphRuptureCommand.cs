@@ -27,6 +27,7 @@ public class GlyphRuptureCommand : IBossCommand
     private const float MinOuterTelegraphDuration = 0.55f;
     private const float OuterDetonationFlashDuration = 0.30f;
     private const float MinCorePunishRecovery = 1.75f;
+    private const float BarkRecallLeadTime = 0.45f;
     private const float FlowerStowDuration = 0.38f;
     private const int MaxFollowUpFlowers = 12;
 
@@ -111,6 +112,7 @@ public class GlyphRuptureCommand : IBossCommand
 
         if (context.TreeVisuals != null)
         {
+            context.TreeVisuals.SetCoreChargeShake(0f);
             context.TreeVisuals.SetCoreExposed(false);
         }
     }
@@ -120,6 +122,7 @@ public class GlyphRuptureCommand : IBossCommand
         if (context.TreeVisuals != null)
         {
             context.TreeVisuals.SetCoreExposed(false);
+            context.TreeVisuals.SetCoreChargeShake(0f);
         }
 
         context.SetTelegraphVisualEnabled(true);
@@ -148,6 +151,12 @@ public class GlyphRuptureCommand : IBossCommand
             float progress = Mathf.Clamp01(elapsed / effectiveWindup);
             float reveal = Mathf.Lerp(InitialRuneReveal, 1.02f, progress);
             context.UpdateShockwaveRuneVisual(origin, innerRadius, reveal, 1.0f, 0.0f);
+
+            if (context.TreeVisuals != null)
+            {
+                context.TreeVisuals.SetCoreChargeShake(progress);
+            }
+
             yield return null;
         }
     }
@@ -163,8 +172,12 @@ public class GlyphRuptureCommand : IBossCommand
 
         if (context.TreeVisuals != null)
         {
+            context.TreeVisuals.SetCoreChargeShake(0f);
             context.TreeVisuals.SetCoreExposed(true);
+            context.TreeVisuals.TriggerBarkBlastOutward(innerRadius);
         }
+
+        context.TriggerCoreShockwaveBurst(context.CoreWorldPosition, innerRadius);
 
         float innerDamage = _damage * InnerDamageShare;
         float innerKnockback = _knockbackForce;
@@ -331,18 +344,35 @@ public class GlyphRuptureCommand : IBossCommand
 
         float elapsedSinceOuterBlast = OuterDetonationFlashDuration + FlowerStowDuration;
         float remainingPunishWindow = totalPunishTarget - elapsedSinceOuterBlast;
+        bool barkRecallStarted = false;
+
         if (remainingPunishWindow > 0f)
         {
             float recoveryElapsed = 0f;
             while (recoveryElapsed < remainingPunishWindow)
             {
                 recoveryElapsed = recoveryElapsed + Time.deltaTime;
+                float timeLeft = remainingPunishWindow - recoveryElapsed;
+
+                if (barkRecallStarted == false && timeLeft <= BarkRecallLeadTime)
+                {
+                    barkRecallStarted = true;
+                    if (context.TreeVisuals != null)
+                    {
+                        context.TreeVisuals.RecallBlastedBark();
+                    }
+                }
+
                 yield return null;
             }
         }
 
         if (context.TreeVisuals != null)
         {
+            if (barkRecallStarted == false)
+            {
+                context.TreeVisuals.RecallBlastedBark();
+            }
             context.TreeVisuals.SetCoreExposed(false);
         }
     }
