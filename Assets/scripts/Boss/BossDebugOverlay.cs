@@ -3,17 +3,21 @@ using UnityEngine;
 
 public class BossDebugOverlay
 {
-    private const float PanelWidth = 260f;
+    private const float PanelWidth = 264f;
     private const float PanelMargin = 14f;
-    private const float BasePanelHeight = 278f;
+    private const float BasePanelHeight = 304f;
     private const float AttackRowHeight = 26f;
+    private const int MaxModifierSlotIndex = 3;
 
     private readonly string[] _attackLabels;
     private readonly BossCommandType[] _attackTypes;
+    private readonly BossAttackModifierCatalog _modifierCatalog;
+    private int _selectedModifierSlot = 0;
 
     public BossDebugOverlay()
     {
         BossRulePresets presets = new BossRulePresets();
+        _modifierCatalog = presets.ModifierCatalog;
         List<string> labels = presets.CommandLabels;
 
         int count = 0;
@@ -124,6 +128,21 @@ public class BossDebugOverlay
 
         GUILayout.Label("--- Trigger Attack ---");
 
+        string modSlotLabel = "Test Mod Slot: Base (0)";
+        if (_selectedModifierSlot > 0)
+        {
+            modSlotLabel = "Test Mod Slot: Variant #" + _selectedModifierSlot.ToString();
+        }
+
+        if (GUILayout.Button(modSlotLabel) == true)
+        {
+            _selectedModifierSlot = _selectedModifierSlot + 1;
+            if (_selectedModifierSlot > MaxModifierSlotIndex)
+            {
+                _selectedModifierSlot = 0;
+            }
+        }
+
         int index = 0;
         while (index < _attackLabels.Length)
         {
@@ -131,7 +150,7 @@ public class BossDebugOverlay
 
             if (GUILayout.Button(_attackLabels[index]) == true)
             {
-                brain.TriggerManualAttack(_attackTypes[index]);
+                TriggerWithSelectedModSlot(brain, _attackTypes[index]);
             }
 
             int secondIndex = index + 1;
@@ -139,13 +158,29 @@ public class BossDebugOverlay
             {
                 if (GUILayout.Button(_attackLabels[secondIndex]) == true)
                 {
-                    brain.TriggerManualAttack(_attackTypes[secondIndex]);
+                    TriggerWithSelectedModSlot(brain, _attackTypes[secondIndex]);
                 }
             }
 
             GUILayout.EndHorizontal();
             index = index + 2;
         }
+    }
+
+    private void TriggerWithSelectedModSlot(BossBrain brain, BossCommandType commandType)
+    {
+        BossAttackModifier chosenModifier = BossAttackModifier.None;
+
+        if (_selectedModifierSlot > 0 && _modifierCatalog != null)
+        {
+            List<BossAttackModifier> validMods = _modifierCatalog.GetModifiersForCommand(commandType);
+            if (_selectedModifierSlot < validMods.Count)
+            {
+                chosenModifier = validMods[_selectedModifierSlot];
+            }
+        }
+
+        brain.TriggerManualAttack(commandType, chosenModifier);
     }
 
     private void DrawVisualPreviewButtons(BossTreeVisualController visuals, Transform playerTransform)

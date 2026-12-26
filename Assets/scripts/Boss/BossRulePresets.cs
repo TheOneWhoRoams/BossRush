@@ -37,6 +37,7 @@ public class BossRulePresets
 
     private readonly List<string> _healPunishLabels;
     private readonly int[] _healPunishThreatCosts;
+    private readonly BossAttackModifierCatalog _modifierCatalog;
 
     public List<string> ConditionLabels
     {
@@ -91,6 +92,11 @@ public class BossRulePresets
     public List<string> HealPunishLabels
     {
         get { return _healPunishLabels; }
+    }
+
+    public BossAttackModifierCatalog ModifierCatalog
+    {
+        get { return _modifierCatalog; }
     }
 
     public BossRulePresets()
@@ -167,6 +173,8 @@ public class BossRulePresets
         _healPunishLabels.Add("Neutral (+8)");
         _healPunishLabels.Add("Strict (+15)");
         _healPunishThreatCosts = new int[] { 0, 8, 15 };
+
+        _modifierCatalog = new BossAttackModifierCatalog();
     }
 
     public float GetRangeValue(int index)
@@ -296,6 +304,16 @@ public class BossRulePresets
         total = total + GetSafeInt(_damageThreatCosts, damageIndex, 10);
         total = total + GetSafeInt(_radiusThreatCosts, radiusIndex, 8);
         total = total + GetSafeInt(_cooldownThreatCosts, cooldownIndex, 6);
+
+        if (_modifierCatalog != null)
+        {
+            total = total + _modifierCatalog.GetThreatCostDelta(ruleData.commandType, ruleData.attackModifier);
+        }
+
+        if (total < 1)
+        {
+            total = 1;
+        }
 
         return total;
     }

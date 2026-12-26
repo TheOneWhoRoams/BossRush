@@ -469,6 +469,7 @@ public class BossBuilderController : MonoBehaviour
         copy.conditionThreshold = source.conditionThreshold;
         copy.rulePhase = BossRulePhase.EnragedOnly;
         copy.commandType = source.commandType;
+        copy.attackModifier = source.attackModifier;
         copy.windupDuration = source.windupDuration;
         copy.recoveryDuration = source.recoveryDuration;
         copy.cooldownDuration = source.cooldownDuration;

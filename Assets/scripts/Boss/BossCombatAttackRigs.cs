@@ -55,6 +55,14 @@ public class BossCombatAttackRigs
         }
     }
 
+    public void SetRootSweepHighAccent(bool isHighSweep)
+    {
+        if (_rootSweepRig != null)
+        {
+            _rootSweepRig.SetHighSweepAccent(isHighSweep);
+        }
+    }
+
     public void UpdateRootSweepVisual(
         Vector3 trunkCenterXZ,
         float armY,

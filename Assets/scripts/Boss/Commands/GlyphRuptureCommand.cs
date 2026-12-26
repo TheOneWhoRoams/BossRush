@@ -38,6 +38,7 @@ public class GlyphRuptureCommand : IBossCommand
     private readonly float _poiseDamage;
     private readonly float _knockbackForce;
     private readonly float _knockbackUpwardForce;
+    private readonly BossAttackModifier _modifier;
 
     private readonly Vector3[] _followUpFlowerSockets = new Vector3[MaxFollowUpFlowers];
 
@@ -48,7 +49,8 @@ public class GlyphRuptureCommand : IBossCommand
         float radius,
         float poiseDamage,
         float knockbackForce,
-        float knockbackUpwardForce)
+        float knockbackUpwardForce,
+        BossAttackModifier modifier = BossAttackModifier.None)
     {
         _windupDuration = ClampNonNegative(windupDuration);
         _recoveryDuration = ClampNonNegative(recoveryDuration);
@@ -57,6 +59,7 @@ public class GlyphRuptureCommand : IBossCommand
         _poiseDamage = ClampNonNegative(poiseDamage);
         _knockbackForce = ClampNonNegative(knockbackForce);
         _knockbackUpwardForce = ClampNonNegative(knockbackUpwardForce);
+        _modifier = modifier;
     }
 
     public IEnumerator Execute(BossContext context)

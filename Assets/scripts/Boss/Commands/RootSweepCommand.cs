@@ -4,13 +4,20 @@ using UnityEngine;
 public class RootSweepCommand : IBossCommand
 {
     private const float InnerDeadzoneRadius = 1.8f;
-    private const float ActiveArmCenterHeight = 0.24f;
+    private const float LowArmCenterHeight = 0.24f;
+    private const float LowHitboxCenterHeight = 0.28f;
+    private const float LowHitboxHalfHeight = 0.26f;
+
+    private const float HighArmCenterHeight = 1.25f;
+    private const float HighHitboxCenterHeight = 1.25f;
+    private const float HighHitboxHalfHeight = 0.36f;
+
     private const float StowedArmDepth = -0.48f;
-    private const float HitboxCenterHeight = 0.28f;
     private const float HitboxHalfWidth = 0.34f;
-    private const float HitboxHalfHeight = 0.26f;
     private const float MinWindupDuration = 0.45f;
     private const float SweepDuration = 1.35f;
+    private const float EchoDelayDuration = 0.52f;
+    private const float MinEchoDelayDuration = 0.40f;
     private const float RetractDuration = 0.35f;
     private const float ReachScaleFromRadius = 2.8f;
     private const float MinReach = 12f;
@@ -23,6 +30,7 @@ public class RootSweepCommand : IBossCommand
     private readonly float _poiseDamage;
     private readonly float _knockbackForce;
     private readonly float _knockbackUpwardForce;
+    private readonly BossAttackModifier _modifier;
 
     public RootSweepCommand(
         float windupDuration,
@@ -31,7 +39,8 @@ public class RootSweepCommand : IBossCommand
         float radius,
         float poiseDamage,
         float knockbackForce,
-        float knockbackUpwardForce)
+        float knockbackUpwardForce,
+        BossAttackModifier modifier = BossAttackModifier.None)
     {
         _windupDuration = ClampNonNegative(windupDuration);
         _recoveryDuration = ClampNonNegative(recoveryDuration);
@@ -40,6 +49,7 @@ public class RootSweepCommand : IBossCommand
         _poiseDamage = ClampNonNegative(poiseDamage);
         _knockbackForce = ClampNonNegative(knockbackForce);
         _knockbackUpwardForce = ClampNonNegative(knockbackUpwardForce);
+        _modifier = modifier;
     }
 
     public IEnumerator Execute(BossContext context)
@@ -54,6 +64,29 @@ public class RootSweepCommand : IBossCommand
             context.TreeVisuals.SetCoreExposed(false);
         }
 
+        bool isHighSweep = _modifier == BossAttackModifier.RootSweep_HighSweep;
+        bool isEchoingStrike = _modifier == BossAttackModifier.RootSweep_EchoingStrike;
+
+        float targetArmHeight = LowArmCenterHeight;
+        float hitboxCenterHeight = LowHitboxCenterHeight;
+        float hitboxHalfHeight = LowHitboxHalfHeight;
+        Color warnColorA = new Color(0.76f, 0.04f, 0.04f, 1f);
+        Color warnColorB = new Color(0.95f, 0.14f, 0.05f, 1f);
+        Color activeColor = new Color(0.88f, 0.04f, 0.05f, 1f);
+        float activeEmission = 2.0f;
+
+        // High Sweep pairs elevated torso height with unmistakable bright cyan-violet emissive shift
+        if (isHighSweep == true)
+        {
+            targetArmHeight = HighArmCenterHeight;
+            hitboxCenterHeight = HighHitboxCenterHeight;
+            hitboxHalfHeight = HighHitboxHalfHeight;
+            warnColorA = new Color(0.14f, 0.72f, 1.0f, 1f);
+            warnColorB = new Color(0.62f, 0.22f, 1.0f, 1f);
+            activeColor = new Color(0.24f, 0.78f, 1.0f, 1f);
+            activeEmission = 2.5f;
+        }
+
         Vector3 trunkCenterXZ = context.TrunkCenterXZ;
         float floorY = context.ArenaFloorY;
         float armReach = Mathf.Clamp(_radius * ReachScaleFromRadius, MinReach, MaxReach);
@@ -62,10 +95,11 @@ public class RootSweepCommand : IBossCommand
         BossCombatAttackRigs rigs = context.AttackRigs;
         if (rigs != null)
         {
+            rigs.SetRootSweepHighAccent(isHighSweep);
             rigs.SetRootSweepVisible(true);
         }
 
-        // 1. Windup: two opposing low roots rise from the arena floor with warning glow
+        // 1. Windup: roots rise from underground to low (jumpable) or torso (must roll) height
         float effectiveWindup = Mathf.Max(MinWindupDuration, _windupDuration * context.ActiveWindupMultiplier);
         float windupElapsed = 0f;
         while (windupElapsed < effectiveWindup)
@@ -73,11 +107,11 @@ public class RootSweepCommand : IBossCommand
             windupElapsed = windupElapsed + Time.deltaTime;
             float progress = Mathf.Clamp01(windupElapsed / effectiveWindup);
             float smooth = progress * progress * (3f - (2f * progress));
-            float currentY = Mathf.Lerp(floorY + StowedArmDepth, floorY + ActiveArmCenterHeight, smooth);
+            float currentY = Mathf.Lerp(floorY + StowedArmDepth, floorY + targetArmHeight, smooth);
 
             float flash = 0.5f + (0.5f * Mathf.Sin(windupElapsed * 18f));
-            Color warnColor = Color.Lerp(new Color(0.76f, 0.04f, 0.04f, 1f), new Color(0.95f, 0.14f, 0.05f, 1f), flash);
-            float emission = Mathf.Lerp(1.1f, 2.2f, progress);
+            Color warnColor = Color.Lerp(warnColorA, warnColorB, flash);
+            float emission = Mathf.Lerp(1.1f, activeEmission + 0.3f, progress);
 
             if (rigs != null)
             {
@@ -95,71 +129,98 @@ public class RootSweepCommand : IBossCommand
             yield return null;
         }
 
-        // 2. Active 360-degree sweep with per-arm hit tracking past the inner deadzone
-        bool armPositiveHit = false;
-        bool armNegativeHit = false;
-        float sweepElapsed = 0f;
-        Color activeColor = new Color(0.88f, 0.04f, 0.05f, 1f);
-
-        while (sweepElapsed < SweepDuration)
+        // 2. Active 360-degree sweep #1
+        IEnumerator sweep1 = ExecuteSingleSweep(
+            context,
+            rigs,
+            trunkCenterXZ,
+            floorY,
+            targetArmHeight,
+            hitboxCenterHeight,
+            hitboxHalfHeight,
+            startYaw,
+            armReach,
+            activeColor,
+            activeEmission
+        );
+        while (sweep1.MoveNext() == true)
         {
-            sweepElapsed = sweepElapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(sweepElapsed / SweepDuration);
-            float currentYaw = startYaw + (360f * progress);
+            yield return sweep1.Current;
+        }
 
-            if (rigs != null)
+        float finalYaw = startYaw + 360f;
+
+        // Modifier: Echoing Strike pauses briefly with a warning pulse, then sweeps 360 degrees again
+        if (isEchoingStrike == true)
+        {
+            float echoDelay = EchoDelayDuration * context.ActiveWindupMultiplier;
+            if (echoDelay < MinEchoDelayDuration)
             {
-                rigs.UpdateRootSweepVisual(
-                    trunkCenterXZ,
-                    floorY + ActiveArmCenterHeight,
-                    currentYaw,
-                    InnerDeadzoneRadius,
-                    armReach,
-                    activeColor,
-                    2.0f
-                );
+                echoDelay = MinEchoDelayDuration;
             }
 
-            if (armPositiveHit == false)
+            float delayElapsed = 0f;
+            while (delayElapsed < echoDelay)
             {
-                bool hitPos = CheckArmHitbox(context, trunkCenterXZ, floorY, currentYaw, 1f, armReach);
-                if (hitPos == true)
+                delayElapsed = delayElapsed + Time.deltaTime;
+                float flash = 0.5f + (0.5f * Mathf.Sin(delayElapsed * 26f));
+                Color echoWarnColor = Color.Lerp(warnColorA, warnColorB, flash);
+
+                if (rigs != null)
                 {
-                    armPositiveHit = true;
+                    rigs.UpdateRootSweepVisual(
+                        trunkCenterXZ,
+                        floorY + targetArmHeight,
+                        finalYaw,
+                        InnerDeadzoneRadius,
+                        armReach,
+                        echoWarnColor,
+                        Mathf.Lerp(1.4f, 2.8f, flash)
+                    );
                 }
+
+                yield return null;
             }
 
-            if (armNegativeHit == false)
+            IEnumerator sweep2 = ExecuteSingleSweep(
+                context,
+                rigs,
+                trunkCenterXZ,
+                floorY,
+                targetArmHeight,
+                hitboxCenterHeight,
+                hitboxHalfHeight,
+                finalYaw,
+                armReach,
+                activeColor,
+                activeEmission + 0.35f
+            );
+            while (sweep2.MoveNext() == true)
             {
-                bool hitNeg = CheckArmHitbox(context, trunkCenterXZ, floorY, currentYaw, -1f, armReach);
-                if (hitNeg == true)
-                {
-                    armNegativeHit = true;
-                }
+                yield return sweep2.Current;
             }
 
-            yield return null;
+            finalYaw = finalYaw + 360f;
         }
 
         // 3. Recovery: roots sink back underground
         float retractElapsed = 0f;
-        float endYaw = startYaw + 360f;
         while (retractElapsed < RetractDuration)
         {
             retractElapsed = retractElapsed + Time.deltaTime;
             float progress = Mathf.Clamp01(retractElapsed / RetractDuration);
-            float currentY = Mathf.Lerp(floorY + ActiveArmCenterHeight, floorY + StowedArmDepth, progress);
+            float currentY = Mathf.Lerp(floorY + targetArmHeight, floorY + StowedArmDepth, progress);
 
             if (rigs != null)
             {
                 rigs.UpdateRootSweepVisual(
                     trunkCenterXZ,
                     currentY,
-                    endYaw,
+                    finalYaw,
                     InnerDeadzoneRadius,
                     armReach,
                     activeColor,
-                    Mathf.Lerp(2.4f, 0.4f, progress)
+                    Mathf.Lerp(activeEmission, 0.35f, progress)
                 );
             }
 
@@ -189,7 +250,66 @@ public class RootSweepCommand : IBossCommand
     {
         if (context != null && context.AttackRigs != null)
         {
+            context.AttackRigs.SetRootSweepHighAccent(false);
             context.AttackRigs.SetRootSweepVisible(false);
+        }
+    }
+
+    private IEnumerator ExecuteSingleSweep(
+        BossContext context,
+        BossCombatAttackRigs rigs,
+        Vector3 trunkCenterXZ,
+        float floorY,
+        float armCenterHeight,
+        float hitboxCenterHeight,
+        float hitboxHalfHeight,
+        float startYaw,
+        float armReach,
+        Color activeColor,
+        float activeEmission)
+    {
+        bool armPositiveHit = false;
+        bool armNegativeHit = false;
+        float sweepElapsed = 0f;
+
+        while (sweepElapsed < SweepDuration)
+        {
+            sweepElapsed = sweepElapsed + Time.deltaTime;
+            float progress = Mathf.Clamp01(sweepElapsed / SweepDuration);
+            float currentYaw = startYaw + (360f * progress);
+
+            if (rigs != null)
+            {
+                rigs.UpdateRootSweepVisual(
+                    trunkCenterXZ,
+                    floorY + armCenterHeight,
+                    currentYaw,
+                    InnerDeadzoneRadius,
+                    armReach,
+                    activeColor,
+                    activeEmission
+                );
+            }
+
+            if (armPositiveHit == false)
+            {
+                bool hitPos = CheckArmHitbox(context, trunkCenterXZ, floorY, hitboxCenterHeight, hitboxHalfHeight, currentYaw, 1f, armReach);
+                if (hitPos == true)
+                {
+                    armPositiveHit = true;
+                }
+            }
+
+            if (armNegativeHit == false)
+            {
+                bool hitNeg = CheckArmHitbox(context, trunkCenterXZ, floorY, hitboxCenterHeight, hitboxHalfHeight, currentYaw, -1f, armReach);
+                if (hitNeg == true)
+                {
+                    armNegativeHit = true;
+                }
+            }
+
+            yield return null;
         }
     }
 
@@ -197,6 +317,8 @@ public class RootSweepCommand : IBossCommand
         BossContext context,
         Vector3 trunkCenterXZ,
         float floorY,
+        float hitboxCenterHeight,
+        float hitboxHalfHeight,
         float yawDegrees,
         float directionSign,
         float armReach)
@@ -213,10 +335,10 @@ public class RootSweepCommand : IBossCommand
 
         Vector3 boxCenter = new Vector3(
             trunkCenterXZ.x + (armForward.x * midDistance),
-            floorY + HitboxCenterHeight,
+            floorY + hitboxCenterHeight,
             trunkCenterXZ.z + (armForward.z * midDistance)
         );
-        Vector3 halfExtents = new Vector3(HitboxHalfWidth, HitboxHalfHeight, activeLength * 0.5f);
+        Vector3 halfExtents = new Vector3(HitboxHalfWidth, hitboxHalfHeight, activeLength * 0.5f);
 
         return BossCombatHitHelper.ApplyOverlapBoxHit(
             context,
@@ -247,7 +369,6 @@ public class RootSweepCommand : IBossCommand
         }
 
         float playerYaw = Mathf.Atan2(toPlayer.x, toPlayer.z) * Mathf.Rad2Deg;
-        // Start 90 degrees offset from player so player clearly sees the approaching sweep
         return playerYaw - 90f;
     }
 

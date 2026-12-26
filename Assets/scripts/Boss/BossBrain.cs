@@ -248,6 +248,16 @@ public class BossBrain : MonoBehaviour
 
     public bool TriggerManualAttack(BossCommandType commandType)
     {
+        return TriggerManualAttack(commandType, BossAttackModifier.None, false);
+    }
+
+    public bool TriggerManualAttack(BossCommandType commandType, BossAttackModifier overrideModifier)
+    {
+        return TriggerManualAttack(commandType, overrideModifier, true);
+    }
+
+    private bool TriggerManualAttack(BossCommandType commandType, BossAttackModifier overrideModifier, bool applyOverride)
+    {
         InitializeBrain();
 
         if (bossResources != null && bossResources.IsDead() == true)
@@ -265,7 +275,14 @@ public class BossBrain : MonoBehaviour
             return false;
         }
 
-        BossRuleData ruleData = FindBlueprintRuleOrCreateDefault(commandType);
+        BossRuleData sourceRule = FindBlueprintRuleOrCreateDefault(commandType);
+        BossRuleData ruleData = sourceRule;
+
+        if (applyOverride == true)
+        {
+            ruleData = CloneRuleWithModifier(sourceRule, overrideModifier);
+        }
+
         IBossCommand command = _compiler.CompileCommand(ruleData);
         if (command == null)
         {
@@ -275,10 +292,36 @@ public class BossBrain : MonoBehaviour
         CancelActiveCommand();
         _isEncounterActive = true;
         _activeCommand = command;
-        _activeCommandName = commandType.ToString();
+        _activeCommandName = FormatManualCommandName(commandType, ruleData.attackModifier);
         _isExecutingCommand = true;
         _activeCommandCoroutine = StartCoroutine(ExecuteCommandRoutine(_activeCommand));
         return true;
+    }
+
+    private BossRuleData CloneRuleWithModifier(BossRuleData source, BossAttackModifier modifier)
+    {
+        BossRuleData copy = new BossRuleData();
+        copy.commandType = source.commandType;
+        copy.attackModifier = modifier;
+        copy.windupDuration = source.windupDuration;
+        copy.recoveryDuration = source.recoveryDuration;
+        copy.cooldownDuration = source.cooldownDuration;
+        copy.damage = source.damage;
+        copy.radius = source.radius;
+        copy.poiseDamage = source.poiseDamage;
+        copy.knockbackForce = source.knockbackForce;
+        copy.knockbackUpwardForce = source.knockbackUpwardForce;
+        return copy;
+    }
+
+    private string FormatManualCommandName(BossCommandType commandType, BossAttackModifier modifier)
+    {
+        if (modifier == BossAttackModifier.None)
+        {
+            return commandType.ToString();
+        }
+
+        return commandType.ToString() + " [" + modifier.ToString() + "]";
     }
 
     public void StopAndReset()

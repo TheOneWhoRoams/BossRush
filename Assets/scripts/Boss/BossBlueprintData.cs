@@ -38,6 +38,35 @@ public enum BossHealPunishMode
     Strict = 2
 }
 
+public enum BossAttackModifier
+{
+    None = 0,
+
+    // Vine Lash Combo (100s)
+    VineLash_TrunkSpin90 = 101,
+    VineLash_TruncatedMixUp = 102,
+    VineLash_StandaloneSlam = 103,
+
+    // Root Sweep (200s)
+    RootSweep_EchoingStrike = 201,
+    RootSweep_HighSweep = 202,
+
+    // Focus Lens (300s)
+    FocusLens_ChargeMixUp = 301,
+    FocusLens_BurstFire = 302,
+    FocusLens_ChasingBeam = 303,
+
+    // Bloom (400s)
+    Bloom_Staggered = 401,
+    Bloom_PursuitOrb = 402,
+    Bloom_Minefield = 403,
+
+    // Glyph Rupture (500s)
+    GlyphRupture_Aftershock = 501,
+    GlyphRupture_InvertedSequence = 502,
+    GlyphRupture_CompactRepel = 503
+}
+
 [Serializable]
 public class BossRuleData
 {
@@ -50,6 +79,7 @@ public class BossRuleData
     public float conditionThreshold = 12f;
     public BossRulePhase rulePhase = BossRulePhase.Always;
     public BossCommandType commandType = BossCommandType.RadialShockwave;
+    public BossAttackModifier attackModifier = BossAttackModifier.None;
     public float windupDuration = 1.2f;
     public float recoveryDuration = 1.0f;
     public float cooldownDuration = 4.0f;
@@ -283,6 +313,7 @@ public class BossBlueprintData
         rule.conditionThreshold = conditionThreshold;
         rule.rulePhase = BossRulePhase.Always;
         rule.commandType = commandType;
+        rule.attackModifier = BossAttackModifier.None;
         rule.windupDuration = windupDuration;
         rule.recoveryDuration = recoveryDuration;
         rule.cooldownDuration = cooldownDuration;

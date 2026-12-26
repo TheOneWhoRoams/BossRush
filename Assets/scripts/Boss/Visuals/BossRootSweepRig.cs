@@ -11,6 +11,10 @@ public class BossRootSweepRig
     private static readonly float[] RollPattern = new float[] { 12f, -17f, 15f, -13f, 19f, -15f, 11f };
 
     private Transform _pivot;
+    private Material _barkDarkMat;
+    private Material _barkRidgeMat;
+    private Material _warningGlowMat;
+    private bool _isHighSweepAccent;
     private readonly Transform[] _armPosSegments = new Transform[SegmentsPerArm];
     private readonly Transform[] _armNegSegments = new Transform[SegmentsPerArm];
     private readonly Transform[] _armPosKnuckles = new Transform[SegmentsPerArm];
@@ -19,6 +23,10 @@ public class BossRootSweepRig
     private readonly Transform[] _armNegCracks = new Transform[SegmentsPerArm];
     private readonly Transform[] _armPosThorns = new Transform[SegmentsPerArm];
     private readonly Transform[] _armNegThorns = new Transform[SegmentsPerArm];
+    private readonly Renderer[] _armPosKnuckleRenderers = new Renderer[SegmentsPerArm];
+    private readonly Renderer[] _armNegKnuckleRenderers = new Renderer[SegmentsPerArm];
+    private readonly Renderer[] _armPosThornRenderers = new Renderer[SegmentsPerArm];
+    private readonly Renderer[] _armNegThornRenderers = new Renderer[SegmentsPerArm];
 
     private float _cachedInnerRadius = -1f;
     private float _cachedOuterRadius = -1f;
@@ -29,6 +37,10 @@ public class BossRootSweepRig
         Material barkRidgeMat,
         Material warningGlowMat)
     {
+        _barkDarkMat = barkDarkMat;
+        _barkRidgeMat = barkRidgeMat;
+        _warningGlowMat = warningGlowMat;
+
         GameObject pivotObj = new GameObject("RootSweepPivot");
         pivotObj.transform.SetParent(parent, false);
         _pivot = pivotObj.transform;
@@ -39,6 +51,8 @@ public class BossRootSweepRig
             _armPosKnuckles,
             _armPosCracks,
             _armPosThorns,
+            _armPosKnuckleRenderers,
+            _armPosThornRenderers,
             barkDarkMat,
             barkRidgeMat,
             warningGlowMat
@@ -50,12 +64,53 @@ public class BossRootSweepRig
             _armNegKnuckles,
             _armNegCracks,
             _armNegThorns,
+            _armNegKnuckleRenderers,
+            _armNegThornRenderers,
             barkDarkMat,
             barkRidgeMat,
             warningGlowMat
         );
 
         SetVisible(false);
+    }
+
+    public void SetHighSweepAccent(bool isHighSweep)
+    {
+        if (_isHighSweepAccent == isHighSweep)
+        {
+            return;
+        }
+
+        _isHighSweepAccent = isHighSweep;
+        Material knuckleMat = _barkRidgeMat;
+        Material thornMat = _barkDarkMat;
+        if (_isHighSweepAccent == true)
+        {
+            knuckleMat = _warningGlowMat;
+            thornMat = _warningGlowMat;
+        }
+
+        ApplyAccentMaterials(_armPosKnuckleRenderers, _armPosThornRenderers, knuckleMat, thornMat);
+        ApplyAccentMaterials(_armNegKnuckleRenderers, _armNegThornRenderers, knuckleMat, thornMat);
+
+        // Force crack scale update cleanly on next UpdateVisual
+        _cachedInnerRadius = -1f;
+        _cachedOuterRadius = -1f;
+    }
+
+    private void ApplyAccentMaterials(Renderer[] knuckleRenderers, Renderer[] thornRenderers, Material knuckleMat, Material thornMat)
+    {
+        for (int i = 0; i < SegmentsPerArm; i++)
+        {
+            if (knuckleRenderers[i] != null && knuckleMat != null)
+            {
+                knuckleRenderers[i].sharedMaterial = knuckleMat;
+            }
+            if (thornRenderers[i] != null && thornMat != null)
+            {
+                thornRenderers[i].sharedMaterial = thornMat;
+            }
+        }
     }
 
     public void SetVisible(bool isVisible)
@@ -99,6 +154,8 @@ public class BossRootSweepRig
         Transform[] knuckles,
         Transform[] cracks,
         Transform[] thorns,
+        Renderer[] knuckleRenderers,
+        Renderer[] thornRenderers,
         Material barkDarkMat,
         Material barkRidgeMat,
         Material warningGlowMat)
@@ -115,6 +172,9 @@ public class BossRootSweepRig
             knuckles[i] = CreatePrimitive("RootKnuckle_" + suffix + "_" + i.ToString(), _pivot, barkRidgeMat);
             cracks[i] = CreatePrimitive("RootSapCrack_" + suffix + "_" + i.ToString(), _pivot, warningGlowMat);
             thorns[i] = CreatePrimitive("RootThorn_" + suffix + "_" + i.ToString(), _pivot, barkDarkMat);
+
+            knuckleRenderers[i] = knuckles[i].GetComponent<Renderer>();
+            thornRenderers[i] = thorns[i].GetComponent<Renderer>();
         }
     }
 
@@ -189,7 +249,18 @@ public class BossRootSweepRig
 
                 crack.localPosition = p0 + new Vector3(sideSign * width * 0.16f, (height * 0.44f) + 0.02f, 0f);
                 crack.localRotation = segForward * Quaternion.Euler(6f, sideSign * 28f, sideSign * 14f);
-                crack.localScale = new Vector3(0.09f, 0.08f, Mathf.Lerp(0.72f, 0.34f, tMid));
+
+                float crackWidth = 0.09f;
+                float crackHeight = 0.08f;
+                float crackLen = Mathf.Lerp(0.72f, 0.34f, tMid);
+                if (_isHighSweepAccent == true)
+                {
+                    crackWidth = 0.20f;
+                    crackHeight = 0.16f;
+                    crackLen = Mathf.Lerp(1.35f, 0.75f, tMid);
+                }
+
+                crack.localScale = new Vector3(crackWidth, crackHeight, crackLen);
             }
 
             // Side jagged bark spur angled outward along the root

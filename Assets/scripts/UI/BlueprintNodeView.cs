@@ -8,7 +8,9 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
     private const float NodeWidth = 560f;
     private const float HeaderHeight = 32f;
     private const float DropdownRowHeight = 52f;
+    private const float ModifierRowHeight = 50f;
     private const float ThreatRowHeight = 26f;
+    private const float ModifierItemHeight = 28f;
     private const float MaxRuleThreatVisual = 55f;
     private const float EdgePadding = 12f;
 
@@ -33,6 +35,9 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
     private UnityEngine.UI.Dropdown _damageDropdown;
     private UnityEngine.UI.Dropdown _radiusDropdown;
     private UnityEngine.UI.Dropdown _cooldownDropdown;
+    private UnityEngine.UI.Dropdown _modifierDropdown;
+    private UnityEngine.UI.Text _modifierHintText;
+    private List<BossAttackModifier> _currentValidModifiers = new List<BossAttackModifier>();
 
     private Vector2 _dragPointerOffset;
     private bool _isDragging;
@@ -263,6 +268,7 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         BuildHeaderRow(transform);
         BuildConditionAndAttackRow(transform);
         BuildTuningDropdownRow(transform);
+        BuildModifierRow(transform);
         BuildThreatRow(transform);
     }
 
@@ -353,6 +359,56 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         _cooldownDropdown.onValueChanged.AddListener(HandleCooldownChanged);
     }
 
+    private void BuildModifierRow(Transform parent)
+    {
+        GameObject rowObject = _ui.CreateHorizontalRow("ModifierRow", parent, ModifierRowHeight, 8f, Color.clear);
+
+        List<string> initialLabels = new List<string>();
+        initialLabels.Add("None (Base)");
+
+        _modifierDropdown = CreateLabeledDropdown("ModifierField", "MODIFIER", rowObject.transform, initialLabels, 0, 1.05f);
+        _modifierDropdown.onValueChanged.AddListener(HandleModifierChanged);
+
+        GameObject hintContainer = new GameObject("ModifierHintContainer");
+        hintContainer.transform.SetParent(rowObject.transform, false);
+        hintContainer.AddComponent<RectTransform>();
+
+        UnityEngine.UI.LayoutElement hintElem = hintContainer.AddComponent<UnityEngine.UI.LayoutElement>();
+        hintElem.flexibleWidth = 1.25f;
+        hintElem.minWidth = 160f;
+
+        UnityEngine.UI.VerticalLayoutGroup hintLayout = hintContainer.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
+        hintLayout.spacing = 3f;
+        hintLayout.childControlWidth = true;
+        hintLayout.childControlHeight = true;
+        hintLayout.childForceExpandWidth = true;
+        hintLayout.childForceExpandHeight = false;
+
+        _ui.CreateHeightLabel(
+            "ModifierHintHeader",
+            "EFFECT",
+            hintContainer.transform,
+            11,
+            FontStyle.Bold,
+            new Color(0.58f, 0.72f, 0.90f, 1f),
+            16f,
+            TextAnchor.MiddleLeft
+        );
+
+        _modifierHintText = _ui.CreateHeightLabel(
+            "ModifierHintText",
+            "Standard attack behavior",
+            hintContainer.transform,
+            12,
+            FontStyle.Italic,
+            new Color(0.76f, 0.84f, 0.95f, 1f),
+            30f,
+            TextAnchor.MiddleLeft
+        );
+
+        RefreshModifierDropdownForCurrentAttack();
+    }
+
     private void BuildThreatRow(Transform parent)
     {
         GameObject rowObject = _ui.CreateHorizontalRow("ThreatRow", parent, ThreatRowHeight, 10f, new Color(0.06f, 0.10f, 0.17f, 1f));
@@ -436,7 +492,90 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
     private void HandleCommandChanged(int selectedIndex)
     {
         _ruleData.commandType = (BossCommandType)selectedIndex;
+        RefreshModifierDropdownForCurrentAttack();
         NotifyRuleUpdated();
+    }
+
+    private void HandleModifierChanged(int selectedIndex)
+    {
+        if (_currentValidModifiers != null && selectedIndex >= 0 && selectedIndex < _currentValidModifiers.Count)
+        {
+            _ruleData.attackModifier = _currentValidModifiers[selectedIndex];
+        }
+        else
+        {
+            _ruleData.attackModifier = BossAttackModifier.None;
+        }
+
+        RefreshModifierHintText();
+        NotifyRuleUpdated();
+    }
+
+    private void RefreshModifierDropdownForCurrentAttack()
+    {
+        if (_ruleData == null || _presets == null || _presets.ModifierCatalog == null || _modifierDropdown == null)
+        {
+            return;
+        }
+
+        BossAttackModifierCatalog catalog = _presets.ModifierCatalog;
+        _ruleData.attackModifier = catalog.SanitizeModifierForCommand(_ruleData.commandType, _ruleData.attackModifier);
+
+        _currentValidModifiers = catalog.GetModifiersForCommand(_ruleData.commandType);
+        List<string> labels = catalog.GetModifierLabelsForCommand(_ruleData.commandType);
+
+        _modifierDropdown.ClearOptions();
+        _modifierDropdown.AddOptions(labels);
+
+        int selectedIdx = 0;
+        for (int i = 0; i < _currentValidModifiers.Count; i++)
+        {
+            if (_currentValidModifiers[i] == _ruleData.attackModifier)
+            {
+                selectedIdx = i;
+                break;
+            }
+        }
+
+        if (_modifierDropdown.template != null)
+        {
+            float popupHeight = (labels.Count * ModifierItemHeight) + 6f;
+            if (popupHeight < 34f)
+            {
+                popupHeight = 34f;
+            }
+            if (popupHeight > 240f)
+            {
+                popupHeight = 240f;
+            }
+            _modifierDropdown.template.sizeDelta = new Vector2(0f, popupHeight);
+        }
+
+        _modifierDropdown.SetValueWithoutNotify(selectedIdx);
+        _modifierDropdown.RefreshShownValue();
+        _modifierDropdown.interactable = labels.Count > 1;
+
+        RefreshModifierHintText();
+    }
+
+    private void RefreshModifierHintText()
+    {
+        if (_modifierHintText == null || _ruleData == null || _presets == null || _presets.ModifierCatalog == null)
+        {
+            return;
+        }
+
+        string hint = _presets.ModifierCatalog.GetShortHint(_ruleData.commandType, _ruleData.attackModifier);
+        _modifierHintText.text = hint;
+
+        if (_ruleData.attackModifier == BossAttackModifier.None)
+        {
+            _modifierHintText.color = new Color(0.66f, 0.75f, 0.86f, 1f);
+        }
+        else
+        {
+            _modifierHintText.color = new Color(0.98f, 0.84f, 0.44f, 1f);
+        }
     }
 
     private void HandleWindupChanged(int selectedIndex)

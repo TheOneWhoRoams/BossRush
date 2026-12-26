@@ -166,7 +166,8 @@ public class BossRuleCompiler
             ruleData.radius,
             ruleData.poiseDamage,
             ruleData.knockbackForce,
-            ruleData.knockbackUpwardForce
+            ruleData.knockbackUpwardForce,
+            ruleData.attackModifier
         );
     }
 
@@ -179,7 +180,8 @@ public class BossRuleCompiler
             ruleData.radius,
             ruleData.poiseDamage,
             ruleData.knockbackForce,
-            ruleData.knockbackUpwardForce
+            ruleData.knockbackUpwardForce,
+            ruleData.attackModifier
         );
     }
 
@@ -192,7 +194,8 @@ public class BossRuleCompiler
             ruleData.radius,
             ruleData.poiseDamage,
             ruleData.knockbackForce,
-            ruleData.knockbackUpwardForce
+            ruleData.knockbackUpwardForce,
+            ruleData.attackModifier
         );
     }
 
@@ -205,7 +208,8 @@ public class BossRuleCompiler
             ruleData.radius,
             ruleData.poiseDamage,
             ruleData.knockbackForce,
-            ruleData.knockbackUpwardForce
+            ruleData.knockbackUpwardForce,
+            ruleData.attackModifier
         );
     }
 
@@ -218,7 +222,8 @@ public class BossRuleCompiler
             ruleData.radius,
             ruleData.poiseDamage,
             ruleData.knockbackForce,
-            ruleData.knockbackUpwardForce
+            ruleData.knockbackUpwardForce,
+            ruleData.attackModifier
         );
     }
 }
