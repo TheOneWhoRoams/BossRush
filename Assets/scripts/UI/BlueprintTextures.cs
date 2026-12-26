@@ -9,6 +9,7 @@ public class BlueprintTextures
     private Texture2D _whiteTexture;
     private Sprite _whiteSprite;
     private Texture2D _gridTexture;
+    private Texture2D _enrageGridTexture;
     private Texture2D _placeCursorTexture;
 
     public Sprite WhiteSprite
@@ -19,6 +20,11 @@ public class BlueprintTextures
     public Texture2D GridTexture
     {
         get { return _gridTexture; }
+    }
+
+    public Texture2D EnrageGridTexture
+    {
+        get { return _enrageGridTexture; }
     }
 
     public Texture2D PlaceCursorTexture
@@ -39,7 +45,16 @@ public class BlueprintTextures
     public void InitializeBuilderTextures()
     {
         CreateWhiteSprite();
-        _gridTexture = BuildBlueprintGridTexture();
+        _gridTexture = BuildGridTexture(
+            new Color(0.06f, 0.12f, 0.22f, 1f),
+            new Color(0.09f, 0.17f, 0.31f, 1f),
+            new Color(0.14f, 0.27f, 0.46f, 1f)
+        );
+        _enrageGridTexture = BuildGridTexture(
+            new Color(0.20f, 0.06f, 0.09f, 1f),
+            new Color(0.29f, 0.09f, 0.13f, 1f),
+            new Color(0.45f, 0.14f, 0.20f, 1f)
+        );
         _placeCursorTexture = BuildCrosshairCursorTexture();
     }
 
@@ -61,6 +76,12 @@ public class BlueprintTextures
         {
             Object.Destroy(_gridTexture);
             _gridTexture = null;
+        }
+
+        if (_enrageGridTexture != null)
+        {
+            Object.Destroy(_enrageGridTexture);
+            _enrageGridTexture = null;
         }
 
         if (_placeCursorTexture != null)
@@ -89,15 +110,11 @@ public class BlueprintTextures
         );
     }
 
-    private Texture2D BuildBlueprintGridTexture()
+    private Texture2D BuildGridTexture(Color baseColor, Color minorLineColor, Color majorLineColor)
     {
         Texture2D texture = new Texture2D(GridTextureSize, GridTextureSize, TextureFormat.RGBA32, false);
         texture.wrapMode = TextureWrapMode.Repeat;
         texture.filterMode = FilterMode.Point;
-
-        Color baseColor = new Color(0.06f, 0.12f, 0.22f, 1f);
-        Color minorLineColor = new Color(0.09f, 0.17f, 0.31f, 1f);
-        Color majorLineColor = new Color(0.14f, 0.27f, 0.46f, 1f);
 
         Color[] pixels = new Color[GridTextureSize * GridTextureSize];
 

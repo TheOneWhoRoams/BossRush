@@ -40,6 +40,7 @@ public class BossBrain : MonoBehaviour
     private bool _isExecutingCommand;
     private bool _isStaggered;
     private bool _isPhase2;
+    private bool _hasEnragedRuleset;
     private bool _isInitialized;
     private float _activeEnrageHealthRatio = 0.5f;
     private BossEnrageModifier _activeEnrageModifier = BossEnrageModifier.None;
@@ -382,6 +383,7 @@ public class BossBrain : MonoBehaviour
         }
 
         _compiledRules = _compiler.Compile(blueprint);
+        _hasEnragedRuleset = HasAnyEnragedRules(_compiledRules);
     }
 
     private void InitializeBrain()
@@ -626,11 +628,17 @@ public class BossBrain : MonoBehaviour
     private void EvaluateRules()
     {
         float currentTime = Time.time;
+        bool useEnragedRulesOnly = _isPhase2 == true && _hasEnragedRuleset == true;
 
         for (int i = 0; i < _compiledRules.Count; i++)
         {
             ConditionalCommand rule = _compiledRules[i];
             if (rule == null)
+            {
+                continue;
+            }
+
+            if (useEnragedRulesOnly == true && rule.RequiredPhase != BossRulePhase.EnragedOnly)
             {
                 continue;
             }
@@ -641,6 +649,25 @@ public class BossBrain : MonoBehaviour
                 return;
             }
         }
+    }
+
+    private bool HasAnyEnragedRules(List<ConditionalCommand> rules)
+    {
+        if (rules == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < rules.Count; i++)
+        {
+            ConditionalCommand rule = rules[i];
+            if (rule != null && rule.RequiredPhase == BossRulePhase.EnragedOnly)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void StartRuleExecution(ConditionalCommand rule, float triggerTime)

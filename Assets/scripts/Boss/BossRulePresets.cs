@@ -29,7 +29,8 @@ public class BossRulePresets
 
     private readonly List<string> _enrageThresholdLabels;
     private readonly float[] _enrageThresholdValues;
-    private readonly float[] _enrageThresholdMultipliers;
+    private readonly int[] _baseThreatBudgetCaps;
+    private readonly int[] _enrageThreatBudgetCaps;
 
     private readonly List<string> _enrageModifierLabels;
     private readonly int[] _enrageModifierBaseCosts;
@@ -150,13 +151,15 @@ public class BossRulePresets
         _enrageThresholdLabels.Add("50% HP");
         _enrageThresholdLabels.Add("75% HP");
         _enrageThresholdValues = new float[] { 0f, 0.25f, 0.50f, 0.75f };
-        _enrageThresholdMultipliers = new float[] { 0.0f, 0.6f, 1.0f, 1.4f };
+        // Diminishing-returns budget curve: Off=120 flat, 50%=(100/150) balanced sweet spot, 75%=(100/130), 25%=(100/190)
+        _baseThreatBudgetCaps = new int[] { 120, 100, 100, 100 };
+        _enrageThreatBudgetCaps = new int[] { 0, 190, 150, 130 };
 
         _enrageModifierLabels = new List<string>();
         _enrageModifierLabels.Add("None (+0)");
-        _enrageModifierLabels.Add("Fast Cooldowns");
-        _enrageModifierLabels.Add("Fast Windups");
-        _enrageModifierLabels.Add("Relentless (Both)");
+        _enrageModifierLabels.Add("Fast Cooldowns (+12)");
+        _enrageModifierLabels.Add("Fast Windups (+16)");
+        _enrageModifierLabels.Add("Relentless (+26)");
         _enrageModifierBaseCosts = new int[] { 0, 12, 16, 26 };
 
         _healPunishLabels = new List<string>();
@@ -226,15 +229,21 @@ public class BossRulePresets
         return FindNearestIndex(_enrageThresholdValues, value);
     }
 
-    public float GetEnrageThresholdMultiplier(float enrageHealthRatio)
+    public int GetBaseThreatBudgetCap(float enrageHealthRatio)
+    {
+        int index = GetEnrageThresholdIndex(enrageHealthRatio);
+        return GetSafeInt(_baseThreatBudgetCaps, index, 100);
+    }
+
+    public int GetEnrageThreatBudgetCap(float enrageHealthRatio)
     {
         if (enrageHealthRatio <= 0.001f)
         {
-            return 0f;
+            return 0;
         }
 
         int index = GetEnrageThresholdIndex(enrageHealthRatio);
-        return GetSafeFloat(_enrageThresholdMultipliers, index, 1.0f);
+        return GetSafeInt(_enrageThreatBudgetCaps, index, 150);
     }
 
     public int CalculateEnrageThreatCost(BossBlueprintData blueprint)
@@ -244,8 +253,7 @@ public class BossRulePresets
             return 0;
         }
 
-        float thresholdMultiplier = GetEnrageThresholdMultiplier(blueprint.enrageHealthRatio);
-        if (thresholdMultiplier <= 0f)
+        if (blueprint.enrageHealthRatio <= 0.001f)
         {
             return 0;
         }
@@ -257,7 +265,7 @@ public class BossRulePresets
             return 0;
         }
 
-        return Mathf.RoundToInt(baseCost * thresholdMultiplier);
+        return baseCost;
     }
 
     public int CalculateHealPunishThreatCost(BossBlueprintData blueprint)
@@ -272,11 +280,6 @@ public class BossRulePresets
     }
 
     public int CalculateThreatCost(BossRuleData ruleData)
-    {
-        return CalculateThreatCost(ruleData, 0.5f);
-    }
-
-    public int CalculateThreatCost(BossRuleData ruleData, float enrageHealthRatio)
     {
         if (ruleData == null)
         {
@@ -294,13 +297,12 @@ public class BossRulePresets
         total = total + GetSafeInt(_radiusThreatCosts, radiusIndex, 8);
         total = total + GetSafeInt(_cooldownThreatCosts, cooldownIndex, 6);
 
-        if (ruleData.rulePhase == BossRulePhase.EnragedOnly)
-        {
-            float thresholdMultiplier = GetEnrageThresholdMultiplier(enrageHealthRatio);
-            total = Mathf.RoundToInt(total * thresholdMultiplier);
-        }
-
         return total;
+    }
+
+    public int CalculateThreatCost(BossRuleData ruleData, float enrageHealthRatio)
+    {
+        return CalculateThreatCost(ruleData);
     }
 
     public BossRuleData CreateDefaultRule(string nodeId, float posX, float posY)

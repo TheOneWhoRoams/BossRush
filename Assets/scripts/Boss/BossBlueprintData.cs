@@ -66,6 +66,7 @@ public class BossBlueprintData
 {
     public string blueprintName = "Default_Boss_Blueprint";
     public int maxThreatBudget = 100;
+    public int maxEnrageThreatBudget = 150;
     public float enrageHealthRatio = 0.5f;
     public BossEnrageModifier enrageModifier = BossEnrageModifier.None;
     public int enrageThreatCost = 0;
@@ -73,14 +74,9 @@ public class BossBlueprintData
     public int healPunishThreatCost = 0;
     public List<BossRuleData> rules = new List<BossRuleData>();
 
-    public int CalculateTotalThreatCost()
+    public int CalculateBaseThreatCost()
     {
         int totalCost = 0;
-
-        if (enrageThreatCost > 0)
-        {
-            totalCost = totalCost + enrageThreatCost;
-        }
 
         if (healPunishThreatCost > 0)
         {
@@ -95,7 +91,7 @@ public class BossBlueprintData
         for (int i = 0; i < rules.Count; i++)
         {
             BossRuleData currentRule = rules[i];
-            if (currentRule == null)
+            if (currentRule == null || currentRule.rulePhase != BossRulePhase.Always)
             {
                 continue;
             }
@@ -109,11 +105,53 @@ public class BossBlueprintData
         return totalCost;
     }
 
+    public int CalculateEnrageTotalThreatCost()
+    {
+        if (enrageHealthRatio <= 0.001f)
+        {
+            return 0;
+        }
+
+        int totalCost = 0;
+
+        if (enrageThreatCost > 0)
+        {
+            totalCost = totalCost + enrageThreatCost;
+        }
+
+        if (rules == null)
+        {
+            return totalCost;
+        }
+
+        for (int i = 0; i < rules.Count; i++)
+        {
+            BossRuleData currentRule = rules[i];
+            if (currentRule == null || currentRule.rulePhase != BossRulePhase.EnragedOnly)
+            {
+                continue;
+            }
+
+            if (currentRule.threatCost > 0)
+            {
+                totalCost = totalCost + currentRule.threatCost;
+            }
+        }
+
+        return totalCost;
+    }
+
+    public int CalculateTotalThreatCost()
+    {
+        return CalculateBaseThreatCost() + CalculateEnrageTotalThreatCost();
+    }
+
     public static BossBlueprintData CreateDefaultVerticalSlice()
     {
         BossBlueprintData blueprint = new BossBlueprintData();
         blueprint.blueprintName = "Tree_Boss01_BaseKit";
         blueprint.maxThreatBudget = 100;
+        blueprint.maxEnrageThreatBudget = 150;
         blueprint.enrageHealthRatio = 0.5f;
         blueprint.enrageModifier = BossEnrageModifier.None;
         blueprint.enrageThreatCost = 0;
