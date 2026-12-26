@@ -43,6 +43,8 @@ public class BossBuilderController : MonoBehaviour
     private UnityEngine.UI.InputField _nameInputField;
     private UnityEngine.UI.Button _addNodeButton;
     private UnityEngine.UI.Text _addNodeButtonLabel;
+    private UnityEngine.UI.Dropdown _enrageThresholdDropdown;
+    private UnityEngine.UI.Dropdown _enrageModifierDropdown;
     private UnityEngine.UI.Text _totalThreatText;
     private UnityEngine.UI.Text _statusText;
 
@@ -185,6 +187,86 @@ public class BossBuilderController : MonoBehaviour
         _workingBlueprint.blueprintName = newName;
     }
 
+    private void HandleEnrageThresholdChanged(int selectedIndex)
+    {
+        _workingBlueprint.enrageHealthRatio = _presets.GetEnrageThresholdValue(selectedIndex);
+        RefreshEnrageControlsAndNodes();
+        UpdateThreatSummary();
+        ReportEnrageStatus();
+    }
+
+    private void HandleEnrageModifierChanged(int selectedIndex)
+    {
+        _workingBlueprint.enrageModifier = (BossEnrageModifier)selectedIndex;
+        UpdateThreatSummary();
+        ReportEnrageStatus();
+    }
+
+    private void RefreshEnrageControlsAndNodes()
+    {
+        bool enrageEnabled = _workingBlueprint.enrageHealthRatio > 0.001f;
+
+        if (_enrageModifierDropdown != null)
+        {
+            _enrageModifierDropdown.interactable = enrageEnabled;
+        }
+
+        for (int i = 0; i < _nodeViews.Count; i++)
+        {
+            BlueprintNodeView view = _nodeViews[i];
+            if (view != null)
+            {
+                view.SetEnrageHealthRatio(_workingBlueprint.enrageHealthRatio);
+            }
+        }
+    }
+
+    private void ReportEnrageStatus()
+    {
+        bool enrageEnabled = _workingBlueprint.enrageHealthRatio > 0.001f;
+        int enrageOnlyNodes = CountEnragedOnlyRules();
+
+        if (enrageEnabled == false)
+        {
+            if (enrageOnlyNodes > 0)
+            {
+                SetStatus("Enrage is OFF: " + enrageOnlyNodes.ToString() + " 'Enraged Only' rule(s) will never trigger.");
+            }
+            else
+            {
+                SetStatus("Enrage disabled (0% HP).");
+            }
+
+            return;
+        }
+
+        int thresholdPct = Mathf.RoundToInt(_workingBlueprint.enrageHealthRatio * 100f);
+        float mult = _presets.GetEnrageThresholdMultiplier(_workingBlueprint.enrageHealthRatio);
+        int enrageCost = _workingBlueprint.enrageThreatCost;
+
+        SetStatus(
+            "Enrage at " + thresholdPct.ToString() + "% HP ("
+            + _workingBlueprint.enrageModifier.ToString()
+            + ", +" + enrageCost.ToString() + " threat; enrage weight "
+            + mult.ToString("F1") + "x)."
+        );
+    }
+
+    private int CountEnragedOnlyRules()
+    {
+        int count = 0;
+        for (int i = 0; i < _nodeViews.Count; i++)
+        {
+            BlueprintNodeView view = _nodeViews[i];
+            if (view != null && view.RuleData != null && view.RuleData.rulePhase == BossRulePhase.EnragedOnly)
+            {
+                count = count + 1;
+            }
+        }
+
+        return count;
+    }
+
     private void HandleBlueprintSurfaceClicked(Vector2 localPoint)
     {
         if (_isPlacingNode == false)
@@ -244,7 +326,7 @@ public class BossBuilderController : MonoBehaviour
         nodeObject.transform.SetParent(_nodesContainerRect, false);
 
         BlueprintNodeView nodeView = nodeObject.AddComponent<BlueprintNodeView>();
-        nodeView.Initialize(ruleData, _presets, _workspaceRect, _uiFont, _whiteSprite);
+        nodeView.Initialize(ruleData, _presets, _workspaceRect, _uiFont, _whiteSprite, _workingBlueprint.enrageHealthRatio);
 
         nodeView.OnRuleChanged += HandleNodeRuleChanged;
         nodeView.OnPositionChanged += HandleNodePositionChanged;
@@ -313,6 +395,7 @@ public class BossBuilderController : MonoBehaviour
             return;
         }
 
+        _workingBlueprint.enrageThreatCost = _presets.CalculateEnrageThreatCost(_workingBlueprint);
         int totalThreat = _workingBlueprint.CalculateTotalThreatCost();
         int maxBudget = _workingBlueprint.maxThreatBudget;
 
@@ -388,6 +471,9 @@ public class BossBuilderController : MonoBehaviour
         BossBlueprintData data = new BossBlueprintData();
         data.blueprintName = defaultBlueprintName;
         data.maxThreatBudget = defaultMaxThreatBudget;
+        data.enrageHealthRatio = 0.5f;
+        data.enrageModifier = BossEnrageModifier.None;
+        data.enrageThreatCost = 0;
         data.rules = new List<BossRuleData>();
         return data;
     }
@@ -397,6 +483,7 @@ public class BossBuilderController : MonoBehaviour
         BossSession session = BossSession.Instance;
         if (session == null)
         {
+            SyncEnrageDropdownsFromBlueprint();
             SetStatus("Click '+ Add Node' in the top bar, then click anywhere on the blueprint to place a rule.");
             return;
         }
@@ -404,6 +491,7 @@ public class BossBuilderController : MonoBehaviour
         BossBlueprintData pendingBlueprint = session.ConsumePendingEditBlueprint();
         if (pendingBlueprint == null)
         {
+            SyncEnrageDropdownsFromBlueprint();
             SetStatus("Click '+ Add Node' in the top bar, then click anywhere on the blueprint to place a rule.");
             return;
         }
@@ -419,6 +507,8 @@ public class BossBuilderController : MonoBehaviour
         {
             _nameInputField.text = _workingBlueprint.blueprintName;
         }
+
+        SyncEnrageDropdownsFromBlueprint();
 
         if (_workingBlueprint.rules != null)
         {
@@ -441,7 +531,26 @@ public class BossBuilderController : MonoBehaviour
         }
 
         SyncPriorityOrder();
+        RefreshEnrageControlsAndNodes();
         SetStatus("Editing " + _workingBlueprint.blueprintName + " (" + _nodeViews.Count.ToString() + " rule(s) restored).");
+    }
+
+    private void SyncEnrageDropdownsFromBlueprint()
+    {
+        if (_enrageThresholdDropdown != null)
+        {
+            int thresholdIdx = _presets.GetEnrageThresholdIndex(_workingBlueprint.enrageHealthRatio);
+            _enrageThresholdDropdown.SetValueWithoutNotify(thresholdIdx);
+            _enrageThresholdDropdown.RefreshShownValue();
+        }
+
+        if (_enrageModifierDropdown != null)
+        {
+            int modIdx = (int)_workingBlueprint.enrageModifier;
+            _enrageModifierDropdown.SetValueWithoutNotify(modIdx);
+            _enrageModifierDropdown.RefreshShownValue();
+            _enrageModifierDropdown.interactable = _workingBlueprint.enrageHealthRatio > 0.001f;
+        }
     }
 
     private void EnsureEventSystem()
@@ -692,12 +801,52 @@ public class BossBuilderController : MonoBehaviour
             "AddNodeButton",
             "+ Add Node",
             toolTrayObject.transform,
-            155f,
+            145f,
             new Color(0.18f, 0.36f, 0.58f, 1f),
             new Color(0.24f, 0.46f, 0.72f, 1f)
         );
         _addNodeButton.onClick.AddListener(HandleAddNodeToggleClicked);
         _addNodeButtonLabel = _addNodeButton.GetComponentInChildren<UnityEngine.UI.Text>();
+
+        CreateToolbarLabel(
+            "EnrageThresholdLabel",
+            "Enrage:",
+            toolTrayObject.transform,
+            66f,
+            14,
+            FontStyle.Bold,
+            new Color(0.92f, 0.52f, 0.80f, 1f),
+            TextAnchor.MiddleRight
+        );
+
+        _enrageThresholdDropdown = CreateToolbarDropdown(
+            "EnrageThresholdDropdown",
+            toolTrayObject.transform,
+            _presets.EnrageThresholdLabels,
+            _presets.GetEnrageThresholdIndex(_workingBlueprint.enrageHealthRatio),
+            150f
+        );
+        _enrageThresholdDropdown.onValueChanged.AddListener(HandleEnrageThresholdChanged);
+
+        CreateToolbarLabel(
+            "EnrageModifierLabel",
+            "Enrage Mod:",
+            toolTrayObject.transform,
+            96f,
+            14,
+            FontStyle.Bold,
+            new Color(0.92f, 0.52f, 0.80f, 1f),
+            TextAnchor.MiddleRight
+        );
+
+        _enrageModifierDropdown = CreateToolbarDropdown(
+            "EnrageModifierDropdown",
+            toolTrayObject.transform,
+            _presets.EnrageModifierLabels,
+            (int)_workingBlueprint.enrageModifier,
+            175f
+        );
+        _enrageModifierDropdown.onValueChanged.AddListener(HandleEnrageModifierChanged);
 
         // Right: Threat summary & Save / Copy JSON
         _totalThreatText = CreateToolbarLabel(
@@ -868,6 +1017,192 @@ public class BossBuilderController : MonoBehaviour
         inputField.characterLimit = 32;
 
         return inputField;
+    }
+
+    private UnityEngine.UI.Dropdown CreateToolbarDropdown(
+        string objectName,
+        Transform parent,
+        List<string> options,
+        int initialIndex,
+        float width)
+    {
+        GameObject dropdownObject = new GameObject(objectName);
+        dropdownObject.transform.SetParent(parent, false);
+        dropdownObject.AddComponent<RectTransform>();
+
+        UnityEngine.UI.LayoutElement element = dropdownObject.AddComponent<UnityEngine.UI.LayoutElement>();
+        element.preferredWidth = width;
+        element.minWidth = width;
+
+        UnityEngine.UI.Image backgroundImage = dropdownObject.AddComponent<UnityEngine.UI.Image>();
+        backgroundImage.sprite = _whiteSprite;
+        backgroundImage.color = Color.white;
+        backgroundImage.raycastTarget = true;
+
+        UnityEngine.UI.Dropdown dropdown = dropdownObject.AddComponent<UnityEngine.UI.Dropdown>();
+        dropdown.targetGraphic = backgroundImage;
+
+        UnityEngine.UI.ColorBlock colors = dropdown.colors;
+        colors.normalColor = new Color(0.20f, 0.14f, 0.28f, 1f);
+        colors.highlightedColor = new Color(0.29f, 0.20f, 0.40f, 1f);
+        colors.pressedColor = new Color(0.15f, 0.10f, 0.22f, 1f);
+        colors.selectedColor = new Color(0.26f, 0.18f, 0.36f, 1f);
+        colors.disabledColor = new Color(0.14f, 0.16f, 0.22f, 0.65f);
+        dropdown.colors = colors;
+
+        GameObject captionObject = new GameObject("Label");
+        captionObject.transform.SetParent(dropdownObject.transform, false);
+        RectTransform captionRect = captionObject.AddComponent<RectTransform>();
+        captionRect.anchorMin = Vector2.zero;
+        captionRect.anchorMax = Vector2.one;
+        captionRect.offsetMin = new Vector2(10f, 2f);
+        captionRect.offsetMax = new Vector2(-24f, -2f);
+
+        UnityEngine.UI.Text captionText = captionObject.AddComponent<UnityEngine.UI.Text>();
+        captionText.font = _uiFont;
+        captionText.fontSize = 14;
+        captionText.fontStyle = FontStyle.Bold;
+        captionText.color = new Color(0.96f, 0.94f, 1f, 1f);
+        captionText.alignment = TextAnchor.MiddleLeft;
+        captionText.raycastTarget = false;
+
+        GameObject arrowObject = new GameObject("Arrow");
+        arrowObject.transform.SetParent(dropdownObject.transform, false);
+        RectTransform arrowRect = arrowObject.AddComponent<RectTransform>();
+        arrowRect.anchorMin = new Vector2(1f, 0f);
+        arrowRect.anchorMax = new Vector2(1f, 1f);
+        arrowRect.pivot = new Vector2(1f, 0.5f);
+        arrowRect.sizeDelta = new Vector2(20f, 0f);
+        arrowRect.anchoredPosition = new Vector2(-4f, 0f);
+
+        UnityEngine.UI.Text arrowText = arrowObject.AddComponent<UnityEngine.UI.Text>();
+        arrowText.font = _uiFont;
+        arrowText.text = "v";
+        arrowText.fontSize = 12;
+        arrowText.color = new Color(0.92f, 0.62f, 0.88f, 1f);
+        arrowText.alignment = TextAnchor.MiddleCenter;
+        arrowText.raycastTarget = false;
+
+        GameObject templateObject = new GameObject("Template");
+        templateObject.transform.SetParent(dropdownObject.transform, false);
+        RectTransform templateRect = templateObject.AddComponent<RectTransform>();
+        templateRect.anchorMin = new Vector2(0f, 0f);
+        templateRect.anchorMax = new Vector2(1f, 0f);
+        templateRect.pivot = new Vector2(0.5f, 1f);
+        templateRect.anchoredPosition = new Vector2(0f, -2f);
+        templateRect.sizeDelta = new Vector2(0f, 130f);
+
+        UnityEngine.UI.Image templateImage = templateObject.AddComponent<UnityEngine.UI.Image>();
+        templateImage.sprite = _whiteSprite;
+        templateImage.color = new Color(0.11f, 0.12f, 0.21f, 0.98f);
+        templateImage.raycastTarget = true;
+
+        UnityEngine.UI.ScrollRect scrollRect = templateObject.AddComponent<UnityEngine.UI.ScrollRect>();
+        scrollRect.horizontal = false;
+        scrollRect.vertical = true;
+        scrollRect.movementType = UnityEngine.UI.ScrollRect.MovementType.Clamped;
+
+        GameObject viewportObject = new GameObject("Viewport");
+        viewportObject.transform.SetParent(templateObject.transform, false);
+        RectTransform viewportRect = viewportObject.AddComponent<RectTransform>();
+        viewportRect.anchorMin = Vector2.zero;
+        viewportRect.anchorMax = Vector2.one;
+        viewportRect.offsetMin = Vector2.zero;
+        viewportRect.offsetMax = Vector2.zero;
+        viewportObject.AddComponent<UnityEngine.UI.RectMask2D>();
+
+        GameObject contentObject = new GameObject("Content");
+        contentObject.transform.SetParent(viewportObject.transform, false);
+        RectTransform contentRect = contentObject.AddComponent<RectTransform>();
+        contentRect.anchorMin = new Vector2(0f, 1f);
+        contentRect.anchorMax = new Vector2(1f, 1f);
+        contentRect.pivot = new Vector2(0.5f, 1f);
+        contentRect.anchoredPosition = Vector2.zero;
+        contentRect.sizeDelta = new Vector2(0f, 30f);
+
+        scrollRect.viewport = viewportRect;
+        scrollRect.content = contentRect;
+
+        GameObject itemObject = new GameObject("Item");
+        itemObject.transform.SetParent(contentObject.transform, false);
+        RectTransform itemRect = itemObject.AddComponent<RectTransform>();
+        itemRect.anchorMin = new Vector2(0f, 0.5f);
+        itemRect.anchorMax = new Vector2(1f, 0.5f);
+        itemRect.pivot = new Vector2(0.5f, 0.5f);
+        itemRect.sizeDelta = new Vector2(0f, 30f);
+
+        UnityEngine.UI.Toggle itemToggle = itemObject.AddComponent<UnityEngine.UI.Toggle>();
+
+        GameObject itemBackgroundObject = new GameObject("Item Background");
+        itemBackgroundObject.transform.SetParent(itemObject.transform, false);
+        RectTransform itemBgRect = itemBackgroundObject.AddComponent<RectTransform>();
+        itemBgRect.anchorMin = Vector2.zero;
+        itemBgRect.anchorMax = Vector2.one;
+        itemBgRect.offsetMin = Vector2.zero;
+        itemBgRect.offsetMax = Vector2.zero;
+        UnityEngine.UI.Image itemBgImage = itemBackgroundObject.AddComponent<UnityEngine.UI.Image>();
+        itemBgImage.sprite = _whiteSprite;
+        itemBgImage.color = new Color(0.18f, 0.14f, 0.26f, 1f);
+        itemBgImage.raycastTarget = true;
+
+        GameObject itemCheckmarkObject = new GameObject("Item Checkmark");
+        itemCheckmarkObject.transform.SetParent(itemObject.transform, false);
+        RectTransform checkmarkRect = itemCheckmarkObject.AddComponent<RectTransform>();
+        checkmarkRect.anchorMin = new Vector2(0f, 0f);
+        checkmarkRect.anchorMax = new Vector2(0f, 1f);
+        checkmarkRect.pivot = new Vector2(0f, 0.5f);
+        checkmarkRect.sizeDelta = new Vector2(4f, 0f);
+        checkmarkRect.anchoredPosition = Vector2.zero;
+        UnityEngine.UI.Image checkmarkImage = itemCheckmarkObject.AddComponent<UnityEngine.UI.Image>();
+        checkmarkImage.sprite = _whiteSprite;
+        checkmarkImage.color = new Color(0.92f, 0.35f, 0.72f, 1f);
+        checkmarkImage.raycastTarget = false;
+
+        GameObject itemLabelObject = new GameObject("Item Label");
+        itemLabelObject.transform.SetParent(itemObject.transform, false);
+        RectTransform itemLabelRect = itemLabelObject.AddComponent<RectTransform>();
+        itemLabelRect.anchorMin = Vector2.zero;
+        itemLabelRect.anchorMax = Vector2.one;
+        itemLabelRect.offsetMin = new Vector2(10f, 2f);
+        itemLabelRect.offsetMax = new Vector2(-6f, -2f);
+
+        UnityEngine.UI.Text itemLabelText = itemLabelObject.AddComponent<UnityEngine.UI.Text>();
+        itemLabelText.font = _uiFont;
+        itemLabelText.fontSize = 13;
+        itemLabelText.color = new Color(0.95f, 0.97f, 1f, 1f);
+        itemLabelText.alignment = TextAnchor.MiddleLeft;
+        itemLabelText.raycastTarget = false;
+
+        itemToggle.targetGraphic = itemBgImage;
+        itemToggle.graphic = checkmarkImage;
+        itemToggle.isOn = true;
+
+        dropdown.template = templateRect;
+        dropdown.captionText = captionText;
+        dropdown.itemText = itemLabelText;
+
+        templateObject.SetActive(false);
+
+        dropdown.ClearOptions();
+        if (options != null && options.Count > 0)
+        {
+            dropdown.AddOptions(options);
+        }
+
+        int clampedIndex = initialIndex;
+        if (clampedIndex < 0)
+        {
+            clampedIndex = 0;
+        }
+        if (options != null && options.Count > 0 && clampedIndex >= options.Count)
+        {
+            clampedIndex = options.Count - 1;
+        }
+
+        dropdown.value = clampedIndex;
+        dropdown.RefreshShownValue();
+
+        return dropdown;
     }
 
     private UnityEngine.UI.Text CreateToolbarLabel(

@@ -97,7 +97,7 @@ public class BossRuleCompiler
             return null;
         }
 
-        return new ConditionalCommand(condition, command, ruleData.cooldownDuration);
+        return new ConditionalCommand(condition, command, ruleData.cooldownDuration, ruleData.rulePhase);
     }
 
     private void RegisterDefaultConditions()

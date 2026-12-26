@@ -17,6 +17,8 @@ public class BossContext
     private readonly float _shockwaveGroundY;
     private readonly BossTreeVisualController _treeVisuals;
     private bool _isPhase2;
+    private float _activeCooldownMultiplier = 1f;
+    private float _activeWindupMultiplier = 1f;
 
     public Transform BossTransform
     {
@@ -78,9 +80,25 @@ public class BossContext
         get { return _isPhase2; }
     }
 
+    public float ActiveCooldownMultiplier
+    {
+        get { return _activeCooldownMultiplier; }
+    }
+
+    public float ActiveWindupMultiplier
+    {
+        get { return _activeWindupMultiplier; }
+    }
+
     public void SetPhase2(bool isPhase2)
     {
         _isPhase2 = isPhase2;
+    }
+
+    public void SetEnrageMultipliers(float cooldownMultiplier, float windupMultiplier)
+    {
+        _activeCooldownMultiplier = cooldownMultiplier;
+        _activeWindupMultiplier = windupMultiplier;
     }
 
     public BossContext(

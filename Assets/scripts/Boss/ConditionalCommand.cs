@@ -3,6 +3,7 @@ public class ConditionalCommand
     private readonly ICondition _condition;
     private readonly IBossCommand _command;
     private readonly float _cooldownDuration;
+    private readonly BossRulePhase _requiredPhase;
     private float _nextReadyTime;
 
     public ICondition Condition
@@ -20,10 +21,21 @@ public class ConditionalCommand
         get { return _cooldownDuration; }
     }
 
+    public BossRulePhase RequiredPhase
+    {
+        get { return _requiredPhase; }
+    }
+
     public ConditionalCommand(ICondition condition, IBossCommand command, float cooldownDuration)
+        : this(condition, command, cooldownDuration, BossRulePhase.Always)
+    {
+    }
+
+    public ConditionalCommand(ICondition condition, IBossCommand command, float cooldownDuration, BossRulePhase requiredPhase)
     {
         _condition = condition;
         _command = command;
+        _requiredPhase = requiredPhase;
 
         if (cooldownDuration < 0f)
         {
@@ -64,6 +76,14 @@ public class ConditionalCommand
             return false;
         }
 
+        if (_requiredPhase == BossRulePhase.EnragedOnly)
+        {
+            if (context == null || context.IsPhase2 == false)
+            {
+                return false;
+            }
+        }
+
         if (_condition.Evaluate(context) == false)
         {
             return false;
@@ -74,7 +94,18 @@ public class ConditionalCommand
 
     public void MarkTriggered(float currentTime)
     {
-        _nextReadyTime = currentTime + _cooldownDuration;
+        MarkTriggered(currentTime, 1f);
+    }
+
+    public void MarkTriggered(float currentTime, float cooldownMultiplier)
+    {
+        float safeMultiplier = cooldownMultiplier;
+        if (safeMultiplier < 0.1f)
+        {
+            safeMultiplier = 0.1f;
+        }
+
+        _nextReadyTime = currentTime + (_cooldownDuration * safeMultiplier);
     }
 
     public void ResetCooldown()

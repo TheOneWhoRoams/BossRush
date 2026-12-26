@@ -45,10 +45,11 @@ public class RadialShockwaveCommand : IBossCommand
         context.SetTelegraphVisualEnabled(true);
         context.SetShockwaveVisualEnabled(false);
 
-        if (_windupDuration > 0f)
+        float effectiveWindup = _windupDuration * context.ActiveWindupMultiplier;
+        if (effectiveWindup > 0f)
         {
             float windupElapsed = 0f;
-            while (windupElapsed < _windupDuration)
+            while (windupElapsed < effectiveWindup)
             {
                 windupElapsed = windupElapsed + Time.deltaTime;
                 yield return null;

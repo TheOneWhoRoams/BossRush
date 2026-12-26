@@ -11,6 +11,20 @@ public enum BossCommandType
     RadialShockwave = 0
 }
 
+public enum BossRulePhase
+{
+    Always = 0,
+    EnragedOnly = 1
+}
+
+public enum BossEnrageModifier
+{
+    None = 0,
+    FasterCooldowns = 1,
+    FasterWindups = 2,
+    Relentless = 3
+}
+
 [Serializable]
 public class BossRuleData
 {
@@ -21,6 +35,7 @@ public class BossRuleData
 
     public BossConditionType conditionType = BossConditionType.PlayerDistanceLessThan;
     public float conditionThreshold = 12f;
+    public BossRulePhase rulePhase = BossRulePhase.Always;
     public BossCommandType commandType = BossCommandType.RadialShockwave;
     public float windupDuration = 1.2f;
     public float recoveryDuration = 1.0f;
@@ -38,16 +53,24 @@ public class BossBlueprintData
 {
     public string blueprintName = "Default_Boss_Blueprint";
     public int maxThreatBudget = 100;
+    public float enrageHealthRatio = 0.5f;
+    public BossEnrageModifier enrageModifier = BossEnrageModifier.None;
+    public int enrageThreatCost = 0;
     public List<BossRuleData> rules = new List<BossRuleData>();
 
     public int CalculateTotalThreatCost()
     {
-        if (rules == null)
+        int totalCost = 0;
+
+        if (enrageThreatCost > 0)
         {
-            return 0;
+            totalCost = totalCost + enrageThreatCost;
         }
 
-        int totalCost = 0;
+        if (rules == null)
+        {
+            return totalCost;
+        }
 
         for (int i = 0; i < rules.Count; i++)
         {
@@ -71,6 +94,9 @@ public class BossBlueprintData
         BossBlueprintData blueprint = new BossBlueprintData();
         blueprint.blueprintName = "Tree_VerticalSlice";
         blueprint.maxThreatBudget = 100;
+        blueprint.enrageHealthRatio = 0.5f;
+        blueprint.enrageModifier = BossEnrageModifier.None;
+        blueprint.enrageThreatCost = 0;
         blueprint.rules = new List<BossRuleData>();
 
         BossRuleData shockwaveRule = new BossRuleData();

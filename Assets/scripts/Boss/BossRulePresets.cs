@@ -25,6 +25,15 @@ public class BossRulePresets
     private readonly float[] _cooldownValues;
     private readonly int[] _cooldownThreatCosts;
 
+    private readonly List<string> _phaseLabels;
+
+    private readonly List<string> _enrageThresholdLabels;
+    private readonly float[] _enrageThresholdValues;
+    private readonly float[] _enrageThresholdMultipliers;
+
+    private readonly List<string> _enrageModifierLabels;
+    private readonly int[] _enrageModifierBaseCosts;
+
     public List<string> ConditionLabels
     {
         get { return _conditionLabels; }
@@ -58,6 +67,21 @@ public class BossRulePresets
     public List<string> CooldownLabels
     {
         get { return _cooldownLabels; }
+    }
+
+    public List<string> PhaseLabels
+    {
+        get { return _phaseLabels; }
+    }
+
+    public List<string> EnrageThresholdLabels
+    {
+        get { return _enrageThresholdLabels; }
+    }
+
+    public List<string> EnrageModifierLabels
+    {
+        get { return _enrageModifierLabels; }
     }
 
     public BossRulePresets()
@@ -101,6 +125,25 @@ public class BossRulePresets
         _cooldownLabels.Add("Long");
         _cooldownValues = new float[] { 2.5f, 4.0f, 6.5f };
         _cooldownThreatCosts = new int[] { 12, 6, 2 };
+
+        _phaseLabels = new List<string>();
+        _phaseLabels.Add("Always");
+        _phaseLabels.Add("Enraged Only");
+
+        _enrageThresholdLabels = new List<string>();
+        _enrageThresholdLabels.Add("Off (No Enrage)");
+        _enrageThresholdLabels.Add("25% HP");
+        _enrageThresholdLabels.Add("50% HP");
+        _enrageThresholdLabels.Add("75% HP");
+        _enrageThresholdValues = new float[] { 0f, 0.25f, 0.50f, 0.75f };
+        _enrageThresholdMultipliers = new float[] { 0.0f, 0.6f, 1.0f, 1.4f };
+
+        _enrageModifierLabels = new List<string>();
+        _enrageModifierLabels.Add("None (+0)");
+        _enrageModifierLabels.Add("Fast Cooldowns");
+        _enrageModifierLabels.Add("Fast Windups");
+        _enrageModifierLabels.Add("Relentless (Both)");
+        _enrageModifierBaseCosts = new int[] { 0, 12, 16, 26 };
     }
 
     public float GetRangeValue(int index)
@@ -153,7 +196,56 @@ public class BossRulePresets
         return FindNearestIndex(_cooldownValues, value);
     }
 
+    public float GetEnrageThresholdValue(int index)
+    {
+        return GetSafeFloat(_enrageThresholdValues, index, 0.5f);
+    }
+
+    public int GetEnrageThresholdIndex(float value)
+    {
+        return FindNearestIndex(_enrageThresholdValues, value);
+    }
+
+    public float GetEnrageThresholdMultiplier(float enrageHealthRatio)
+    {
+        if (enrageHealthRatio <= 0.001f)
+        {
+            return 0f;
+        }
+
+        int index = GetEnrageThresholdIndex(enrageHealthRatio);
+        return GetSafeFloat(_enrageThresholdMultipliers, index, 1.0f);
+    }
+
+    public int CalculateEnrageThreatCost(BossBlueprintData blueprint)
+    {
+        if (blueprint == null)
+        {
+            return 0;
+        }
+
+        float thresholdMultiplier = GetEnrageThresholdMultiplier(blueprint.enrageHealthRatio);
+        if (thresholdMultiplier <= 0f)
+        {
+            return 0;
+        }
+
+        int modifierIndex = (int)blueprint.enrageModifier;
+        int baseCost = GetSafeInt(_enrageModifierBaseCosts, modifierIndex, 0);
+        if (baseCost <= 0)
+        {
+            return 0;
+        }
+
+        return Mathf.RoundToInt(baseCost * thresholdMultiplier);
+    }
+
     public int CalculateThreatCost(BossRuleData ruleData)
+    {
+        return CalculateThreatCost(ruleData, 0.5f);
+    }
+
+    public int CalculateThreatCost(BossRuleData ruleData, float enrageHealthRatio)
     {
         if (ruleData == null)
         {
@@ -170,6 +262,12 @@ public class BossRulePresets
         total = total + GetSafeInt(_damageThreatCosts, damageIndex, 10);
         total = total + GetSafeInt(_radiusThreatCosts, radiusIndex, 8);
         total = total + GetSafeInt(_cooldownThreatCosts, cooldownIndex, 6);
+
+        if (ruleData.rulePhase == BossRulePhase.EnragedOnly)
+        {
+            float thresholdMultiplier = GetEnrageThresholdMultiplier(enrageHealthRatio);
+            total = Mathf.RoundToInt(total * thresholdMultiplier);
+        }
 
         return total;
     }

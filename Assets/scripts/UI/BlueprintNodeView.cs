@@ -5,7 +5,7 @@ using UnityEngine.EventSystems;
 
 public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
-    private const float NodeWidth = 480f;
+    private const float NodeWidth = 560f;
     private const float HeaderHeight = 32f;
     private const float DropdownRowHeight = 52f;
     private const float ThreatRowHeight = 26f;
@@ -23,15 +23,18 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
     private UnityEngine.UI.Text _threatLabelText;
     private UnityEngine.UI.Image _threatFillImage;
     private RectTransform _threatFillRect;
+    private UnityEngine.UI.Outline _cardOutline;
 
     private UnityEngine.UI.Dropdown _conditionDropdown;
     private UnityEngine.UI.Dropdown _rangeDropdown;
+    private UnityEngine.UI.Dropdown _phaseDropdown;
     private UnityEngine.UI.Dropdown _commandDropdown;
     private UnityEngine.UI.Dropdown _windupDropdown;
     private UnityEngine.UI.Dropdown _damageDropdown;
     private UnityEngine.UI.Dropdown _radiusDropdown;
     private UnityEngine.UI.Dropdown _cooldownDropdown;
 
+    private float _enrageHealthRatio = 0.5f;
     private Vector2 _dragPointerOffset;
     private bool _isDragging;
 
@@ -54,13 +57,15 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         BossRulePresets presets,
         RectTransform workspaceRect,
         Font uiFont,
-        Sprite whiteSprite)
+        Sprite whiteSprite,
+        float enrageHealthRatio)
     {
         _ruleData = ruleData;
         _presets = presets;
         _workspaceRect = workspaceRect;
         _uiFont = uiFont;
         _whiteSprite = whiteSprite;
+        _enrageHealthRatio = enrageHealthRatio;
 
         _nodeRect = GetComponent<RectTransform>();
         if (_nodeRect == null)
@@ -70,6 +75,14 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
 
         BuildNodeLayout();
         ApplyClampedPosition(new Vector2(_ruleData.uiPosX, _ruleData.uiPosY));
+        RefreshPhaseAccent();
+        RefreshThreatDisplay();
+    }
+
+    public void SetEnrageHealthRatio(float enrageHealthRatio)
+    {
+        _enrageHealthRatio = enrageHealthRatio;
+        RefreshPhaseAccent();
         RefreshThreatDisplay();
     }
 
@@ -221,9 +234,9 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         cardBackground.color = new Color(0.09f, 0.14f, 0.23f, 0.96f);
         cardBackground.raycastTarget = true;
 
-        UnityEngine.UI.Outline cardOutline = gameObject.AddComponent<UnityEngine.UI.Outline>();
-        cardOutline.effectColor = new Color(0.28f, 0.55f, 0.88f, 0.75f);
-        cardOutline.effectDistance = new Vector2(1.5f, -1.5f);
+        _cardOutline = gameObject.AddComponent<UnityEngine.UI.Outline>();
+        _cardOutline.effectColor = new Color(0.28f, 0.55f, 0.88f, 0.75f);
+        _cardOutline.effectDistance = new Vector2(1.5f, -1.5f);
 
         UnityEngine.UI.VerticalLayoutGroup rootLayout = gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
         rootLayout.padding = new RectOffset(10, 10, 8, 10);
@@ -308,9 +321,19 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
             rowObject.transform,
             _presets.RangeLabels,
             _presets.GetRangeIndex(_ruleData.conditionThreshold),
-            0.8f
+            0.75f
         );
         _rangeDropdown.onValueChanged.AddListener(HandleRangeChanged);
+
+        _phaseDropdown = CreateLabeledDropdown(
+            "PhaseField",
+            "PHASE",
+            rowObject.transform,
+            _presets.PhaseLabels,
+            (int)_ruleData.rulePhase,
+            1.05f
+        );
+        _phaseDropdown.onValueChanged.AddListener(HandlePhaseChanged);
 
         _commandDropdown = CreateLabeledDropdown(
             "CommandField",
@@ -318,7 +341,7 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
             rowObject.transform,
             _presets.CommandLabels,
             (int)_ruleData.commandType,
-            1.1f
+            1.05f
         );
         _commandDropdown.onValueChanged.AddListener(HandleCommandChanged);
     }
@@ -381,7 +404,7 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
             13,
             FontStyle.Bold,
             new Color(0.92f, 0.94f, 0.98f, 1f),
-            92f,
+            128f,
             TextAnchor.MiddleLeft
         );
 
@@ -422,6 +445,13 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
     private void HandleRangeChanged(int selectedIndex)
     {
         _ruleData.conditionThreshold = _presets.GetRangeValue(selectedIndex);
+        NotifyRuleUpdated();
+    }
+
+    private void HandlePhaseChanged(int selectedIndex)
+    {
+        _ruleData.rulePhase = (BossRulePhase)selectedIndex;
+        RefreshPhaseAccent();
         NotifyRuleUpdated();
     }
 
@@ -473,6 +503,30 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         }
     }
 
+    private void RefreshPhaseAccent()
+    {
+        if (_cardOutline == null || _ruleData == null)
+        {
+            return;
+        }
+
+        if (_ruleData.rulePhase == BossRulePhase.EnragedOnly)
+        {
+            if (_enrageHealthRatio <= 0.001f)
+            {
+                _cardOutline.effectColor = new Color(0.55f, 0.55f, 0.62f, 0.70f);
+            }
+            else
+            {
+                _cardOutline.effectColor = new Color(0.92f, 0.28f, 0.65f, 0.92f);
+            }
+        }
+        else
+        {
+            _cardOutline.effectColor = new Color(0.28f, 0.55f, 0.88f, 0.75f);
+        }
+    }
+
     private void RefreshThreatDisplay()
     {
         if (_ruleData == null || _presets == null)
@@ -480,12 +534,19 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
             return;
         }
 
-        int threatCost = _presets.CalculateThreatCost(_ruleData);
+        int threatCost = _presets.CalculateThreatCost(_ruleData, _enrageHealthRatio);
         _ruleData.threatCost = threatCost;
 
         if (_threatLabelText != null)
         {
-            _threatLabelText.text = "Threat: " + threatCost.ToString();
+            if (_ruleData.rulePhase == BossRulePhase.EnragedOnly && _enrageHealthRatio <= 0.001f)
+            {
+                _threatLabelText.text = "Threat: 0 (Off)";
+            }
+            else
+            {
+                _threatLabelText.text = "Threat: " + threatCost.ToString();
+            }
         }
 
         float ratio = Mathf.Clamp01(threatCost / MaxRuleThreatVisual);

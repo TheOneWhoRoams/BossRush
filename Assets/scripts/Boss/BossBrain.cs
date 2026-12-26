@@ -1,15 +1,12 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 public class BossBrain : MonoBehaviour
 {
     private const int MinOverlapBufferSize = 4;
-    private const int RingSegmentCount = 36;
-    private const float RingInnerRadius = 0.84f;
-    private const float RingOuterRadius = 1.0f;
-    private const float RingBaseHeight = 0.45f;
+    private const float FastCooldownMultiplier = 0.75f;
+    private const float FastWindupMultiplier = 0.80f;
 
     [Header("References")]
     [SerializeField] private Transform bossOrigin;
@@ -42,9 +39,10 @@ public class BossBrain : MonoBehaviour
     private bool _isStaggered;
     private bool _isPhase2;
     private bool _isInitialized;
+    private float _activeEnrageHealthRatio = 0.5f;
+    private BossEnrageModifier _activeEnrageModifier = BossEnrageModifier.None;
 
-    private GameObject _shockwaveRingObject;
-    private Mesh _shockwaveRingMesh;
+    private BossAttackVisuals _attackVisuals;
 
     public bool IsEncounterActive
     {
@@ -129,16 +127,10 @@ public class BossBrain : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (_shockwaveRingMesh != null)
+        if (_attackVisuals != null)
         {
-            Destroy(_shockwaveRingMesh);
-            _shockwaveRingMesh = null;
-        }
-
-        if (_shockwaveRingObject != null)
-        {
-            Destroy(_shockwaveRingObject);
-            _shockwaveRingObject = null;
+            _attackVisuals.Dispose();
+            _attackVisuals = null;
         }
     }
 
@@ -165,6 +157,7 @@ public class BossBrain : MonoBehaviour
         if (_context != null)
         {
             _context.SetPhase2(false);
+            _context.SetEnrageMultipliers(1f, 1f);
         }
 
         if (treeVisuals != null)
@@ -205,6 +198,18 @@ public class BossBrain : MonoBehaviour
         StopAndReset();
 
         _activeBlueprint = blueprint;
+
+        if (_activeBlueprint != null)
+        {
+            _activeEnrageHealthRatio = Mathf.Clamp01(_activeBlueprint.enrageHealthRatio);
+            _activeEnrageModifier = _activeBlueprint.enrageModifier;
+        }
+        else
+        {
+            _activeEnrageHealthRatio = Mathf.Clamp01(phase2HealthRatio);
+            _activeEnrageModifier = BossEnrageModifier.None;
+        }
+
         _compiledRules = _compiler.Compile(blueprint);
     }
 
@@ -221,7 +226,14 @@ public class BossBrain : MonoBehaviour
         _compiledRules = new List<ConditionalCommand>();
 
         Renderer[] telegraphRenderers = CollectTelegraphRenderers();
-        MeshRenderer shockwaveRenderer = BuildProceduralShockwaveVisual(telegraphRenderers);
+
+        _attackVisuals = new BossAttackVisuals();
+        _attackVisuals.InitializeShockwaveVisual(
+            transform,
+            gameObject.name,
+            shockwaveMaterial,
+            telegraphRenderers
+        );
 
         int safeBufferSize = overlapBufferSize;
         if (safeBufferSize < MinOverlapBufferSize)
@@ -234,12 +246,6 @@ public class BossBrain : MonoBehaviour
 
         float groundY = transform.position.y + shockwaveGroundOffsetY;
 
-        Transform shockwaveTransform = null;
-        if (_shockwaveRingObject != null)
-        {
-            shockwaveTransform = _shockwaveRingObject.transform;
-        }
-
         _context = new BossContext(
             bossOrigin,
             transform,
@@ -250,8 +256,8 @@ public class BossBrain : MonoBehaviour
             hitTargetsBuffer,
             damageableLayers,
             telegraphRenderers,
-            shockwaveTransform,
-            shockwaveRenderer,
+            _attackVisuals.ShockwaveRingTransform,
+            _attackVisuals.ShockwaveRingRenderer,
             groundY,
             treeVisuals
         );
@@ -329,128 +335,6 @@ public class BossBrain : MonoBehaviour
         return telegraphVisualRoot.GetComponentsInChildren<Renderer>(true);
     }
 
-    private MeshRenderer BuildProceduralShockwaveVisual(Renderer[] telegraphRenderers)
-    {
-        _shockwaveRingObject = new GameObject(gameObject.name + "_ShockwaveRing");
-        _shockwaveRingObject.transform.SetParent(transform, true);
-
-        MeshFilter meshFilter = _shockwaveRingObject.AddComponent<MeshFilter>();
-        MeshRenderer meshRenderer = _shockwaveRingObject.AddComponent<MeshRenderer>();
-
-        _shockwaveRingMesh = CreateShockwaveRingMesh(RingSegmentCount, RingInnerRadius, RingOuterRadius, RingBaseHeight);
-        meshFilter.sharedMesh = _shockwaveRingMesh;
-
-        Material resolvedMaterial = ResolveShockwaveMaterial(telegraphRenderers);
-        if (resolvedMaterial != null)
-        {
-            meshRenderer.sharedMaterial = resolvedMaterial;
-        }
-
-        meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
-        meshRenderer.receiveShadows = false;
-        meshRenderer.enabled = false;
-
-        return meshRenderer;
-    }
-
-    private Material ResolveShockwaveMaterial(Renderer[] telegraphRenderers)
-    {
-        if (shockwaveMaterial != null)
-        {
-            return shockwaveMaterial;
-        }
-
-        if (telegraphRenderers != null)
-        {
-            for (int i = 0; i < telegraphRenderers.Length; i++)
-            {
-                Renderer currentRenderer = telegraphRenderers[i];
-                if (currentRenderer != null && currentRenderer.sharedMaterial != null)
-                {
-                    return currentRenderer.sharedMaterial;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private Mesh CreateShockwaveRingMesh(int segmentCount, float innerRadius, float outerRadius, float height)
-    {
-        Mesh mesh = new Mesh();
-        mesh.name = "ProceduralShockwaveRing";
-
-        int ringVertexCount = segmentCount * 4;
-        Vector3[] vertices = new Vector3[ringVertexCount];
-        Vector3[] normals = new Vector3[ringVertexCount];
-        int[] triangles = new int[segmentCount * 18];
-
-        float angleStep = (Mathf.PI * 2f) / segmentCount;
-
-        for (int i = 0; i < segmentCount; i++)
-        {
-            float angle = i * angleStep;
-            float cosAngle = Mathf.Cos(angle);
-            float sinAngle = Mathf.Sin(angle);
-
-            int baseVertex = i * 4;
-
-            // 0: inner bottom, 1: inner top, 2: outer top, 3: outer bottom
-            vertices[baseVertex + 0] = new Vector3(cosAngle * innerRadius, 0f, sinAngle * innerRadius);
-            vertices[baseVertex + 1] = new Vector3(cosAngle * innerRadius, height, sinAngle * innerRadius);
-            vertices[baseVertex + 2] = new Vector3(cosAngle * outerRadius, height, sinAngle * outerRadius);
-            vertices[baseVertex + 3] = new Vector3(cosAngle * outerRadius, 0f, sinAngle * outerRadius);
-
-            normals[baseVertex + 0] = new Vector3(-cosAngle, 0f, -sinAngle);
-            normals[baseVertex + 1] = Vector3.up;
-            normals[baseVertex + 2] = Vector3.up;
-            normals[baseVertex + 3] = new Vector3(cosAngle, 0f, sinAngle);
-
-            int nextSegment = i + 1;
-            if (nextSegment >= segmentCount)
-            {
-                nextSegment = 0;
-            }
-
-            int nextBaseVertex = nextSegment * 4;
-            int triOffset = i * 18;
-
-            // Top face (+Y normal, clockwise when viewed from above)
-            triangles[triOffset + 0] = baseVertex + 1;
-            triangles[triOffset + 1] = nextBaseVertex + 1;
-            triangles[triOffset + 2] = nextBaseVertex + 2;
-
-            triangles[triOffset + 3] = baseVertex + 1;
-            triangles[triOffset + 4] = nextBaseVertex + 2;
-            triangles[triOffset + 5] = baseVertex + 2;
-
-            // Outer wall (outward radial normal)
-            triangles[triOffset + 6] = baseVertex + 2;
-            triangles[triOffset + 7] = nextBaseVertex + 2;
-            triangles[triOffset + 8] = nextBaseVertex + 3;
-
-            triangles[triOffset + 9] = baseVertex + 2;
-            triangles[triOffset + 10] = nextBaseVertex + 3;
-            triangles[triOffset + 11] = baseVertex + 3;
-
-            // Inner wall (inward radial normal)
-            triangles[triOffset + 12] = baseVertex + 0;
-            triangles[triOffset + 13] = nextBaseVertex + 0;
-            triangles[triOffset + 14] = nextBaseVertex + 1;
-
-            triangles[triOffset + 15] = baseVertex + 0;
-            triangles[triOffset + 16] = nextBaseVertex + 1;
-            triangles[triOffset + 17] = baseVertex + 1;
-        }
-
-        mesh.vertices = vertices;
-        mesh.normals = normals;
-        mesh.triangles = triangles;
-        mesh.RecalculateBounds();
-
-        return mesh;
-    }
-
     private bool CanEvaluateRules()
     {
         if (_isEncounterActive == false)
@@ -508,7 +392,13 @@ public class BossBrain : MonoBehaviour
 
     private void StartRuleExecution(ConditionalCommand rule, float triggerTime)
     {
-        rule.MarkTriggered(triggerTime);
+        float cooldownMultiplier = 1f;
+        if (_context != null)
+        {
+            cooldownMultiplier = _context.ActiveCooldownMultiplier;
+        }
+
+        rule.MarkTriggered(triggerTime, cooldownMultiplier);
         _activeCommand = rule.Command;
         _isExecutingCommand = true;
         _activeCommandCoroutine = StartCoroutine(ExecuteCommandRoutine(_activeCommand));
@@ -596,19 +486,25 @@ public class BossBrain : MonoBehaviour
             return;
         }
 
+        if (_activeEnrageHealthRatio <= 0.001f)
+        {
+            return;
+        }
+
         if (maxHealth <= 0f || currentHealth <= 0f)
         {
             return;
         }
 
         float healthRatio = currentHealth / maxHealth;
-        if (healthRatio <= phase2HealthRatio)
+        if (healthRatio <= _activeEnrageHealthRatio)
         {
             _isPhase2 = true;
 
             if (_context != null)
             {
                 _context.SetPhase2(true);
+                ApplyActiveEnrageMultipliers();
             }
 
             if (treeVisuals != null)
@@ -616,6 +512,33 @@ public class BossBrain : MonoBehaviour
                 treeVisuals.SetPhase2(true);
             }
         }
+    }
+
+    private void ApplyActiveEnrageMultipliers()
+    {
+        if (_context == null)
+        {
+            return;
+        }
+
+        float cooldownMult = 1f;
+        float windupMult = 1f;
+
+        if (_activeEnrageModifier == BossEnrageModifier.FasterCooldowns)
+        {
+            cooldownMult = FastCooldownMultiplier;
+        }
+        else if (_activeEnrageModifier == BossEnrageModifier.FasterWindups)
+        {
+            windupMult = FastWindupMultiplier;
+        }
+        else if (_activeEnrageModifier == BossEnrageModifier.Relentless)
+        {
+            cooldownMult = FastCooldownMultiplier;
+            windupMult = FastWindupMultiplier;
+        }
+
+        _context.SetEnrageMultipliers(cooldownMult, windupMult);
     }
 
     private void HandleBossDied()
