@@ -94,6 +94,7 @@ public class BossTreeVisualController : MonoBehaviour
     private const float CoreBounce3End = 0.98f;
     private const float BarkClatterDuration = 0.22f;
     private const float BarkCoreClearance = 1.45f;
+    private const float CoreCritFlashDuration = 0.24f;
     private const float SquashDecayDuration = 0.11f;
     private const float TwoPi = Mathf.PI * 2f;
 
@@ -141,6 +142,7 @@ public class BossTreeVisualController : MonoBehaviour
     private float _exposureBlend;
     private float _phase2Blend;
     private float _phase2PulseTimer;
+    private float _coreCritFlashTimer;
     private float _rootGrowthProgress;
     private float _maxRootGrowthTime = 4.5f;
 
@@ -199,6 +201,7 @@ public class BossTreeVisualController : MonoBehaviour
     }
 
     public event Action<bool> OnCoreExposureChanged;
+    public event Action OnStaggerRecovered;
 
     private void Awake()
     {
@@ -269,6 +272,11 @@ public class BossTreeVisualController : MonoBehaviour
                 RandomizeCreepingRootTimings();
             }
         }
+    }
+
+    public void PlayCoreCritFeedback()
+    {
+        _coreCritFlashTimer = CoreCritFlashDuration;
     }
 
     [ContextMenu("Preview: Trigger Stagger Fall + Ping-Pong Bounce")]
@@ -882,7 +890,7 @@ public class BossTreeVisualController : MonoBehaviour
             }
         }
 
-        if (_enrageOffshoots != null)
+        if (_enrageOffshoots != null && _enrageOffshootGrowDurations != null && _enrageOffshootDelays != null && _enrageOffshootBaseScales != null)
         {
             for (int i = 0; i < _enrageOffshoots.Length; i++)
             {
@@ -1510,6 +1518,11 @@ public class BossTreeVisualController : MonoBehaviour
         {
             _state = TreeVisualState.Idle;
             SetCoreExposed(false);
+
+            if (OnStaggerRecovered != null)
+            {
+                OnStaggerRecovered.Invoke();
+            }
         }
     }
 
@@ -1527,14 +1540,35 @@ public class BossTreeVisualController : MonoBehaviour
         float pulseFreq = Mathf.Lerp(2.0f, 7.5f, _exposureBlend) + (_phase2Blend * 5.0f);
         float pulse = 0.5f + (0.5f * Mathf.Sin(_elapsedIdleTime * pulseFreq));
 
+        float critFlashFactor = 0f;
+        if (_coreCritFlashTimer > 0f)
+        {
+            _coreCritFlashTimer = _coreCritFlashTimer - dt;
+            if (_coreCritFlashTimer < 0f)
+            {
+                _coreCritFlashTimer = 0f;
+            }
+            critFlashFactor = Mathf.Clamp01(_coreCritFlashTimer / CoreCritFlashDuration);
+        }
+
+        if (critFlashFactor > 0f && corePivot != null && _squashTimer <= 0f)
+        {
+            float popScale = 1f + (critFlashFactor * 0.32f);
+            corePivot.localScale = _coreRestScale * popScale;
+        }
+
         if (coreEnergyRenderers != null && _corePropertyBlock != null)
         {
             Color baseCoreColor = Color.Lerp(coreShieldedColor, coreExposedColor, _exposureBlend);
             float p2Shift = _phase2Blend * (0.45f + (0.40f * pulse));
             Color finalCoreColor = Color.Lerp(baseCoreColor, phase2CoreAccentColor, p2Shift);
+            if (critFlashFactor > 0f)
+            {
+                finalCoreColor = Color.Lerp(finalCoreColor, new Color(1.0f, 0.96f, 0.65f, 1f), critFlashFactor);
+            }
 
             float baseEmission = Mathf.Lerp(coreShieldedEmission, coreExposedEmission, _exposureBlend);
-            float p2EmissionBoost = (_phase2Blend * 1.6f) + (pulseArc * 2.5f);
+            float p2EmissionBoost = (_phase2Blend * 1.6f) + (pulseArc * 2.5f) + (critFlashFactor * 6.0f);
             float finalEmission = (baseEmission + p2EmissionBoost) * Mathf.Lerp(0.85f, 1.30f, pulse);
 
             _corePropertyBlock.Clear();

@@ -18,11 +18,13 @@ public class BossBrain : MonoBehaviour
     [SerializeField] private PlayerStateMachine playerStateMachine;
     [SerializeField] private GameObject telegraphVisualRoot;
     [SerializeField] private Material shockwaveMaterial;
+    [SerializeField] private BossTreeVisualController treeVisuals;
 
     [Header("Combat Settings")]
     [SerializeField] private LayerMask damageableLayers = ~0;
     [SerializeField] private int overlapBufferSize = 16;
     [SerializeField] private float shockwaveGroundOffsetY = 0.12f;
+    [SerializeField] private float phase2HealthRatio = 0.5f;
     [SerializeField] private bool startEncounterOnStart = true;
 
     [Header("Default Blueprint")]
@@ -37,6 +39,8 @@ public class BossBrain : MonoBehaviour
     private IBossCommand _activeCommand;
     private bool _isEncounterActive;
     private bool _isExecutingCommand;
+    private bool _isStaggered;
+    private bool _isPhase2;
     private bool _isInitialized;
 
     private GameObject _shockwaveRingObject;
@@ -50,6 +54,16 @@ public class BossBrain : MonoBehaviour
     public bool IsExecutingCommand
     {
         get { return _isExecutingCommand; }
+    }
+
+    public bool IsStaggered
+    {
+        get { return _isStaggered; }
+    }
+
+    public bool IsPhase2
+    {
+        get { return _isPhase2; }
     }
 
     public BossBlueprintData ActiveBlueprint
@@ -68,6 +82,13 @@ public class BossBrain : MonoBehaviour
         if (bossResources != null)
         {
             bossResources.OnDied += HandleBossDied;
+            bossResources.OnPoiseBroken += HandleBossPoiseBroken;
+            bossResources.OnHealthChanged += HandleBossHealthChanged;
+        }
+
+        if (treeVisuals != null)
+        {
+            treeVisuals.OnStaggerRecovered += HandleStaggerRecovered;
         }
     }
 
@@ -76,6 +97,13 @@ public class BossBrain : MonoBehaviour
         if (bossResources != null)
         {
             bossResources.OnDied -= HandleBossDied;
+            bossResources.OnPoiseBroken -= HandleBossPoiseBroken;
+            bossResources.OnHealthChanged -= HandleBossHealthChanged;
+        }
+
+        if (treeVisuals != null)
+        {
+            treeVisuals.OnStaggerRecovered -= HandleStaggerRecovered;
         }
 
         StopAndReset();
@@ -129,7 +157,27 @@ public class BossBrain : MonoBehaviour
     public void StopAndReset()
     {
         _isEncounterActive = false;
+        _isStaggered = false;
+        _isPhase2 = false;
 
+        CancelActiveCommand();
+
+        if (_context != null)
+        {
+            _context.SetPhase2(false);
+        }
+
+        if (treeVisuals != null)
+        {
+            treeVisuals.SetPhase2(false);
+            treeVisuals.SetCoreExposed(false);
+        }
+
+        ResetAllCooldowns();
+    }
+
+    private void CancelActiveCommand()
+    {
         if (_activeCommandCoroutine != null)
         {
             StopCoroutine(_activeCommandCoroutine);
@@ -149,8 +197,6 @@ public class BossBrain : MonoBehaviour
             _context.SetTelegraphVisualEnabled(false);
             _context.SetShockwaveVisualEnabled(false);
         }
-
-        ResetAllCooldowns();
     }
 
     public void LoadBlueprint(BossBlueprintData blueprint)
@@ -206,7 +252,8 @@ public class BossBrain : MonoBehaviour
             telegraphRenderers,
             shockwaveTransform,
             shockwaveRenderer,
-            groundY
+            groundY,
+            treeVisuals
         );
 
         _context.SetTelegraphVisualEnabled(false);
@@ -254,6 +301,11 @@ public class BossBrain : MonoBehaviour
         if (bossResources == null)
         {
             bossResources = GetComponentInChildren<Resources>();
+        }
+
+        if (treeVisuals == null)
+        {
+            treeVisuals = GetComponent<BossTreeVisualController>();
         }
 
         if (playerTransform == null && playerStateMachine != null)
@@ -411,6 +463,11 @@ public class BossBrain : MonoBehaviour
             return false;
         }
 
+        if (_isStaggered == true)
+        {
+            return false;
+        }
+
         if (_compiledRules == null || _compiledRules.Count == 0)
         {
             return false;
@@ -489,6 +546,74 @@ public class BossBrain : MonoBehaviour
             if (rule != null)
             {
                 rule.ResetCooldown();
+            }
+        }
+    }
+
+    private void HandleBossPoiseBroken()
+    {
+        if (bossResources != null && bossResources.IsDead() == true)
+        {
+            return;
+        }
+
+        if (_isStaggered == true)
+        {
+            return;
+        }
+
+        CancelActiveCommand();
+        _isStaggered = true;
+
+        if (treeVisuals != null)
+        {
+            treeVisuals.TriggerStagger(playerTransform);
+        }
+        else
+        {
+            _isStaggered = false;
+            if (bossResources != null)
+            {
+                bossResources.RestorePoise();
+            }
+        }
+    }
+
+    private void HandleStaggerRecovered()
+    {
+        _isStaggered = false;
+
+        if (bossResources != null && bossResources.IsDead() == false)
+        {
+            bossResources.RestorePoise();
+        }
+    }
+
+    private void HandleBossHealthChanged(float currentHealth, float maxHealth)
+    {
+        if (_isPhase2 == true)
+        {
+            return;
+        }
+
+        if (maxHealth <= 0f || currentHealth <= 0f)
+        {
+            return;
+        }
+
+        float healthRatio = currentHealth / maxHealth;
+        if (healthRatio <= phase2HealthRatio)
+        {
+            _isPhase2 = true;
+
+            if (_context != null)
+            {
+                _context.SetPhase2(true);
+            }
+
+            if (treeVisuals != null)
+            {
+                treeVisuals.SetPhase2(true);
             }
         }
     }

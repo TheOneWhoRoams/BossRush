@@ -5,9 +5,13 @@ using UnityEngine.InputSystem;
 public class ReadInput : MonoBehaviour
 {
     [SerializeField] private bool logInputs = false;
+    [SerializeField] private float sprintHoldThreshold = 0.20f;
 
     private Vector2 _moveInput;
     private Vector2 _lookInput;
+    private bool _isRollHeld;
+    private bool _isSprintHeld;
+    private float _rollHoldTimer;
 
     public Vector2 MoveInput
     {
@@ -19,6 +23,11 @@ public class ReadInput : MonoBehaviour
         get { return _lookInput; }
     }
 
+    public bool IsSprintHeld
+    {
+        get { return _isSprintHeld; }
+    }
+
     public event Action OnJumpPressed;
     public event Action OnRollPressed;
     public event Action OnLightAttackPressed;
@@ -26,6 +35,26 @@ public class ReadInput : MonoBehaviour
     public event Action OnShootPressed;
     public event Action OnShootReleased;
     public event Action OnDrinkPotionPressed;
+
+    private void Update()
+    {
+        if (_isRollHeld == true && _isSprintHeld == false)
+        {
+            _rollHoldTimer = _rollHoldTimer + Time.deltaTime;
+            if (_rollHoldTimer >= sprintHoldThreshold)
+            {
+                _isSprintHeld = true;
+                LogInput("Sprint Hold");
+            }
+        }
+    }
+
+    private void OnDisable()
+    {
+        _isRollHeld = false;
+        _isSprintHeld = false;
+        _rollHoldTimer = 0f;
+    }
 
     private void OnGroundMove(InputValue value)
     {
@@ -54,16 +83,27 @@ public class ReadInput : MonoBehaviour
 
     private void OnRoll(InputValue value)
     {
-        if (value.isPressed == false)
+        if (value.isPressed == true)
         {
+            _isRollHeld = true;
+            _isSprintHeld = false;
+            _rollHoldTimer = 0f;
             return;
         }
 
-        LogInput("Roll");
+        bool shouldTriggerRoll = _isRollHeld == true && _isSprintHeld == false;
+        _isRollHeld = false;
+        _isSprintHeld = false;
+        _rollHoldTimer = 0f;
 
-        if (OnRollPressed != null)
+        if (shouldTriggerRoll == true)
         {
-            OnRollPressed.Invoke();
+            LogInput("Roll");
+
+            if (OnRollPressed != null)
+            {
+                OnRollPressed.Invoke();
+            }
         }
     }
 

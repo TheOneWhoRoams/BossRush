@@ -1,0 +1,120 @@
+using UnityEngine;
+
+public enum PlayerAttackKind
+{
+    Light = 0,
+    OverheadHeavy = 1,
+    Ranged = 2
+}
+
+public enum BossHurtboxZone
+{
+    LowerTrunk = 0,
+    Core = 1
+}
+
+public class BossHurtbox : MonoBehaviour
+{
+    [Header("Configuration")]
+    [SerializeField] private BossHurtboxZone hurtboxZone = BossHurtboxZone.LowerTrunk;
+    [SerializeField] private Resources bossResources;
+    [SerializeField] private BossTreeVisualController visualController;
+
+    [Header("Weakpoint Multipliers")]
+    [SerializeField] private float heavyExposedDamageMultiplier = 1.6f;
+    [SerializeField] private float rangedCoreDamageMultiplier = 2.0f;
+    [SerializeField] private float meleeGroundedCoreDamageMultiplier = 1.85f;
+    [SerializeField] private float weakpointPoiseMultiplier = 1.5f;
+
+    public BossHurtboxZone HurtboxZone
+    {
+        get { return hurtboxZone; }
+    }
+
+    public IDamageable TargetDamageable
+    {
+        get { return bossResources; }
+    }
+
+    private void Awake()
+    {
+        if (bossResources == null)
+        {
+            bossResources = GetComponentInParent<Resources>();
+        }
+
+        if (visualController == null)
+        {
+            visualController = GetComponentInParent<BossTreeVisualController>();
+        }
+    }
+
+    public bool ApplyHit(float baseDamage, float basePoiseDamage, PlayerAttackKind attackKind)
+    {
+        if (bossResources == null)
+        {
+            return false;
+        }
+
+        if (bossResources.CanTakeDamage() == false)
+        {
+            return false;
+        }
+
+        bool isCoreExposed = false;
+        bool isStaggered = false;
+        if (visualController != null)
+        {
+            isCoreExposed = visualController.IsCoreExposed;
+            isStaggered = visualController.IsStaggered;
+        }
+
+        if (hurtboxZone == BossHurtboxZone.Core && isCoreExposed == false)
+        {
+            return false;
+        }
+
+        float finalDamage = baseDamage;
+        float finalPoise = basePoiseDamage;
+        bool isWeakpointCrit = false;
+
+        if (hurtboxZone == BossHurtboxZone.LowerTrunk)
+        {
+            if (attackKind == PlayerAttackKind.OverheadHeavy && isCoreExposed == true)
+            {
+                finalDamage = baseDamage * heavyExposedDamageMultiplier;
+                finalPoise = basePoiseDamage * weakpointPoiseMultiplier;
+                isWeakpointCrit = true;
+            }
+        }
+        else if (hurtboxZone == BossHurtboxZone.Core)
+        {
+            if (attackKind == PlayerAttackKind.Ranged)
+            {
+                finalDamage = baseDamage * rangedCoreDamageMultiplier;
+                finalPoise = basePoiseDamage * weakpointPoiseMultiplier;
+                isWeakpointCrit = true;
+            }
+            else
+            {
+                finalDamage = baseDamage * meleeGroundedCoreDamageMultiplier;
+                finalPoise = 0f;
+                isWeakpointCrit = true;
+            }
+        }
+
+        bossResources.TakeDamage(finalDamage);
+
+        if (isStaggered == false && finalPoise > 0f && bossResources.IsDead() == false)
+        {
+            bossResources.TakePoiseDamage(finalPoise);
+        }
+
+        if (isWeakpointCrit == true && visualController != null)
+        {
+            visualController.PlayCoreCritFeedback();
+        }
+
+        return true;
+    }
+}

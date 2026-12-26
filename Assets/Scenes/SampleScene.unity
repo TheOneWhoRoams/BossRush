@@ -3829,6 +3829,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ReadInput
   logInputs: 0
+  sprintHoldThreshold: 0.2
 --- !u!114 &88313463
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3847,18 +3848,21 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 64
   damage: 20
+  lightPoiseDamage: 18
   staminaCost: 20
   windupTime: 0.12
   activeTime: 0.18
   recoveryTime: 0.15
   swingAngle: 75
   heavyDamage: 45
+  heavyPoiseDamage: 42
   heavyStaminaCost: 40
   heavyWindup: 0.4
   heavyActive: 0.2
   heavyRecovery: 0.35
   chargeCube: {fileID: 516240060}
   rangedDamage: 30
+  rangedPoiseDamage: 35
   rangedStaminaCost: 25
   chargeTime: 0.8
   rangedRange: 50
@@ -3884,6 +3888,8 @@ MonoBehaviour:
   shootMoveSpeed: 2.5
   healMoveSpeed: 2
   moveSpeed: 6
+  sprintSpeed: 9.5
+  sprintStaminaCostPerSecond: 18
   rotationSpeed: 12
   jumpHeight: 1.5
   horizontalJumpForce: 7
@@ -3982,7 +3988,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerHealing
   flaskVisual: {fileID: 535859034}
   healAmount: 40
-  maxFlasks: 3
+  maxFlasks: 5
   healDuration: 1.5
   healDelay: 0.7
 --- !u!114 &88313470
@@ -79345,13 +79351,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96137d6059d5f16499d4f2c77a9ff50c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Resources
-  maxHealth: 100
+  maxHealth: 600
   maxStamina: 100
   staminaRegenRate: 25
   staminaRegenDelay: 1
-  maxPoise: 100
-  poiseRegenRate: 20
-  poiseRegenDelay: 3
+  maxPoise: 120
+  poiseRegenRate: 8
+  poiseRegenDelay: 5
   flaskCount: 5
   flaskRestoreAmount: 40
   logDamage: 1
@@ -142705,11 +142711,13 @@ MonoBehaviour:
   playerStateMachine: {fileID: 88313466}
   telegraphVisualRoot: {fileID: 711369467}
   shockwaveMaterial: {fileID: 2100000, guid: 90dfe65c329bc15439127bac390a979c, type: 2}
+  treeVisuals: {fileID: 1089499632}
   damageableLayers:
     serializedVersion: 2
     m_Bits: 8
   overlapBufferSize: 16
   shockwaveGroundOffsetY: 0.12
+  phase2HealthRatio: 0.5
   startEncounterOnStart: 1
   defaultBlueprint:
     blueprintName: Tree_VerticalSlice
@@ -142789,6 +142797,12 @@ MonoBehaviour:
   phase2OffshootPopDuration: 0.55
   phase2Gen2WaveOffset: 0.55
   phase2Gen3WaveOffset: 1.15
+  phase2CascadeSpreadDuration: 1.5
+  minTendrilGrowDuration: 0.85
+  maxTendrilGrowDuration: 2.15
+  maxTendrilStartJitter: 0.5
+  minRootSpeedBias: 0.75
+  maxRootSpeedBias: 1.35
   phase1RootVeinColor: {r: 0.85, g: 0.14, b: 0.34, a: 1}
   phase2RootVeinColor: {r: 1, g: 0.18, b: 0.56, a: 1}
   coreShieldedColor: {r: 0.18, g: 0.78, b: 0.96, a: 1}
@@ -218789,6 +218803,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1296217661}
   - component: {fileID: 1296217662}
+  - component: {fileID: 1296217663}
   m_Layer: 6
   m_Name: trunk
   m_TagString: Untagged
@@ -218890,6 +218905,25 @@ CapsuleCollider:
   m_Height: 3.25
   m_Direction: 1
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1296217663
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1296217655}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab342e92102970742921d81267553c6f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BossHurtbox
+  hurtboxZone: 0
+  bossResources: {fileID: 283820280}
+  visualController: {fileID: 1089499632}
+  heavyExposedDamageMultiplier: 1.6
+  rangedCoreDamageMultiplier: 2
+  meleeGroundedCoreDamageMultiplier: 1.85
+  weakpointPoiseMultiplier: 1.5
 --- !u!1 &1296444916
 GameObject:
   m_ObjectHideFlags: 0
@@ -276095,6 +276129,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1869305511}
   - component: {fileID: 1869305512}
+  - component: {fileID: 1869305513}
   m_Layer: 6
   m_Name: Sphere
   m_TagString: Untagged
@@ -276145,6 +276180,25 @@ SphereCollider:
   serializedVersion: 3
   m_Radius: 0.72
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1869305513
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1869305510}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab342e92102970742921d81267553c6f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BossHurtbox
+  hurtboxZone: 1
+  bossResources: {fileID: 283820280}
+  visualController: {fileID: 1089499632}
+  heavyExposedDamageMultiplier: 1.6
+  rangedCoreDamageMultiplier: 2
+  meleeGroundedCoreDamageMultiplier: 1.85
+  weakpointPoiseMultiplier: 1.5
 --- !u!1 &1870162886
 GameObject:
   m_ObjectHideFlags: 0

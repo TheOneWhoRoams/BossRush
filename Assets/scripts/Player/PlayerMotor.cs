@@ -21,6 +21,8 @@ public class PlayerMotor : MonoBehaviour
     [SerializeField] private float shootMoveSpeed = 2.5f;
     [SerializeField] private float healMoveSpeed = 2.8f;
     [SerializeField] private float moveSpeed = 6f;
+    [SerializeField] private float sprintSpeed = 9.5f;
+    [SerializeField] private float sprintStaminaCostPerSecond = 18f;
     [SerializeField] private float rotationSpeed = 12f;
 
     [Header("Jump & Gravity")]
@@ -121,6 +123,28 @@ public class PlayerMotor : MonoBehaviour
         if (_stateMachine.CanMoveXZ == true)
         {
             HandleGroundMovement();
+        }
+        else if (_stateMachine.CurrentState == PlayerState.Attacking)
+        {
+            HandleAttackAirborneGravity();
+        }
+    }
+
+    private void HandleAttackAirborneGravity()
+    {
+        if (_controller.isGrounded == true && _verticalVelocity <= 0f)
+        {
+            _airVelocity = Vector3.zero;
+            return;
+        }
+
+        Vector3 finalVelocity = _airVelocity;
+        finalVelocity.y = _verticalVelocity;
+        _controller.Move(finalVelocity * Time.deltaTime);
+
+        if (_controller.isGrounded == true && _verticalVelocity <= 0f)
+        {
+            _airVelocity = Vector3.zero;
         }
     }
 
@@ -385,10 +409,22 @@ public class PlayerMotor : MonoBehaviour
     {
         Vector3 moveDirection = GetCameraRelativeMoveDir();
         bool isMoving = moveDirection.sqrMagnitude > MovementThreshold;
+        float activeSpeed = moveSpeed;
 
         if (isMoving == true)
         {
-            _stateMachine.SetState(PlayerState.Moving);
+            bool wantsSprint = _input.IsSprintHeld == true && _stateMachine.CanSprint(_resources.CurrentStamina) == true;
+            if (wantsSprint == true)
+            {
+                _stateMachine.SetState(PlayerState.Sprinting);
+                _resources.SpendStamina(sprintStaminaCostPerSecond * Time.deltaTime);
+                activeSpeed = sprintSpeed;
+            }
+            else
+            {
+                _stateMachine.SetState(PlayerState.Moving);
+            }
+
             RotateTowardsDirection(moveDirection);
         }
         else
@@ -396,7 +432,7 @@ public class PlayerMotor : MonoBehaviour
             _stateMachine.SetState(PlayerState.Idle);
         }
 
-        Vector3 finalVelocity = moveDirection * moveSpeed;
+        Vector3 finalVelocity = moveDirection * activeSpeed;
         finalVelocity.y = _verticalVelocity;
 
         _controller.Move(finalVelocity * Time.deltaTime);

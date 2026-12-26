@@ -103,7 +103,7 @@
                     "name": "",
                     "id": "49a43feb-2c5b-469b-bd50-79c9ef1e71f5",
                     "path": "<Keyboard>/shift",
-                    "interactions": "",
+                    "interactions": "Press(behavior=2)",
                     "processors": "",
                     "groups": "",
                     "action": "Roll",

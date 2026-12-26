@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
@@ -11,9 +12,11 @@ public class PlayerHealing : MonoBehaviour
 
     [Header("Healing Stats")]
     [SerializeField] private float healAmount = 40f;
-    [SerializeField] private int maxFlasks = 3;
+    [SerializeField] private int maxFlasks = 5;
     [SerializeField] private float healDuration = 1.5f;
     [SerializeField] private float healDelay = 0.7f;
+
+    public event Action OnHealStarted;
 
     private ReadInput _input;
     private PlayerStateMachine _stateMachine;
@@ -122,6 +125,11 @@ public class PlayerHealing : MonoBehaviour
     {
         _stateMachine.SetState(PlayerState.Healing);
         _currentFlasks = _currentFlasks - 1;
+
+        if (OnHealStarted != null)
+        {
+            OnHealStarted.Invoke();
+        }
 
         if (flaskVisual != null)
         {

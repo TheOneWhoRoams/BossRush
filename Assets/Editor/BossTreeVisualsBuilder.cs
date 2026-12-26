@@ -1203,6 +1203,47 @@ public static class BossTreeVisualsBuilder
         }
 
         so.ApplyModifiedPropertiesWithoutUndo();
+
+        Resources bossResources = treeObj.GetComponentInChildren<Resources>();
+        WireHurtbox(trunkTransform.gameObject, BossHurtboxZone.LowerTrunk, bossResources, ctrl);
+        WireHurtbox(sphereTransform.gameObject, BossHurtboxZone.Core, bossResources, ctrl);
+
+        BossBrain brain = treeObj.GetComponent<BossBrain>();
+        if (brain != null)
+        {
+            SerializedObject brainSo = new SerializedObject(brain);
+            SetObjectRef(brainSo, "treeVisuals", ctrl);
+            brainSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+
+    private static void WireHurtbox(
+        GameObject targetObj,
+        BossHurtboxZone zone,
+        Resources bossResources,
+        BossTreeVisualController visualController)
+    {
+        if (targetObj == null)
+        {
+            return;
+        }
+
+        BossHurtbox hurtbox = targetObj.GetComponent<BossHurtbox>();
+        if (hurtbox == null)
+        {
+            hurtbox = targetObj.AddComponent<BossHurtbox>();
+        }
+
+        SerializedObject hbSo = new SerializedObject(hurtbox);
+        SerializedProperty zoneProp = hbSo.FindProperty("hurtboxZone");
+        if (zoneProp != null)
+        {
+            zoneProp.enumValueIndex = (int)zone;
+        }
+
+        SetObjectRef(hbSo, "bossResources", bossResources);
+        SetObjectRef(hbSo, "visualController", visualController);
+        hbSo.ApplyModifiedPropertiesWithoutUndo();
     }
 
     private static void SetObjectRef(SerializedObject so, string propName, Object value)

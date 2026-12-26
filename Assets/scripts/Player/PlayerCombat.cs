@@ -15,6 +15,7 @@ public class PlayerCombat : MonoBehaviour
 
     [Header("Light Attack")]
     [SerializeField] private float damage = 20f;
+    [SerializeField] private float lightPoiseDamage = 18f;
     [SerializeField] private float staminaCost = 20f;
     [SerializeField] private float windupTime = 0.12f;
     [SerializeField] private float activeTime = 0.18f;
@@ -23,6 +24,7 @@ public class PlayerCombat : MonoBehaviour
 
     [Header("Heavy Attack")]
     [SerializeField] private float heavyDamage = 45f;
+    [SerializeField] private float heavyPoiseDamage = 42f;
     [SerializeField] private float heavyStaminaCost = 40f;
     [SerializeField] private float heavyWindup = 0.4f;
     [SerializeField] private float heavyActive = 0.2f;
@@ -31,6 +33,7 @@ public class PlayerCombat : MonoBehaviour
     [Header("Ranged Attack")]
     [SerializeField] private Transform chargeCube;
     [SerializeField] private float rangedDamage = 30f;
+    [SerializeField] private float rangedPoiseDamage = 35f;
     [SerializeField] private float rangedStaminaCost = 25f;
     [SerializeField] private float chargeTime = 0.8f;
     [SerializeField] private float rangedRange = 50f;
@@ -44,6 +47,7 @@ public class PlayerCombat : MonoBehaviour
     private ReadInput _input;
     private PlayerStateMachine _stateMachine;
     private Resources _resources;
+    private CharacterController _controller;
 
     private bool _swingRight = true;
     private readonly HashSet<IDamageable> _hitTargets = new HashSet<IDamageable>();
@@ -103,6 +107,7 @@ public class PlayerCombat : MonoBehaviour
         _input = GetComponent<ReadInput>();
         _stateMachine = GetComponent<PlayerStateMachine>();
         _resources = GetComponent<Resources>();
+        _controller = GetComponent<CharacterController>();
 
         if (blade != null)
         {
@@ -215,6 +220,8 @@ public class PlayerCombat : MonoBehaviour
 
         StartCoroutine(MeleeSwingRoutine(
             damage,
+            lightPoiseDamage,
+            PlayerAttackKind.Light,
             staminaCost,
             windupTime,
             activeTime,
@@ -236,6 +243,8 @@ public class PlayerCombat : MonoBehaviour
 
         StartCoroutine(MeleeSwingRoutine(
             heavyDamage,
+            heavyPoiseDamage,
+            PlayerAttackKind.OverheadHeavy,
             heavyStaminaCost,
             heavyWindup,
             heavyActive,
@@ -247,6 +256,8 @@ public class PlayerCombat : MonoBehaviour
 
     private IEnumerator MeleeSwingRoutine(
         float attackDamage,
+        float attackPoiseDamage,
+        PlayerAttackKind attackKind,
         float attackStaminaCost,
         float windupDuration,
         float activeDuration,
@@ -270,7 +281,7 @@ public class PlayerCombat : MonoBehaviour
             float progress = Mathf.Clamp01(elapsed / activeDuration);
 
             weaponPivot.localRotation = Quaternion.Slerp(startRotation, endRotation, progress);
-            CheckHitbox(attackDamage);
+            CheckHitbox(attackDamage, attackPoiseDamage, attackKind);
 
             yield return null;
         }
@@ -278,7 +289,7 @@ public class PlayerCombat : MonoBehaviour
         blade.gameObject.SetActive(false);
 
         yield return new WaitForSeconds(recoveryDuration);
-        _stateMachine.SetState(PlayerState.Idle);
+        ReturnToLocomotionState();
     }
 
     private void HandleShootPressed()
@@ -348,7 +359,19 @@ public class PlayerCombat : MonoBehaviour
             FireRaycast();
         }
 
-        _stateMachine.SetState(PlayerState.Idle);
+        ReturnToLocomotionState();
+    }
+
+    private void ReturnToLocomotionState()
+    {
+        if (_controller != null && _controller.isGrounded == false)
+        {
+            _stateMachine.SetState(PlayerState.Airborne);
+        }
+        else
+        {
+            _stateMachine.SetState(PlayerState.Idle);
+        }
     }
 
     private void FireRaycast()
@@ -386,15 +409,32 @@ public class PlayerCombat : MonoBehaviour
             return;
         }
 
-        IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
+        BossHurtbox hurtbox = hit.collider.GetComponent<BossHurtbox>();
+        if (hurtbox == null)
+        {
+            hurtbox = hit.collider.GetComponentInParent<BossHurtbox>();
+        }
 
+        if (hurtbox != null)
+        {
+            hurtbox.ApplyHit(rangedDamage, rangedPoiseDamage, PlayerAttackKind.Ranged);
+            return;
+        }
+
+        IDamageable target = hit.collider.GetComponentInParent<IDamageable>();
         if (target != null)
         {
             target.TakeDamage(rangedDamage);
+
+            Resources targetResources = hit.collider.GetComponentInParent<Resources>();
+            if (targetResources != null && rangedPoiseDamage > 0f)
+            {
+                targetResources.TakePoiseDamage(rangedPoiseDamage);
+            }
         }
     }
 
-    private void CheckHitbox(float attackDamage)
+    private void CheckHitbox(float attackDamage, float attackPoiseDamage, PlayerAttackKind attackKind)
     {
         Vector3 halfExtents = blade.lossyScale * 0.5f;
 
@@ -408,6 +448,28 @@ public class PlayerCombat : MonoBehaviour
             bool isSelf = col.transform.root == transform;
             if (isSelf == false)
             {
+                BossHurtbox hurtbox = col.GetComponent<BossHurtbox>();
+                if (hurtbox == null)
+                {
+                    hurtbox = col.GetComponentInParent<BossHurtbox>();
+                }
+
+                if (hurtbox != null && hurtbox.TargetDamageable != null)
+                {
+                    IDamageable bossTarget = hurtbox.TargetDamageable;
+                    bool alreadyHitBoss = _hitTargets.Contains(bossTarget);
+                    if (alreadyHitBoss == false)
+                    {
+                        bool applied = hurtbox.ApplyHit(attackDamage, attackPoiseDamage, attackKind);
+                        if (applied == true)
+                        {
+                            _hitTargets.Add(bossTarget);
+                        }
+                    }
+
+                    continue;
+                }
+
                 IDamageable target = col.GetComponentInParent<IDamageable>();
 
                 if (target != null)
@@ -418,6 +480,12 @@ public class PlayerCombat : MonoBehaviour
                     {
                         _hitTargets.Add(target);
                         target.TakeDamage(attackDamage);
+
+                        Resources targetResources = col.GetComponentInParent<Resources>();
+                        if (targetResources != null && attackPoiseDamage > 0f)
+                        {
+                            targetResources.TakePoiseDamage(attackPoiseDamage);
+                        }
                     }
                 }
             }

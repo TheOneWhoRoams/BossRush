@@ -15,6 +15,8 @@ public class BossContext
     private readonly Transform _shockwaveRingTransform;
     private readonly MeshRenderer _shockwaveRingRenderer;
     private readonly float _shockwaveGroundY;
+    private readonly BossTreeVisualController _treeVisuals;
+    private bool _isPhase2;
 
     public Transform BossTransform
     {
@@ -66,6 +68,21 @@ public class BossContext
         get { return _shockwaveRingRenderer; }
     }
 
+    public BossTreeVisualController TreeVisuals
+    {
+        get { return _treeVisuals; }
+    }
+
+    public bool IsPhase2
+    {
+        get { return _isPhase2; }
+    }
+
+    public void SetPhase2(bool isPhase2)
+    {
+        _isPhase2 = isPhase2;
+    }
+
     public BossContext(
         Transform bossTransform,
         Transform bossRootTransform,
@@ -78,7 +95,8 @@ public class BossContext
         Renderer[] telegraphRenderers,
         Transform shockwaveRingTransform,
         MeshRenderer shockwaveRingRenderer,
-        float shockwaveGroundY)
+        float shockwaveGroundY,
+        BossTreeVisualController treeVisuals)
     {
         _bossTransform = bossTransform;
         _bossRootTransform = bossRootTransform;
@@ -92,6 +110,7 @@ public class BossContext
         _shockwaveRingTransform = shockwaveRingTransform;
         _shockwaveRingRenderer = shockwaveRingRenderer;
         _shockwaveGroundY = shockwaveGroundY;
+        _treeVisuals = treeVisuals;
     }
 
     public void SetTelegraphVisualEnabled(bool isEnabled)
