@@ -49,6 +49,7 @@ public class BossBrain : MonoBehaviour
     private BossCombatAttackRigs _combatAttackRigs;
     private BossBloomFlowerPool _bloomFlowerPool;
     private BossVolatilePool _volatilePool;
+    private BossBloomVariantHazards _bloomVariantHazards;
     private BossHealPunishMonitor _healPunishMonitor;
     private PlayerHealing _playerHealing;
 
@@ -203,6 +204,12 @@ public class BossBrain : MonoBehaviour
             _volatilePool.Dispose();
             _volatilePool = null;
         }
+
+        if (_bloomVariantHazards != null)
+        {
+            _bloomVariantHazards.Dispose();
+            _bloomVariantHazards = null;
+        }
     }
 
     public void StartEncounter()
@@ -243,6 +250,11 @@ public class BossBrain : MonoBehaviour
         if (_volatilePool != null)
         {
             _volatilePool.ClearAll();
+        }
+
+        if (_bloomVariantHazards != null)
+        {
+            _bloomVariantHazards.ClearAll();
         }
     }
 
@@ -368,6 +380,11 @@ public class BossBrain : MonoBehaviour
             _volatilePool.ClearAll();
         }
 
+        if (_bloomVariantHazards != null)
+        {
+            _bloomVariantHazards.ClearAll();
+        }
+
         if (_attackVisuals != null)
         {
             _attackVisuals.ResetVfxImmediate();
@@ -482,6 +499,9 @@ public class BossBrain : MonoBehaviour
         _volatilePool = new BossVolatilePool();
         _volatilePool.Initialize(transform, gameObject.name);
 
+        _bloomVariantHazards = new BossBloomVariantHazards();
+        _bloomVariantHazards.Initialize(transform, gameObject.name);
+
         int safeBufferSize = overlapBufferSize;
         if (safeBufferSize < MinOverlapBufferSize)
         {
@@ -511,6 +531,7 @@ public class BossBrain : MonoBehaviour
             _combatAttackRigs,
             _bloomFlowerPool,
             _volatilePool,
+            _bloomVariantHazards,
             bloomSpawnPoints
         );
 
@@ -634,6 +655,11 @@ public class BossBrain : MonoBehaviour
         }
 
         _volatilePool.Tick(Time.deltaTime, _context);
+
+        if (_bloomVariantHazards != null)
+        {
+            _bloomVariantHazards.Tick(Time.deltaTime, _context);
+        }
     }
 
     private bool CanEvaluateRules()

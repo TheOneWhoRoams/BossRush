@@ -20,6 +20,7 @@ public class BossContext
     private readonly BossCombatAttackRigs _attackRigs;
     private readonly BossBloomFlowerPool _bloomFlowers;
     private readonly BossVolatilePool _volatilePool;
+    private readonly BossBloomVariantHazards _bloomVariantHazards;
     private readonly Transform[] _bloomSpawnPoints;
     private bool _isPhase2;
     private bool _isInInterruptibleRecovery;
@@ -94,6 +95,11 @@ public class BossContext
     public BossVolatilePool VolatilePool
     {
         get { return _volatilePool; }
+    }
+
+    public BossBloomVariantHazards BloomVariantHazards
+    {
+        get { return _bloomVariantHazards; }
     }
 
     public Transform[] BloomSpawnPoints
@@ -211,6 +217,7 @@ public class BossContext
         BossCombatAttackRigs attackRigs,
         BossBloomFlowerPool bloomFlowers,
         BossVolatilePool volatilePool,
+        BossBloomVariantHazards bloomVariantHazards,
         Transform[] bloomSpawnPoints)
     {
         _bossTransform = bossTransform;
@@ -230,6 +237,7 @@ public class BossContext
         _attackRigs = attackRigs;
         _bloomFlowers = bloomFlowers;
         _volatilePool = volatilePool;
+        _bloomVariantHazards = bloomVariantHazards;
         _bloomSpawnPoints = bloomSpawnPoints;
     }
 
