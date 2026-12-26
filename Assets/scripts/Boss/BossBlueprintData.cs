@@ -13,7 +13,8 @@ public enum BossCommandType
     RootSweep = 1,
     VineLashCombo = 2,
     FocusLens = 3,
-    Bloom = 4
+    Bloom = 4,
+    GlyphRupture = 5
 }
 
 public enum BossRulePhase
@@ -104,22 +105,22 @@ public class BossBlueprintData
         blueprint.enrageThreatCost = 0;
         blueprint.rules = new List<BossRuleData>();
 
-        BossRuleData shockwaveRule = CreateRule(
+        BossRuleData glyphRuptureRule = CreateRule(
             "node_1",
             0f,
             180f,
             BossConditionType.PlayerDistanceLessThan,
             6f,
-            BossCommandType.RadialShockwave,
+            BossCommandType.GlyphRupture,
             1.2f,
-            1.0f,
+            1.3f,
             6.5f,
             25f,
-            6f,
+            10f,
             100f,
-            18f,
-            6f,
-            24
+            22f,
+            6.5f,
+            28
         );
 
         BossRuleData vineLashRule = CreateRule(
@@ -194,7 +195,7 @@ public class BossBlueprintData
             28
         );
 
-        blueprint.rules.Add(shockwaveRule);
+        blueprint.rules.Add(glyphRuptureRule);
         blueprint.rules.Add(vineLashRule);
         blueprint.rules.Add(focusLensRule);
         blueprint.rules.Add(bloomRule);

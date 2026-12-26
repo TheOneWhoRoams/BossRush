@@ -11,6 +11,7 @@ public class BossAttackVisuals
     private GameObject _shockwaveRingObject;
     private Mesh _shockwaveRingMesh;
     private MeshRenderer _shockwaveRingRenderer;
+    private BossOuterRuptureRingVisual _outerRingVisual;
 
     public Transform ShockwaveRingTransform
     {
@@ -66,6 +67,42 @@ public class BossAttackVisuals
         meshRenderer.enabled = false;
 
         _shockwaveRingRenderer = meshRenderer;
+
+        _outerRingVisual = new BossOuterRuptureRingVisual();
+        _outerRingVisual.Initialize(parentTransform, ownerName);
+    }
+
+    public void SetOuterRingEnabled(bool isEnabled)
+    {
+        if (_outerRingVisual == null)
+        {
+            return;
+        }
+
+        _outerRingVisual.SetEnabled(isEnabled);
+    }
+
+    public void UpdateOuterRingVisual(
+        Vector3 origin,
+        float groundY,
+        float innerRadius,
+        float outerRadius,
+        float heightScale,
+        Color ringColor)
+    {
+        if (_outerRingVisual == null)
+        {
+            return;
+        }
+
+        _outerRingVisual.UpdateVisual(
+            origin,
+            groundY,
+            innerRadius,
+            outerRadius,
+            heightScale,
+            ringColor
+        );
     }
 
     public void Dispose()
@@ -80,6 +117,12 @@ public class BossAttackVisuals
         {
             Object.Destroy(_shockwaveRingObject);
             _shockwaveRingObject = null;
+        }
+
+        if (_outerRingVisual != null)
+        {
+            _outerRingVisual.Dispose();
+            _outerRingVisual = null;
         }
 
         _shockwaveRingRenderer = null;

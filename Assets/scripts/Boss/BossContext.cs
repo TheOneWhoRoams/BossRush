@@ -14,6 +14,7 @@ public class BossContext
     private readonly Renderer[] _telegraphRenderers;
     private readonly Transform _shockwaveRingTransform;
     private readonly MeshRenderer _shockwaveRingRenderer;
+    private readonly BossAttackVisuals _attackVisuals;
     private readonly float _shockwaveGroundY;
     private readonly BossTreeVisualController _treeVisuals;
     private readonly BossCombatAttackRigs _attackRigs;
@@ -193,6 +194,7 @@ public class BossContext
         Renderer[] telegraphRenderers,
         Transform shockwaveRingTransform,
         MeshRenderer shockwaveRingRenderer,
+        BossAttackVisuals attackVisuals,
         float shockwaveGroundY,
         BossTreeVisualController treeVisuals,
         BossCombatAttackRigs attackRigs,
@@ -211,6 +213,7 @@ public class BossContext
         _telegraphRenderers = telegraphRenderers;
         _shockwaveRingTransform = shockwaveRingTransform;
         _shockwaveRingRenderer = shockwaveRingRenderer;
+        _attackVisuals = attackVisuals;
         _shockwaveGroundY = shockwaveGroundY;
         _treeVisuals = treeVisuals;
         _attackRigs = attackRigs;
@@ -269,6 +272,39 @@ public class BossContext
         }
 
         _shockwaveRingTransform.localScale = new Vector3(safeRadius, safeHeight, safeRadius);
+    }
+
+    public void SetOuterRingVisualEnabled(bool isEnabled)
+    {
+        if (_attackVisuals == null)
+        {
+            return;
+        }
+
+        _attackVisuals.SetOuterRingEnabled(isEnabled);
+    }
+
+    public void UpdateOuterRingVisual(
+        Vector3 origin,
+        float innerRadius,
+        float outerRadius,
+        float heightScale,
+        Color ringColor)
+    {
+        if (_attackVisuals == null)
+        {
+            return;
+        }
+
+        float outerGroundY = ArenaFloorY + 0.04f;
+        _attackVisuals.UpdateOuterRingVisual(
+            origin,
+            outerGroundY,
+            innerRadius,
+            outerRadius,
+            heightScale,
+            ringColor
+        );
     }
 
     public bool IsBossCollider(Collider candidateCollider, IDamageable candidateDamageable)

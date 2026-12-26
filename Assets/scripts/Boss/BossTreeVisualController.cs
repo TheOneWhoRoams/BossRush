@@ -86,6 +86,8 @@ public class BossTreeVisualController : MonoBehaviour
     private BossTreeRootGrowthRig _rootGrowthRig;
     private BossTreeStaggerRig _staggerRig;
     private BossTreeGlowController _glowController;
+    private BossDebugOverlay _debugOverlay;
+    private BossBrain _bossBrain;
 
     private bool _isCoreExposed;
     private bool _isPhase2;
@@ -121,6 +123,19 @@ public class BossTreeVisualController : MonoBehaviour
     public bool IsPhase2
     {
         get { return _isPhase2; }
+    }
+
+    public string VisualStateName
+    {
+        get
+        {
+            if (_staggerRig == null)
+            {
+                return BossTreeVisualState.Idle.ToString();
+            }
+
+            return _staggerRig.State.ToString();
+        }
     }
 
     public Transform TrunkAnchor
@@ -398,6 +413,14 @@ public class BossTreeVisualController : MonoBehaviour
 
         _glowController = new BossTreeGlowController();
         _glowController.Initialize();
+
+        _bossBrain = GetComponent<BossBrain>();
+        if (_bossBrain == null)
+        {
+            _bossBrain = GetComponentInParent<BossBrain>();
+        }
+
+        _debugOverlay = new BossDebugOverlay();
     }
 
     private void ApplyCoreColliderState()
@@ -649,55 +672,9 @@ public class BossTreeVisualController : MonoBehaviour
             return;
         }
 
-        float panelWidth = 230f;
-        float panelHeight = 166f;
-        Rect panelRect = new Rect(Screen.width - panelWidth - 15f, 15f, panelWidth, panelHeight);
-
-        GUILayout.BeginArea(panelRect, GUI.skin.box);
-        GUILayout.Label("Tree Visual Preview (Hold Alt)");
-
-        string coreLabel = "SHIELDED";
-        if (_isCoreExposed == true)
+        if (_debugOverlay != null)
         {
-            coreLabel = "EXPOSED";
+            _debugOverlay.Draw(this, _bossBrain, playerTransform);
         }
-
-        string stateName = BossTreeVisualState.Idle.ToString();
-        if (_staggerRig != null)
-        {
-            stateName = _staggerRig.State.ToString();
-        }
-
-        GUILayout.Label("State: " + stateName + " | Core: " + coreLabel);
-
-        if (GUILayout.Button("Trigger Stagger Bounce") == true)
-        {
-            TriggerStagger(playerTransform);
-        }
-
-        if (GUILayout.Button("Toggle Core Expose") == true)
-        {
-            ToggleCoreExposedPreview();
-        }
-
-        string p2Label = "Phase 2 Enrage: OFF";
-        if (_isPhase2 == true)
-        {
-            p2Label = "Phase 2 Enrage: ON";
-        }
-
-        if (GUILayout.Button(p2Label) == true)
-        {
-            if (_isPhase2 == true)
-            {
-                SetPhase2(false);
-            }
-            else
-            {
-                SetPhase2(true);
-            }
-        }
-
-        GUILayout.EndArea();
     }
 }

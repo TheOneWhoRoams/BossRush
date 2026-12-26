@@ -142733,16 +142733,16 @@ MonoBehaviour:
       conditionType: 0
       conditionThreshold: 6
       rulePhase: 0
-      commandType: 0
+      commandType: 5
       windupDuration: 1.2
-      recoveryDuration: 1
+      recoveryDuration: 1.3
       cooldownDuration: 6.5
       damage: 25
-      radius: 6
+      radius: 10
       poiseDamage: 100
-      knockbackForce: 18
-      knockbackUpwardForce: 6
-      threatCost: 24
+      knockbackForce: 22
+      knockbackUpwardForce: 6.5
+      threatCost: 28
     - nodeId: node_2
       nextNodeId: 
       uiPosX: 0

@@ -66,6 +66,24 @@ public class BossRuleCompiler
         return compiledCommands;
     }
 
+    public IBossCommand CompileCommand(BossRuleData ruleData)
+    {
+        if (ruleData == null)
+        {
+            return null;
+        }
+
+        CommandCreator commandCreator;
+        bool hasCommandCreator = _commandCreators.TryGetValue(ruleData.commandType, out commandCreator);
+        if (hasCommandCreator == false || commandCreator == null)
+        {
+            Debug.LogWarning("BossRuleCompiler: No command registered for " + ruleData.commandType.ToString() + ".");
+            return null;
+        }
+
+        return commandCreator(ruleData);
+    }
+
     private ConditionalCommand CompileSingleRule(BossRuleData ruleData, int ruleIndex)
     {
         if (ruleData == null)
@@ -113,6 +131,7 @@ public class BossRuleCompiler
         RegisterCommand(BossCommandType.VineLashCombo, CreateVineLashComboCommand);
         RegisterCommand(BossCommandType.FocusLens, CreateFocusLensCommand);
         RegisterCommand(BossCommandType.Bloom, CreateBloomCommand);
+        RegisterCommand(BossCommandType.GlyphRupture, CreateGlyphRuptureCommand);
     }
 
     private ICondition CreatePlayerDistanceLessThanCondition(BossRuleData ruleData)
@@ -180,6 +199,19 @@ public class BossRuleCompiler
     private IBossCommand CreateBloomCommand(BossRuleData ruleData)
     {
         return new BloomCommand(
+            ruleData.windupDuration,
+            ruleData.recoveryDuration,
+            ruleData.damage,
+            ruleData.radius,
+            ruleData.poiseDamage,
+            ruleData.knockbackForce,
+            ruleData.knockbackUpwardForce
+        );
+    }
+
+    private IBossCommand CreateGlyphRuptureCommand(BossRuleData ruleData)
+    {
+        return new GlyphRuptureCommand(
             ruleData.windupDuration,
             ruleData.recoveryDuration,
             ruleData.damage,

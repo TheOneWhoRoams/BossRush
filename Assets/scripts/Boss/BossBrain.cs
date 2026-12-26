@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class BossBrain : MonoBehaviour
 {
-    private const int MinOverlapBufferSize = 4;
+    private const int MinOverlapBufferSize = 64;
     private const float FastCooldownMultiplier = 0.75f;
     private const float FastWindupMultiplier = 0.80f;
 
@@ -34,7 +34,9 @@ public class BossBrain : MonoBehaviour
 
     private Coroutine _activeCommandCoroutine;
     private IBossCommand _activeCommand;
+    private string _activeCommandName = "Idle";
     private bool _isEncounterActive;
+    private bool _isAiAutoEvaluationEnabled = true;
     private bool _isExecutingCommand;
     private bool _isStaggered;
     private bool _isPhase2;
@@ -50,6 +52,16 @@ public class BossBrain : MonoBehaviour
     public bool IsEncounterActive
     {
         get { return _isEncounterActive; }
+    }
+
+    public bool IsAiAutoEvaluationEnabled
+    {
+        get { return _isAiAutoEvaluationEnabled; }
+    }
+
+    public string ActiveCommandName
+    {
+        get { return _activeCommandName; }
     }
 
     public bool IsExecutingCommand
@@ -169,6 +181,66 @@ public class BossBrain : MonoBehaviour
         _isEncounterActive = true;
     }
 
+    public void SetAiAutoEvaluationEnabled(bool isEnabled)
+    {
+        _isAiAutoEvaluationEnabled = isEnabled;
+
+        if (_isAiAutoEvaluationEnabled == false)
+        {
+            CancelActiveCommand();
+        }
+    }
+
+    public void ClearActiveAttackAndHazards()
+    {
+        CancelActiveCommand();
+
+        if (_bloomFlowerPool != null)
+        {
+            _bloomFlowerPool.StowAllFlowers();
+        }
+
+        if (_volatilePool != null)
+        {
+            _volatilePool.ClearAll();
+        }
+    }
+
+    public bool TriggerManualAttack(BossCommandType commandType)
+    {
+        InitializeBrain();
+
+        if (bossResources != null && bossResources.IsDead() == true)
+        {
+            return false;
+        }
+
+        if (_isStaggered == true)
+        {
+            return false;
+        }
+
+        if (_compiler == null || _context == null)
+        {
+            return false;
+        }
+
+        BossRuleData ruleData = FindBlueprintRuleOrCreateDefault(commandType);
+        IBossCommand command = _compiler.CompileCommand(ruleData);
+        if (command == null)
+        {
+            return false;
+        }
+
+        CancelActiveCommand();
+        _isEncounterActive = true;
+        _activeCommand = command;
+        _activeCommandName = commandType.ToString();
+        _isExecutingCommand = true;
+        _activeCommandCoroutine = StartCoroutine(ExecuteCommandRoutine(_activeCommand));
+        return true;
+    }
+
     public void StopAndReset()
     {
         _isEncounterActive = false;
@@ -217,12 +289,14 @@ public class BossBrain : MonoBehaviour
         }
 
         _activeCommand = null;
+        _activeCommandName = "Idle";
         _isExecutingCommand = false;
 
         if (_context != null)
         {
             _context.SetTelegraphVisualEnabled(false);
             _context.SetShockwaveVisualEnabled(false);
+            _context.SetOuterRingVisualEnabled(false);
         }
 
         if (_combatAttackRigs != null)
@@ -319,6 +393,7 @@ public class BossBrain : MonoBehaviour
             telegraphRenderers,
             _attackVisuals.ShockwaveRingTransform,
             _attackVisuals.ShockwaveRingRenderer,
+            _attackVisuals,
             groundY,
             treeVisuals,
             _combatAttackRigs,
@@ -329,6 +404,7 @@ public class BossBrain : MonoBehaviour
 
         _context.SetTelegraphVisualEnabled(false);
         _context.SetShockwaveVisualEnabled(false);
+        _context.SetOuterRingVisualEnabled(false);
 
         _isInitialized = true;
     }
@@ -445,6 +521,11 @@ public class BossBrain : MonoBehaviour
             return false;
         }
 
+        if (_isAiAutoEvaluationEnabled == false)
+        {
+            return false;
+        }
+
         if (_isExecutingCommand == true)
         {
             return false;
@@ -503,6 +584,7 @@ public class BossBrain : MonoBehaviour
 
         rule.MarkTriggered(triggerTime, cooldownMultiplier);
         _activeCommand = rule.Command;
+        _activeCommandName = ResolveCommandDisplayName(_activeCommand);
         _isExecutingCommand = true;
         _activeCommandCoroutine = StartCoroutine(ExecuteCommandRoutine(_activeCommand));
     }
@@ -522,8 +604,52 @@ public class BossBrain : MonoBehaviour
         }
 
         _activeCommand = null;
+        _activeCommandName = "Idle";
         _activeCommandCoroutine = null;
         _isExecutingCommand = false;
+    }
+
+    private BossRuleData FindBlueprintRuleOrCreateDefault(BossCommandType commandType)
+    {
+        if (_activeBlueprint != null && _activeBlueprint.rules != null)
+        {
+            for (int i = 0; i < _activeBlueprint.rules.Count; i++)
+            {
+                BossRuleData candidate = _activeBlueprint.rules[i];
+                if (candidate != null && candidate.commandType == commandType)
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        BossRuleData fallback = new BossRuleData();
+        fallback.commandType = commandType;
+        fallback.windupDuration = 1.2f;
+        fallback.recoveryDuration = 1.25f;
+        fallback.cooldownDuration = 4.0f;
+        fallback.damage = 25f;
+        fallback.radius = 10f;
+        fallback.poiseDamage = 90f;
+        fallback.knockbackForce = 18f;
+        fallback.knockbackUpwardForce = 6f;
+        return fallback;
+    }
+
+    private string ResolveCommandDisplayName(IBossCommand command)
+    {
+        if (command == null)
+        {
+            return "Idle";
+        }
+
+        string typeName = command.GetType().Name;
+        if (typeName.EndsWith("Command") == true)
+        {
+            return typeName.Substring(0, typeName.Length - 7);
+        }
+
+        return typeName;
     }
 
     private void ResetAllCooldowns()

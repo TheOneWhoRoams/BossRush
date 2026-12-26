@@ -42,7 +42,11 @@ public static class BossCombatHitHelper
             poiseDamage,
             knockbackForce,
             knockbackUpwardForce,
-            useContextHitDeduplication
+            useContextHitDeduplication,
+            false,
+            Vector3.zero,
+            0f,
+            float.MaxValue
         );
     }
 
@@ -85,8 +89,160 @@ public static class BossCombatHitHelper
             poiseDamage,
             knockbackForce,
             knockbackUpwardForce,
-            useContextHitDeduplication
+            useContextHitDeduplication,
+            false,
+            Vector3.zero,
+            0f,
+            float.MaxValue
         );
+    }
+
+    public static bool ApplyOverlapSphereHit(
+        BossContext context,
+        Vector3 center,
+        float radius,
+        Vector3 knockbackOrigin,
+        float damage,
+        float poiseDamage,
+        float knockbackForce,
+        float knockbackUpwardForce,
+        bool useContextHitDeduplication)
+    {
+        if (context == null || radius <= 0f)
+        {
+            return false;
+        }
+
+        Collider[] overlapBuffer = context.OverlapBuffer;
+        if (overlapBuffer == null || overlapBuffer.Length == 0)
+        {
+            return false;
+        }
+
+        int hitCount = Physics.OverlapSphereNonAlloc(
+            center,
+            radius,
+            overlapBuffer,
+            context.DamageableLayers
+        );
+
+        return ProcessOverlapResults(
+            context,
+            hitCount,
+            knockbackOrigin,
+            damage,
+            poiseDamage,
+            knockbackForce,
+            knockbackUpwardForce,
+            useContextHitDeduplication,
+            false,
+            Vector3.zero,
+            0f,
+            float.MaxValue
+        );
+    }
+
+    public static bool ApplyAnnularRingHit(
+        BossContext context,
+        Vector3 center,
+        float innerRadius,
+        float outerRadius,
+        Vector3 knockbackOrigin,
+        float damage,
+        float poiseDamage,
+        float knockbackForce,
+        float knockbackUpwardForce,
+        bool useContextHitDeduplication)
+    {
+        if (context == null || outerRadius <= 0f || outerRadius <= innerRadius)
+        {
+            return false;
+        }
+
+        Collider[] overlapBuffer = context.OverlapBuffer;
+        if (overlapBuffer == null || overlapBuffer.Length == 0)
+        {
+            return false;
+        }
+
+        int hitCount = Physics.OverlapSphereNonAlloc(
+            center,
+            outerRadius,
+            overlapBuffer,
+            context.DamageableLayers
+        );
+
+        float safeInner = innerRadius;
+        if (safeInner < 0f)
+        {
+            safeInner = 0f;
+        }
+
+        float minDistSq = safeInner * safeInner;
+        float maxDistSq = outerRadius * outerRadius;
+
+        bool hitApplied = ProcessOverlapResults(
+            context,
+            hitCount,
+            knockbackOrigin,
+            damage,
+            poiseDamage,
+            knockbackForce,
+            knockbackUpwardForce,
+            useContextHitDeduplication,
+            true,
+            center,
+            minDistSq,
+            maxDistSq
+        );
+
+        // Safety fallback if a crowded arena saturated OverlapSphereNonAlloc buffer
+        if (hitCount >= overlapBuffer.Length && context.PlayerTransform != null)
+        {
+            Collider playerCollider = context.PlayerTransform.GetComponentInChildren<Collider>();
+            if (playerCollider != null)
+            {
+                Vector3 playerPos = context.PlayerTransform.position;
+                float dx = playerPos.x - center.x;
+                float dz = playerPos.z - center.z;
+                float horizontalDistSq = (dx * dx) + (dz * dz);
+
+                if (horizontalDistSq >= minDistSq && horizontalDistSq <= maxDistSq)
+                {
+                    IDamageable playerDamageable = playerCollider.GetComponentInParent<IDamageable>();
+                    List<IDamageable> hitTargets = context.HitTargetsBuffer;
+                    bool alreadyHit = false;
+                    if (useContextHitDeduplication == true && hitTargets != null && playerDamageable != null)
+                    {
+                        alreadyHit = hitTargets.Contains(playerDamageable);
+                    }
+
+                    if (playerDamageable != null && alreadyHit == false)
+                    {
+                        bool fallbackApplied = ApplyHitEffects(
+                            playerCollider,
+                            playerDamageable,
+                            knockbackOrigin,
+                            damage,
+                            poiseDamage,
+                            knockbackForce,
+                            knockbackUpwardForce
+                        );
+
+                        if (fallbackApplied == true)
+                        {
+                            hitApplied = true;
+                            if (useContextHitDeduplication == true && hitTargets != null)
+                            {
+                                hitTargets.Add(playerDamageable);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return hitApplied;
     }
 
     public static void ClearHitTargets(BossContext context)
@@ -105,7 +261,11 @@ public static class BossCombatHitHelper
         float poiseDamage,
         float knockbackForce,
         float knockbackUpwardForce,
-        bool useContextHitDeduplication)
+        bool useContextHitDeduplication,
+        bool filterHorizontalBand,
+        Vector3 ringCenter,
+        float minHorizontalDistSq,
+        float maxHorizontalDistSq)
     {
         Collider[] overlapBuffer = context.OverlapBuffer;
         List<IDamageable> hitTargets = context.HitTargetsBuffer;
@@ -128,6 +288,19 @@ public static class BossCombatHitHelper
             if (context.IsBossCollider(candidateCollider, damageable) == true)
             {
                 continue;
+            }
+
+            if (filterHorizontalBand == true)
+            {
+                Vector3 targetPosition = ResolveTargetWorldPosition(candidateCollider);
+                float dx = targetPosition.x - ringCenter.x;
+                float dz = targetPosition.z - ringCenter.z;
+                float horizontalDistSq = (dx * dx) + (dz * dz);
+
+                if (horizontalDistSq < minHorizontalDistSq || horizontalDistSq > maxHorizontalDistSq)
+                {
+                    continue;
+                }
             }
 
             if (useContextHitDeduplication == true && hitTargets != null)
@@ -159,6 +332,17 @@ public static class BossCombatHitHelper
         }
 
         return appliedAnyHit;
+    }
+
+    private static Vector3 ResolveTargetWorldPosition(Collider candidateCollider)
+    {
+        Resources targetResources = candidateCollider.GetComponentInParent<Resources>();
+        if (targetResources != null)
+        {
+            return targetResources.transform.position;
+        }
+
+        return candidateCollider.transform.position;
     }
 
     private static bool ApplyHitEffects(
