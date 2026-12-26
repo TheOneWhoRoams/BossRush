@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -51,6 +52,51 @@ public class PlayerCombat : MonoBehaviour
     private float _chargeTimer;
     private bool _isCharged;
     private Vector3 _cubeBaseScale;
+
+    public float RangedChargeProgress
+    {
+        get
+        {
+            if (_stateMachine == null || _stateMachine.IsShooting == false)
+            {
+                return 0f;
+            }
+
+            if (chargeTime <= 0f)
+            {
+                return 1f;
+            }
+
+            return Mathf.Clamp01(_chargeTimer / chargeTime);
+        }
+    }
+
+    public bool IsRangedCharged
+    {
+        get { return _isCharged; }
+    }
+
+    public float RangedRange
+    {
+        get { return rangedRange; }
+    }
+
+    public Transform WeaponPivot
+    {
+        get { return weaponPivot; }
+    }
+
+    public Transform BladeTransform
+    {
+        get { return blade; }
+    }
+
+    public Transform ChargeCubeTransform
+    {
+        get { return chargeCube; }
+    }
+
+    public event Action<Vector3, Vector3> OnRangedShotFired;
 
     private void Awake()
     {
@@ -317,6 +363,23 @@ public class PlayerCombat : MonoBehaviour
 
         RaycastHit hit;
         bool hitSomething = Physics.Raycast(ray, out hit, rangedRange, targetLayers);
+
+        Vector3 shotStart = transform.position + (Vector3.up * 0.25f);
+        if (chargeCube != null)
+        {
+            shotStart = chargeCube.position;
+        }
+
+        Vector3 shotEnd = ray.origin + (ray.direction * rangedRange);
+        if (hitSomething == true)
+        {
+            shotEnd = hit.point;
+        }
+
+        if (OnRangedShotFired != null)
+        {
+            OnRangedShotFired.Invoke(shotStart, shotEnd);
+        }
 
         if (hitSomething == false)
         {
