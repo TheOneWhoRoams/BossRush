@@ -37,7 +37,13 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
     private UnityEngine.UI.Dropdown _cooldownDropdown;
     private UnityEngine.UI.Dropdown _modifierDropdown;
     private UnityEngine.UI.Text _modifierHintText;
+    private GameObject _burstCadenceRowObject;
+    private UnityEngine.UI.Dropdown _burstShot2Dropdown;
+    private UnityEngine.UI.Dropdown _burstShot3Dropdown;
     private List<BossAttackModifier> _currentValidModifiers = new List<BossAttackModifier>();
+
+    private static readonly float[] Shot2DelayOptions = new float[] { 0.58f, 0.85f, 1.18f };
+    private static readonly float[] Shot3DelayOptions = new float[] { 0.0f, 0.58f, 0.85f, 1.18f };
 
     private Vector2 _dragPointerOffset;
     private bool _isDragging;
@@ -269,6 +275,7 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         BuildConditionAndAttackRow(transform);
         BuildTuningDropdownRow(transform);
         BuildModifierRow(transform);
+        BuildBurstCadenceRow(transform);
         BuildThreatRow(transform);
     }
 
@@ -409,6 +416,30 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         RefreshModifierDropdownForCurrentAttack();
     }
 
+    private void BuildBurstCadenceRow(Transform parent)
+    {
+        _burstCadenceRowObject = _ui.CreateHorizontalRow("BurstCadenceRow", parent, ModifierRowHeight, 8f, Color.clear);
+
+        List<string> shot2Labels = new List<string>();
+        shot2Labels.Add("Quick (0.58s)");
+        shot2Labels.Add("Medium (0.85s)");
+        shot2Labels.Add("Delayed (1.18s)");
+
+        List<string> shot3Labels = new List<string>();
+        shot3Labels.Add("None (2-Shot)");
+        shot3Labels.Add("Quick (0.58s)");
+        shot3Labels.Add("Medium (0.85s)");
+        shot3Labels.Add("Delayed (1.18s)");
+
+        _burstShot2Dropdown = CreateLabeledDropdown("BurstShot2Field", "SHOT 2 DELAY", _burstCadenceRowObject.transform, shot2Labels, 0, 1f);
+        _burstShot2Dropdown.onValueChanged.AddListener(HandleBurstCadenceChanged);
+
+        _burstShot3Dropdown = CreateLabeledDropdown("BurstShot3Field", "SHOT 3 DELAY", _burstCadenceRowObject.transform, shot3Labels, 3, 1f);
+        _burstShot3Dropdown.onValueChanged.AddListener(HandleBurstCadenceChanged);
+
+        RefreshBurstCadenceVisibility();
+    }
+
     private void BuildThreatRow(Transform parent)
     {
         GameObject rowObject = _ui.CreateHorizontalRow("ThreatRow", parent, ThreatRowHeight, 10f, new Color(0.06f, 0.10f, 0.17f, 1f));
@@ -508,7 +539,91 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         }
 
         RefreshModifierHintText();
+        RefreshBurstCadenceVisibility();
         NotifyRuleUpdated();
+    }
+
+    private void HandleBurstCadenceChanged(int selectedIndex)
+    {
+        if (_ruleData == null || _burstShot2Dropdown == null || _burstShot3Dropdown == null)
+        {
+            return;
+        }
+
+        int s2Idx = Mathf.Clamp(_burstShot2Dropdown.value, 0, Shot2DelayOptions.Length - 1);
+        int s3Idx = Mathf.Clamp(_burstShot3Dropdown.value, 0, Shot3DelayOptions.Length - 1);
+
+        float s2Delay = Shot2DelayOptions[s2Idx];
+        float s3Delay = Shot3DelayOptions[s3Idx];
+
+        if (s3Delay <= 0.01f)
+        {
+            _ruleData.customBurstDelays = new float[] { s2Delay };
+        }
+        else
+        {
+            _ruleData.customBurstDelays = new float[] { s2Delay, s3Delay };
+        }
+
+        NotifyRuleUpdated();
+    }
+
+    private void RefreshBurstCadenceVisibility()
+    {
+        if (_burstCadenceRowObject == null || _ruleData == null)
+        {
+            return;
+        }
+
+        bool showCadence = _ruleData.commandType == BossCommandType.FocusLens
+            && _ruleData.attackModifier == BossAttackModifier.FocusLens_BurstFire;
+
+        _burstCadenceRowObject.SetActive(showCadence);
+
+        if (showCadence == false || _burstShot2Dropdown == null || _burstShot3Dropdown == null)
+        {
+            return;
+        }
+
+        float s2Val = 0.58f;
+        float s3Val = 1.18f;
+        if (_ruleData.customBurstDelays != null && _ruleData.customBurstDelays.Length >= 1)
+        {
+            s2Val = _ruleData.customBurstDelays[0];
+            if (_ruleData.customBurstDelays.Length >= 2)
+            {
+                s3Val = _ruleData.customBurstDelays[1];
+            }
+            else
+            {
+                s3Val = 0f;
+            }
+        }
+
+        int s2Idx = FindNearestFloatIndex(Shot2DelayOptions, s2Val);
+        int s3Idx = FindNearestFloatIndex(Shot3DelayOptions, s3Val);
+
+        _burstShot2Dropdown.SetValueWithoutNotify(s2Idx);
+        _burstShot2Dropdown.RefreshShownValue();
+
+        _burstShot3Dropdown.SetValueWithoutNotify(s3Idx);
+        _burstShot3Dropdown.RefreshShownValue();
+    }
+
+    private int FindNearestFloatIndex(float[] values, float target)
+    {
+        int bestIdx = 0;
+        float bestDiff = Mathf.Abs(values[0] - target);
+        for (int i = 1; i < values.Length; i++)
+        {
+            float diff = Mathf.Abs(values[i] - target);
+            if (diff < bestDiff)
+            {
+                bestDiff = diff;
+                bestIdx = i;
+            }
+        }
+        return bestIdx;
     }
 
     private void RefreshModifierDropdownForCurrentAttack()
@@ -556,6 +671,7 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         _modifierDropdown.interactable = labels.Count > 1;
 
         RefreshModifierHintText();
+        RefreshBurstCadenceVisibility();
     }
 
     private void RefreshModifierHintText()

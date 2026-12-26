@@ -195,7 +195,8 @@ public class BossRuleCompiler
             ruleData.poiseDamage,
             ruleData.knockbackForce,
             ruleData.knockbackUpwardForce,
-            ruleData.attackModifier
+            ruleData.attackModifier,
+            ruleData.customBurstDelays
         );
     }
 

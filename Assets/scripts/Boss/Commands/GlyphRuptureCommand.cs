@@ -6,30 +6,38 @@ public class GlyphRuptureCommand : IBossCommand
     private const float PlayerSprintSpeed = 9.5f;
     private const float MeleeStartOffset = 2.0f;
     private const float FairWindupReactionMargin = 0.55f;
+    private const float CompactWindupMargin = 0.45f;
+
     private const float SmallInnerBlastRadius = 15.0f;
     private const float MediumInnerBlastRadius = 20.0f;
     private const float LargeInnerBlastRadius = 22.5f;
+    private const float CompactMinRadius = 8.5f;
     private const float OuterRingMinMaxRadius = 34.0f;
     private const float OuterRingExtraBandWidth = 12.0f;
-    private const float InnerBorderFlowerOffset = 1.5f;
 
-    private const float InnerDamageShare = 0.35f;
-    private const float OuterDamageShare = 0.65f;
+    private const float BaseInnerDamageShare = 0.35f;
+    private const float BaseOuterDamageShare = 0.65f;
+    private const float AftershockPulse1Share = 0.25f;
+    private const float AftershockPulse2Share = 0.20f;
+    private const float AftershockOuterShare = 0.55f;
+    private const float InvertedOuterShare = 0.60f;
+    private const float InvertedInnerShare = 0.40f;
+    private const float CompactRepelDamageShare = 0.70f;
+
     private const float MinInnerKnockbackForce = 26.0f;
     private const float MinInnerKnockbackUpward = 7.0f;
     private const float OuterPoiseMultiplier = 0.60f;
     private const float OuterKnockbackMultiplier = 0.45f;
     private const float OuterKnockbackUpMultiplier = 0.40f;
 
-    private const float InnerBlastFlashDuration = 0.28f;
-    private const float InitialRuneReveal = 0.08f;
     private const float BaseOuterTelegraphDuration = 0.78f;
     private const float MinOuterTelegraphDuration = 0.55f;
-    private const float OuterDetonationFlashDuration = 0.30f;
+    private const float InvertedOuterTelegraphDuration = 1.05f;
+    private const float MinInvertedOuterTelegraph = 0.75f;
     private const float MinCorePunishRecovery = 1.75f;
+    private const float CompactCorePunishRecovery = 1.05f;
     private const float BarkRecallLeadTime = 0.45f;
-    private const float FlowerStowDuration = 0.38f;
-    private const int MaxFollowUpFlowers = 12;
+    private const float PostDetonationOverhead = 0.68f;
 
     private readonly float _windupDuration;
     private readonly float _recoveryDuration;
@@ -40,7 +48,7 @@ public class GlyphRuptureCommand : IBossCommand
     private readonly float _knockbackUpwardForce;
     private readonly BossAttackModifier _modifier;
 
-    private readonly Vector3[] _followUpFlowerSockets = new Vector3[MaxFollowUpFlowers];
+    private readonly Vector3[] _followUpFlowerSockets = new Vector3[GlyphRuptureHelpers.MaxFollowUpFlowers];
 
     public GlyphRuptureCommand(
         float windupDuration,
@@ -75,26 +83,148 @@ public class GlyphRuptureCommand : IBossCommand
         Vector3 blastCenter = new Vector3(trunkXZ.x, floorY + 1.0f, trunkXZ.z);
 
         float innerRadius = ResolveArenaInnerBlastRadius(_radius);
-
-        float outerRadius = innerRadius + OuterRingExtraBandWidth;
-        if (outerRadius < OuterRingMinMaxRadius)
+        if (_modifier == BossAttackModifier.GlyphRupture_CompactRepel)
         {
-            outerRadius = OuterRingMinMaxRadius;
+            innerRadius = Mathf.Max(CompactMinRadius, innerRadius * 0.50f);
         }
 
-        int flowerCount = PopulateFollowUpFlowerSockets(context.BloomFlowers, origin, innerRadius);
+        float outerRadius = Mathf.Max(OuterRingMinMaxRadius, innerRadius + OuterRingExtraBandWidth);
+        int flowerCount = GlyphRuptureHelpers.PopulateFollowUpFlowerSockets(
+            context.BloomFlowers,
+            _followUpFlowerSockets,
+            origin,
+            innerRadius
+        );
 
-        // 1. Windup: lower-trunk danger runes ignite & inner blast edge previews on floor
-        yield return ExecuteInnerWindup(context, origin, innerRadius);
+        float innerKnockback = Mathf.Max(MinInnerKnockbackForce, _knockbackForce);
+        float innerKnockbackUp = Mathf.Max(MinInnerKnockbackUpward, _knockbackUpwardForce);
+        float outerPoise = _poiseDamage * OuterPoiseMultiplier;
+        float outerKnockback = _knockbackForce * OuterKnockbackMultiplier;
+        float outerKnockbackUp = _knockbackUpwardForce * OuterKnockbackUpMultiplier;
 
-        // 2. Inner shockwave detonation: heavy outward knockback + Core opens immediately
-        yield return ExecuteInnerShockwaveDetonation(context, origin, blastCenter, innerRadius, flowerCount);
+        if (_modifier == BossAttackModifier.GlyphRupture_CompactRepel)
+        {
+            IEnumerator compact = ExecuteCompactRepel(context, origin, blastCenter, innerRadius, innerKnockback, innerKnockbackUp);
+            while (compact.MoveNext() == true)
+            {
+                yield return compact.Current;
+            }
+            yield break;
+        }
 
-        // 3. Default Follow-Up: Outer Bloom Ring blooms in amber and detonates outside innerRadius
-        yield return ExecuteOuterBloomRingFollowUp(context, origin, blastCenter, innerRadius, outerRadius, flowerCount);
+        if (_modifier == BossAttackModifier.GlyphRupture_InvertedSequence)
+        {
+            IEnumerator inverted = ExecuteInvertedSequence(
+                context,
+                origin,
+                blastCenter,
+                innerRadius,
+                outerRadius,
+                innerKnockback,
+                innerKnockbackUp,
+                outerPoise,
+                outerKnockback,
+                outerKnockbackUp,
+                flowerCount
+            );
+            while (inverted.MoveNext() == true)
+            {
+                yield return inverted.Current;
+            }
+            yield break;
+        }
 
-        // 4. Core stays exposed during post-detonation punish window, then stows flowers & shields Core
-        yield return ExecuteCorePunishRecovery(context, flowerCount);
+        // Base & Aftershock: Inner Windup -> Inner Blast (+ optional Aftershock 2nd pulse) -> Outer Bloom Ring -> Core Punish
+        float windupTime = ComputeFairInnerWindup(innerRadius, context.ActiveWindupMultiplier, FairWindupReactionMargin);
+        IEnumerator windup = GlyphRuptureHelpers.ExecuteInnerWindup(context, origin, innerRadius, windupTime);
+        while (windup.MoveNext() == true)
+        {
+            yield return windup.Current;
+        }
+
+        bool isAftershock = _modifier == BossAttackModifier.GlyphRupture_Aftershock;
+        float pulse1Dmg = _damage * BaseInnerDamageShare;
+        float outerDmg = _damage * BaseOuterDamageShare;
+
+        if (isAftershock == true)
+        {
+            pulse1Dmg = _damage * AftershockPulse1Share;
+            outerDmg = _damage * AftershockOuterShare;
+        }
+
+        IEnumerator innerBlast1 = GlyphRuptureHelpers.ExecuteInnerDetonation(
+            context,
+            origin,
+            blastCenter,
+            innerRadius,
+            pulse1Dmg,
+            _poiseDamage,
+            innerKnockback,
+            innerKnockbackUp,
+            true,
+            isAftershock == false,
+            _followUpFlowerSockets,
+            flowerCount
+        );
+        while (innerBlast1.MoveNext() == true)
+        {
+            yield return innerBlast1.Current;
+        }
+
+        if (isAftershock == true)
+        {
+            IEnumerator pulse2 = GlyphRuptureHelpers.ExecuteAftershockInnerPulse(
+                context,
+                origin,
+                blastCenter,
+                innerRadius,
+                _damage * AftershockPulse2Share,
+                _poiseDamage * 0.70f,
+                innerKnockback * 0.85f,
+                innerKnockbackUp * 0.80f,
+                _followUpFlowerSockets,
+                flowerCount
+            );
+            while (pulse2.MoveNext() == true)
+            {
+                yield return pulse2.Current;
+            }
+        }
+
+        float outerTelegraph = Mathf.Max(MinOuterTelegraphDuration, BaseOuterTelegraphDuration * context.ActiveWindupMultiplier);
+        IEnumerator outerRing = GlyphRuptureHelpers.ExecuteOuterBloomRing(
+            context,
+            origin,
+            blastCenter,
+            innerRadius,
+            outerRadius,
+            outerTelegraph,
+            outerDmg,
+            outerPoise,
+            outerKnockback,
+            outerKnockbackUp,
+            true,
+            true,
+            _followUpFlowerSockets,
+            flowerCount
+        );
+        while (outerRing.MoveNext() == true)
+        {
+            yield return outerRing.Current;
+        }
+
+        IEnumerator stow = GlyphRuptureHelpers.StowFlowersSmoothly(context.BloomFlowers, _followUpFlowerSockets, flowerCount);
+        while (stow.MoveNext() == true)
+        {
+            yield return stow.Current;
+        }
+
+        float targetPunish = Mathf.Max(MinCorePunishRecovery, _recoveryDuration);
+        IEnumerator recovery = ExecuteCorePunishWait(context, targetPunish - PostDetonationOverhead, false, origin, innerRadius);
+        while (recovery.MoveNext() == true)
+        {
+            yield return recovery.Current;
+        }
     }
 
     public void Cleanup(BossContext context)
@@ -120,244 +250,152 @@ public class GlyphRuptureCommand : IBossCommand
         }
     }
 
-    private IEnumerator ExecuteInnerWindup(BossContext context, Vector3 origin, float innerRadius)
-    {
-        if (context.TreeVisuals != null)
-        {
-            context.TreeVisuals.SetCoreExposed(false);
-            context.TreeVisuals.SetCoreChargeShake(0f);
-        }
-
-        context.SetTelegraphVisualEnabled(true);
-        context.SetOuterRingVisualEnabled(false);
-        context.UpdateShockwaveRuneVisual(origin, innerRadius, InitialRuneReveal, 1.0f, 0.0f);
-        context.SetShockwaveVisualEnabled(true);
-
-        float sprintDistance = innerRadius - MeleeStartOffset;
-        if (sprintDistance < 1.0f)
-        {
-            sprintDistance = 1.0f;
-        }
-
-        float fairMinWindup = (sprintDistance / PlayerSprintSpeed) + FairWindupReactionMargin;
-        float scaledWindup = _windupDuration * context.ActiveWindupMultiplier;
-        float effectiveWindup = scaledWindup;
-        if (effectiveWindup < fairMinWindup)
-        {
-            effectiveWindup = fairMinWindup;
-        }
-
-        float elapsed = 0f;
-        while (elapsed < effectiveWindup)
-        {
-            elapsed = elapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(elapsed / effectiveWindup);
-            float reveal = Mathf.Lerp(InitialRuneReveal, 1.02f, progress);
-            context.UpdateShockwaveRuneVisual(origin, innerRadius, reveal, 1.0f, 0.0f);
-
-            if (context.TreeVisuals != null)
-            {
-                context.TreeVisuals.SetCoreChargeShake(progress);
-            }
-
-            yield return null;
-        }
-    }
-
-    private IEnumerator ExecuteInnerShockwaveDetonation(
+    private IEnumerator ExecuteCompactRepel(
         BossContext context,
         Vector3 origin,
         Vector3 blastCenter,
-        float innerRadius,
-        int flowerCount)
+        float compactRadius,
+        float innerKnockback,
+        float innerKnockbackUp)
     {
-        context.SetTelegraphVisualEnabled(false);
-
-        if (context.TreeVisuals != null)
+        float compactWindup = ComputeFairInnerWindup(compactRadius, context.ActiveWindupMultiplier, CompactWindupMargin);
+        IEnumerator windup = GlyphRuptureHelpers.ExecuteInnerWindup(context, origin, compactRadius, compactWindup);
+        while (windup.MoveNext() == true)
         {
-            context.TreeVisuals.SetCoreChargeShake(0f);
-            context.TreeVisuals.SetCoreExposed(true);
-            context.TreeVisuals.TriggerBarkBlastOutward(innerRadius);
+            yield return windup.Current;
         }
 
-        context.TriggerCoreShockwaveBurst(context.CoreWorldPosition, innerRadius);
-
-        float innerDamage = _damage * InnerDamageShare;
-        float innerKnockback = _knockbackForce;
-        if (innerKnockback < MinInnerKnockbackForce)
-        {
-            innerKnockback = MinInnerKnockbackForce;
-        }
-
-        float innerKnockbackUp = _knockbackUpwardForce;
-        if (innerKnockbackUp < MinInnerKnockbackUpward)
-        {
-            innerKnockbackUp = MinInnerKnockbackUpward;
-        }
-
-        BossCombatHitHelper.ClearHitTargets(context);
-        BossCombatHitHelper.ApplyOverlapSphereHit(
+        IEnumerator blast = GlyphRuptureHelpers.ExecuteInnerDetonation(
             context,
-            blastCenter,
-            innerRadius,
             origin,
-            innerDamage,
+            blastCenter,
+            compactRadius,
+            _damage * CompactRepelDamageShare,
             _poiseDamage,
             innerKnockback,
             innerKnockbackUp,
-            true
+            true,
+            false,
+            _followUpFlowerSockets,
+            0
         );
-
-        BossBloomFlowerPool flowerPool = context.BloomFlowers;
-
-        float elapsed = 0f;
-        while (elapsed < InnerBlastFlashDuration)
+        while (blast.MoveNext() == true)
         {
-            elapsed = elapsed + Time.deltaTime;
-            float linearProgress = Mathf.Clamp01(elapsed / InnerBlastFlashDuration);
-            float flashAmount = 1.0f - linearProgress;
-            float fadeAlpha = Mathf.Lerp(1.0f, 0.85f, linearProgress);
-            context.UpdateShockwaveRuneVisual(origin, innerRadius, 1.08f, fadeAlpha, flashAmount);
-
-            if (flowerPool != null && flowerCount > 0)
-            {
-                float earlyEmerge = linearProgress * 0.45f;
-                UpdateFollowUpFlowers(flowerPool, flowerCount, earlyEmerge, 0f, 1.4f);
-            }
-
-            yield return null;
+            yield return blast.Current;
         }
+
+        IEnumerator recovery = ExecuteCorePunishWait(context, CompactCorePunishRecovery, true, origin, compactRadius);
+        while (recovery.MoveNext() == true)
+        {
+            yield return recovery.Current;
+        }
+
+        context.SetShockwaveVisualEnabled(false);
     }
 
-    private IEnumerator ExecuteOuterBloomRingFollowUp(
+    private IEnumerator ExecuteInvertedSequence(
         BossContext context,
         Vector3 origin,
         Vector3 blastCenter,
         float innerRadius,
         float outerRadius,
+        float innerKnockback,
+        float innerKnockbackUp,
+        float outerPoise,
+        float outerKnockback,
+        float outerKnockbackUp,
         int flowerCount)
     {
-        BossBloomFlowerPool flowerPool = context.BloomFlowers;
-
-        float effectiveTelegraph = BaseOuterTelegraphDuration * context.ActiveWindupMultiplier;
-        if (effectiveTelegraph < MinOuterTelegraphDuration)
-        {
-            effectiveTelegraph = MinOuterTelegraphDuration;
-        }
-
-        context.SetOuterRingVisualEnabled(true);
-
-        float telegraphElapsed = 0f;
-        while (telegraphElapsed < effectiveTelegraph)
-        {
-            telegraphElapsed = telegraphElapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(telegraphElapsed / effectiveTelegraph);
-
-            // Slowly fade the inner floor rune sigil out as the outer amber ring takes over
-            float innerRuneFade = Mathf.Lerp(0.85f, 0.0f, progress);
-            context.UpdateShockwaveRuneVisual(origin, innerRadius, 1.08f, innerRuneFade, 0.0f);
-
-            float emerge = Mathf.Lerp(0.45f, 1.0f, Mathf.Clamp01(progress * 1.8f));
-            float open = Mathf.Clamp01((progress - 0.15f) / 0.85f);
-            float flowerGlow = Mathf.Lerp(1.5f, 3.0f, progress);
-            UpdateFollowUpFlowers(flowerPool, flowerCount, emerge, open, flowerGlow);
-
-            float pulse = 0.5f + (0.5f * Mathf.Sin(telegraphElapsed * 22f));
-            float ringHeight = Mathf.Lerp(0.38f, 0.78f, progress) + (pulse * 0.12f);
-            float brightness = Mathf.Lerp(1.0f, 1.45f, progress);
-            float alpha = Mathf.Lerp(0.22f, 0.54f, progress);
-            Color telegraphColor = new Color(1.0f * brightness, 0.36f * brightness, 0.05f * brightness, alpha);
-
-            context.UpdateOuterRingVisual(origin, innerRadius, outerRadius, ringHeight, telegraphColor);
-
-            yield return null;
-        }
-
-        context.SetShockwaveVisualEnabled(false);
-
-        // Detonate outer annular ring (everything outside innerRadius up to outerRadius)
-        float outerDamage = _damage * OuterDamageShare;
-        float outerPoise = _poiseDamage * OuterPoiseMultiplier;
-        float outerKnockback = _knockbackForce * OuterKnockbackMultiplier;
-        float outerKnockbackUp = _knockbackUpwardForce * OuterKnockbackUpMultiplier;
-
-        BossCombatHitHelper.ClearHitTargets(context);
-        BossCombatHitHelper.ApplyAnnularRingHit(
+        // 1. Outer Bloom Ring triggers FIRST (flushes ranged players inward toward the trunk)
+        float outerTelegraph = Mathf.Max(MinInvertedOuterTelegraph, InvertedOuterTelegraphDuration * context.ActiveWindupMultiplier);
+        IEnumerator outerFirst = GlyphRuptureHelpers.ExecuteOuterBloomRing(
             context,
+            origin,
             blastCenter,
             innerRadius,
             outerRadius,
-            origin,
-            outerDamage,
+            outerTelegraph,
+            _damage * InvertedOuterShare,
             outerPoise,
             outerKnockback,
             outerKnockbackUp,
-            true
+            false,
+            false,
+            _followUpFlowerSockets,
+            flowerCount
         );
-
-        float flashElapsed = 0f;
-        while (flashElapsed < OuterDetonationFlashDuration)
+        while (outerFirst.MoveNext() == true)
         {
-            flashElapsed = flashElapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(flashElapsed / OuterDetonationFlashDuration);
-
-            float ringHeight = Mathf.Lerp(1.9f, 0.25f, progress);
-            float brightness = Mathf.Lerp(2.1f, 0.9f, progress);
-            float alpha = Mathf.Lerp(0.82f, 0.0f, progress);
-            Color flashColor = new Color(1.0f * brightness, 0.44f * brightness, 0.07f * brightness, alpha);
-
-            context.UpdateOuterRingVisual(origin, innerRadius, outerRadius, ringHeight, flashColor);
-
-            float flowerGlow = Mathf.Lerp(3.6f, 1.5f, progress);
-            UpdateFollowUpFlowers(flowerPool, flowerCount, 1f, 1f, flowerGlow);
-
-            yield return null;
+            yield return outerFirst.Current;
         }
 
-        context.SetOuterRingVisualEnabled(false);
+        IEnumerator stow = GlyphRuptureHelpers.StowFlowersSmoothly(context.BloomFlowers, _followUpFlowerSockets, flowerCount);
+        while (stow.MoveNext() == true)
+        {
+            yield return stow.Current;
+        }
+
+        // 2. Inner Glyph Rupture immediately follows!
+        float innerWindup = ComputeFairInnerWindup(innerRadius, context.ActiveWindupMultiplier, FairWindupReactionMargin);
+        IEnumerator windup = GlyphRuptureHelpers.ExecuteInnerWindup(context, origin, innerRadius, innerWindup);
+        while (windup.MoveNext() == true)
+        {
+            yield return windup.Current;
+        }
+
+        IEnumerator innerBlast = GlyphRuptureHelpers.ExecuteInnerDetonation(
+            context,
+            origin,
+            blastCenter,
+            innerRadius,
+            _damage * InvertedInnerShare,
+            _poiseDamage,
+            innerKnockback,
+            innerKnockbackUp,
+            true,
+            false,
+            _followUpFlowerSockets,
+            0
+        );
+        while (innerBlast.MoveNext() == true)
+        {
+            yield return innerBlast.Current;
+        }
+
+        float targetPunish = Mathf.Max(MinCorePunishRecovery, _recoveryDuration);
+        IEnumerator recovery = ExecuteCorePunishWait(context, targetPunish - 0.28f, true, origin, innerRadius);
+        while (recovery.MoveNext() == true)
+        {
+            yield return recovery.Current;
+        }
+
+        context.SetShockwaveVisualEnabled(false);
     }
 
-    private IEnumerator ExecuteCorePunishRecovery(BossContext context, int flowerCount)
+    private IEnumerator ExecuteCorePunishWait(
+        BossContext context,
+        float waitDuration,
+        bool fadeInnerRuneDuringWait,
+        Vector3 origin,
+        float innerRadius)
     {
-        BossBloomFlowerPool flowerPool = context.BloomFlowers;
-
-        float stowElapsed = 0f;
-        while (stowElapsed < FlowerStowDuration)
-        {
-            stowElapsed = stowElapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(stowElapsed / FlowerStowDuration);
-            float open = 1f - Mathf.Clamp01(progress * 1.5f);
-            float emerge = 1f - Mathf.Clamp01((progress - 0.25f) / 0.75f);
-            float glow = Mathf.Lerp(1.4f, 0.3f, progress);
-
-            UpdateFollowUpFlowers(flowerPool, flowerCount, emerge, open, glow);
-            yield return null;
-        }
-
-        if (flowerPool != null)
-        {
-            flowerPool.StowAllFlowers();
-        }
-
-        float totalPunishTarget = _recoveryDuration;
-        if (totalPunishTarget < MinCorePunishRecovery)
-        {
-            totalPunishTarget = MinCorePunishRecovery;
-        }
-
-        float elapsedSinceOuterBlast = OuterDetonationFlashDuration + FlowerStowDuration;
-        float remainingPunishWindow = totalPunishTarget - elapsedSinceOuterBlast;
         bool barkRecallStarted = false;
 
-        if (remainingPunishWindow > 0f)
+        if (waitDuration > 0f)
         {
-            float recoveryElapsed = 0f;
-            while (recoveryElapsed < remainingPunishWindow)
+            float elapsed = 0f;
+            while (elapsed < waitDuration)
             {
-                recoveryElapsed = recoveryElapsed + Time.deltaTime;
-                float timeLeft = remainingPunishWindow - recoveryElapsed;
+                elapsed = elapsed + Time.deltaTime;
+                float timeLeft = waitDuration - elapsed;
 
-                if (recoveryElapsed >= (remainingPunishWindow * 0.50f))
+                if (fadeInnerRuneDuringWait == true)
+                {
+                    float fadeProgress = Mathf.Clamp01(elapsed / Mathf.Min(0.85f, waitDuration));
+                    context.UpdateShockwaveRuneVisual(origin, innerRadius, 1.08f, Mathf.Lerp(0.85f, 0f, fadeProgress), 0f);
+                }
+
+                if (elapsed >= (waitDuration * 0.50f))
                 {
                     context.SetInterruptibleRecovery(true);
                 }
@@ -375,6 +413,8 @@ public class GlyphRuptureCommand : IBossCommand
             }
         }
 
+        context.SetInterruptibleRecovery(false);
+
         if (context.TreeVisuals != null)
         {
             if (barkRecallStarted == false)
@@ -385,78 +425,22 @@ public class GlyphRuptureCommand : IBossCommand
         }
     }
 
-    private int PopulateFollowUpFlowerSockets(BossBloomFlowerPool flowerPool, Vector3 origin, float innerRadius)
+    private float ComputeFairInnerWindup(float innerRadius, float activeWindupMultiplier, float reactionMargin)
     {
-        if (flowerPool == null)
+        float sprintDistance = innerRadius - MeleeStartOffset;
+        if (sprintDistance < 1.0f)
         {
-            return 0;
+            sprintDistance = 1.0f;
         }
 
-        int capacity = flowerPool.TotalFlowerCapacity;
-        if (capacity <= 0)
+        float fairMin = (sprintDistance / PlayerSprintSpeed) + reactionMargin;
+        float scaled = _windupDuration * activeWindupMultiplier;
+        if (scaled < fairMin)
         {
-            return 0;
+            return fairMin;
         }
 
-        if (capacity > MaxFollowUpFlowers)
-        {
-            capacity = MaxFollowUpFlowers;
-        }
-
-        int placed = 0;
-
-        // First populate the actual outer FlowerbedCradle sockets
-        int outerCount = flowerPool.OuterSocketCount;
-        for (int i = 0; i < outerCount; i++)
-        {
-            if (placed >= capacity)
-            {
-                break;
-            }
-
-            _followUpFlowerSockets[placed] = flowerPool.GetOuterSocketPosition(i);
-            placed = placed + 1;
-        }
-
-        // Fill remaining pooled flowers around the inner danger border so the safe circle edge is unmistakable
-        int borderSlots = capacity - placed;
-        if (borderSlots > 0)
-        {
-            float borderRadius = innerRadius + InnerBorderFlowerOffset;
-            float angleStep = (Mathf.PI * 2f) / borderSlots;
-            float angleOffset = angleStep * 0.5f;
-
-            for (int i = 0; i < borderSlots; i++)
-            {
-                float angle = angleOffset + (i * angleStep);
-                _followUpFlowerSockets[placed] = new Vector3(
-                    origin.x + (Mathf.Cos(angle) * borderRadius),
-                    origin.y,
-                    origin.z + (Mathf.Sin(angle) * borderRadius)
-                );
-                placed = placed + 1;
-            }
-        }
-
-        return placed;
-    }
-
-    private void UpdateFollowUpFlowers(
-        BossBloomFlowerPool flowerPool,
-        int flowerCount,
-        float emerge,
-        float open,
-        float glowIntensity)
-    {
-        if (flowerPool == null || flowerCount <= 0)
-        {
-            return;
-        }
-
-        for (int i = 0; i < flowerCount; i++)
-        {
-            flowerPool.UpdateFlowerPose(i, _followUpFlowerSockets[i], emerge, open, true, glowIntensity);
-        }
+        return scaled;
     }
 
     private float ResolveArenaInnerBlastRadius(float ruleSizeRadius)

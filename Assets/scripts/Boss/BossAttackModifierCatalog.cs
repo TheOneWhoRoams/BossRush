@@ -194,8 +194,8 @@ public class BossAttackModifierCatalog
 
         // Focus Lens
         Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_ChargeMixUp, "Charge Mix-Up (+5)", 5, "Delayed charge hold to punish early rolls");
-        Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_BurstFire, "Burst Fire (+10)", 10, "Fires a rapid 3-shot laser burst");
-        Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_ChasingBeam, "Chasing Beam (+10)", 10, "Continuous beam chasing across arena floor");
+        Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_BurstFire, "Burst Fire (+10)", 10, "Custom multi-shot cadence (e.g. quick -> delayed)");
+        Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_ChasingBeam, "Chasing Beam (+10)", 10, "Mid/Far: sweeping beam with fixed turn rate");
 
         // Bloom
         Register(BossCommandType.Bloom, BossAttackModifier.Bloom_Staggered, "Staggered Bloom (+4)", 4, "Flowers bloom sequentially one-by-one");

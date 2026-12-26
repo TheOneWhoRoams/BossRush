@@ -17,6 +17,29 @@ public class FocusLensCommand : IBossCommand
     private const float MinBeamRange = 18f;
     private const float MaxBeamRange = 48f;
 
+    // Burst Fire & Mix-Up tuning
+    private const float ChargeMixUpMultiplier = 1.55f;
+    private const float BurstShotDamageScale = 0.55f;
+    private const float BurstShotPoiseScale = 0.35f;
+    private const float MinSafeBurstDelay = 0.50f;
+    private const float DelayedFakeoutThreshold = 0.98f;
+    private static readonly float[] DefaultBurstDelays = new float[] { 0.58f, 1.18f };
+
+    // Chasing Beam tuning (fixed angular turn rate so close range easily outruns it while long range is pressured)
+    private const float ChasingTellDuration = 1.60f;
+    private const float MinChasingTellDuration = 1.15f;
+    private const float ChasingBeamDuration = 3.20f;
+    private const float ChasingTurnRateDegPerSec = 34.0f;
+    private const float ChasingPitchFollowSpeed = 28.0f;
+    private const float ChasingStartYawOffsetDeg = 24.0f;
+    private const float ChasingHitInterval = 0.50f;
+    private const float ChasingTickDamageScale = 0.45f;
+    private const float ChasingTickPoiseScale = 0.35f;
+    private const float ChasingBeamHitRadius = 1.00f;
+    private const float ChasingBeamVisualWidth = 1.55f;
+    private const float CoreSigilMaxRadius = 1.65f;
+    private const float CoreSigilSpinSpeedDeg = 95.0f;
+
     private readonly float _windupDuration;
     private readonly float _recoveryDuration;
     private readonly float _damage;
@@ -25,6 +48,7 @@ public class FocusLensCommand : IBossCommand
     private readonly float _knockbackForce;
     private readonly float _knockbackUpwardForce;
     private readonly BossAttackModifier _modifier;
+    private readonly float[] _burstDelays;
 
     public FocusLensCommand(
         float windupDuration,
@@ -34,7 +58,8 @@ public class FocusLensCommand : IBossCommand
         float poiseDamage,
         float knockbackForce,
         float knockbackUpwardForce,
-        BossAttackModifier modifier = BossAttackModifier.None)
+        BossAttackModifier modifier = BossAttackModifier.None,
+        float[] customBurstDelays = null)
     {
         _windupDuration = ClampNonNegative(windupDuration);
         _recoveryDuration = ClampNonNegative(recoveryDuration);
@@ -44,6 +69,7 @@ public class FocusLensCommand : IBossCommand
         _knockbackForce = ClampNonNegative(knockbackForce);
         _knockbackUpwardForce = ClampNonNegative(knockbackUpwardForce);
         _modifier = modifier;
+        _burstDelays = SanitizeBurstDelays(customBurstDelays);
     }
 
     public IEnumerator Execute(BossContext context)
@@ -65,15 +91,162 @@ public class FocusLensCommand : IBossCommand
         float beamRange = Mathf.Clamp(_radius * RangeScaleFromRadius, MinBeamRange, MaxBeamRange);
         float floorY = context.ArenaFloorY;
         float effectiveWindup = _windupDuration * context.ActiveWindupMultiplier;
-        float trackingDuration = Mathf.Max(MinTrackingDuration, effectiveWindup - AimLockDuration);
+        float baseTracking = Mathf.Max(MinTrackingDuration, effectiveWindup - AimLockDuration);
 
+        if (_modifier == BossAttackModifier.FocusLens_ChasingBeam)
+        {
+            IEnumerator chase = ExecuteChasingBeam(context, rigs, floorY, beamRange);
+            while (chase.MoveNext() == true)
+            {
+                yield return chase.Current;
+            }
+        }
+        else if (_modifier == BossAttackModifier.FocusLens_BurstFire)
+        {
+            IEnumerator burst = ExecuteBurstFire(context, rigs, floorY, beamRange, baseTracking);
+            while (burst.MoveNext() == true)
+            {
+                yield return burst.Current;
+            }
+        }
+        else
+        {
+            float trackingDuration = baseTracking;
+            bool includeFakeoutGlint = false;
+            if (_modifier == BossAttackModifier.FocusLens_ChargeMixUp)
+            {
+                trackingDuration = baseTracking * ChargeMixUpMultiplier;
+                includeFakeoutGlint = true;
+            }
+
+            IEnumerator single = ExecuteSingleLaserShot(
+                context,
+                rigs,
+                floorY,
+                beamRange,
+                trackingDuration,
+                _damage,
+                _poiseDamage,
+                includeFakeoutGlint
+            );
+            while (single.MoveNext() == true)
+            {
+                yield return single.Current;
+            }
+        }
+
+        // Post-shot punish recovery: keep Core exposed (> rollRecovery + rangedCharge + margin)
+        float postShotRecovery = Mathf.Max(MinPostShotRecovery, _recoveryDuration);
+        float recoveryElapsed = 0f;
+        while (recoveryElapsed < postShotRecovery)
+        {
+            recoveryElapsed = recoveryElapsed + Time.deltaTime;
+            if (recoveryElapsed >= (postShotRecovery * 0.50f))
+            {
+                context.SetInterruptibleRecovery(true);
+            }
+            yield return null;
+        }
+        context.SetInterruptibleRecovery(false);
+
+        if (treeVisuals != null)
+        {
+            treeVisuals.SetCoreExposed(false);
+        }
+    }
+
+    public void Cleanup(BossContext context)
+    {
+        if (context == null)
+        {
+            return;
+        }
+
+        if (context.AttackRigs != null)
+        {
+            context.AttackRigs.SetFocusTelegraphVisible(false);
+            context.AttackRigs.SetFocusBeamVisible(false);
+            context.AttackRigs.SetFocusSigilVisible(false);
+        }
+
+        if (context.TreeVisuals != null)
+        {
+            bool isPoiseBroken = context.BossResources != null && context.BossResources.IsPoiseBroken() == true;
+            if (isPoiseBroken == false)
+            {
+                context.TreeVisuals.SetCoreExposed(false);
+            }
+        }
+    }
+
+    private IEnumerator ExecuteBurstFire(
+        BossContext context,
+        BossCombatAttackRigs rigs,
+        float floorY,
+        float beamRange,
+        float firstTrackingDuration)
+    {
+        float shotDamage = _damage * BurstShotDamageScale;
+        // Reduced per-shot poise so eating Shot 1 never stunlocks the player into unavoidable follow-up shots
+        float shotPoise = _poiseDamage * BurstShotPoiseScale;
+
+        IEnumerator shot1 = ExecuteSingleLaserShot(
+            context,
+            rigs,
+            floorY,
+            beamRange,
+            firstTrackingDuration,
+            shotDamage,
+            shotPoise,
+            false
+        );
+        while (shot1.MoveNext() == true)
+        {
+            yield return shot1.Current;
+        }
+
+        for (int i = 0; i < _burstDelays.Length; i++)
+        {
+            float delayTracking = _burstDelays[i];
+            if (delayTracking <= 0f)
+            {
+                continue;
+            }
+
+            bool isDelayedFakeout = delayTracking >= DelayedFakeoutThreshold;
+            IEnumerator followShot = ExecuteSingleLaserShot(
+                context,
+                rigs,
+                floorY,
+                beamRange,
+                delayTracking,
+                shotDamage,
+                shotPoise,
+                isDelayedFakeout
+            );
+            while (followShot.MoveNext() == true)
+            {
+                yield return followShot.Current;
+            }
+        }
+    }
+
+    private IEnumerator ExecuteSingleLaserShot(
+        BossContext context,
+        BossCombatAttackRigs rigs,
+        float floorY,
+        float beamRange,
+        float trackingDuration,
+        float shotDamage,
+        float shotPoise,
+        bool includeFakeoutGlint)
+    {
         if (rigs != null)
         {
             rigs.SetFocusTelegraphVisible(true);
             rigs.SetFocusBeamVisible(false);
         }
 
-        // 1. Tracking laser telegraph follows player's chest right up to the final snap
         Vector3 lockedOrigin = context.CoreWorldPosition;
         Vector3 lockedEnd = ComputeBeamEndPoint(lockedOrigin, context.PlayerTransform, floorY, beamRange);
 
@@ -81,7 +254,7 @@ public class FocusLensCommand : IBossCommand
         while (trackElapsed < trackingDuration)
         {
             trackElapsed = trackElapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(trackElapsed / trackingDuration);
+            float progress = Mathf.Clamp01(trackElapsed / Mathf.Max(0.05f, trackingDuration));
             float timeRemaining = trackingDuration - trackElapsed;
 
             lockedOrigin = context.CoreWorldPosition;
@@ -94,7 +267,13 @@ public class FocusLensCommand : IBossCommand
             );
             float trackWidth = Mathf.Lerp(0.08f, 0.16f, progress);
 
-            // Late tracking cadence cue: rapidly pulse bright crimson-orange while STILL tracking
+            // Delayed fake-out cadence adds a subtle early tease pulse before the true snap
+            if (includeFakeoutGlint == true && progress > 0.44f && progress < 0.56f)
+            {
+                trackColor = new Color(1.0f, 0.65f, 0.20f, 1f);
+                trackWidth = 0.25f;
+            }
+
             if (timeRemaining <= LateTelegraphCueDuration)
             {
                 float cueU = 1f - Mathf.Clamp01(timeRemaining / LateTelegraphCueDuration);
@@ -112,7 +291,6 @@ public class FocusLensCommand : IBossCommand
             yield return null;
         }
 
-        // 2. Crisp aim-lock snap (~0.11s): freezes trajectory and flashes white-hot right before firing
         float lockElapsed = 0f;
         while (lockElapsed < AimLockDuration)
         {
@@ -129,7 +307,6 @@ public class FocusLensCommand : IBossCommand
             yield return null;
         }
 
-        // 3. Fire thick active laser beam along locked ray (OverlapCapsuleNonAlloc)
         if (rigs != null)
         {
             rigs.SetFocusTelegraphVisible(false);
@@ -172,8 +349,8 @@ public class FocusLensCommand : IBossCommand
                     lockedEnd,
                     BeamHitRadius,
                     lockedOrigin,
-                    _damage,
-                    _poiseDamage,
+                    shotDamage,
+                    shotPoise,
                     _knockbackForce * 0.65f,
                     _knockbackUpwardForce * 0.35f,
                     true
@@ -187,48 +364,175 @@ public class FocusLensCommand : IBossCommand
         {
             rigs.SetFocusBeamVisible(false);
         }
+    }
 
-        // 4. Post-shot punish recovery: keep Core exposed (> rollRecovery + rangedCharge + margin)
-        float postShotRecovery = Mathf.Max(MinPostShotRecovery, _recoveryDuration);
-        float recoveryElapsed = 0f;
-        while (recoveryElapsed < postShotRecovery)
+    private IEnumerator ExecuteChasingBeam(
+        BossContext context,
+        BossCombatAttackRigs rigs,
+        float floorY,
+        float beamRange)
+    {
+        Vector3 coreOrigin = context.CoreWorldPosition;
+        float currentYaw = ComputeYawToPlayer(coreOrigin, context.PlayerTransform) - ChasingStartYawOffsetDeg;
+        float currentPitch = ComputePitchToPlayer(coreOrigin, context.PlayerTransform);
+        float sigilSpin = 0f;
+
+        if (rigs != null)
         {
-            recoveryElapsed = recoveryElapsed + Time.deltaTime;
-            if (recoveryElapsed >= (postShotRecovery * 0.50f))
+            rigs.SetFocusTelegraphVisible(true);
+            rigs.SetFocusBeamVisible(false);
+            rigs.SetFocusSigilVisible(true);
+        }
+
+        // 1. Long readable tell: big circular arcane sigil fades in, forms outward, and spins in front of the Core
+        float tellDuration = Mathf.Max(MinChasingTellDuration, ChasingTellDuration * context.ActiveWindupMultiplier);
+        float tellElapsed = 0f;
+
+        while (tellElapsed < tellDuration)
+        {
+            float dt = Time.deltaTime;
+            tellElapsed = tellElapsed + dt;
+            sigilSpin = sigilSpin + (CoreSigilSpinSpeedDeg * dt);
+
+            float progress = Mathf.Clamp01(tellElapsed / tellDuration);
+            coreOrigin = context.CoreWorldPosition;
+
+            // Track initial offset smoothly for the first 55% of tell, then hold ignition angle
+            if (progress <= 0.55f)
             {
-                context.SetInterruptibleRecovery(true);
+                float targetStartYaw = ComputeYawToPlayer(coreOrigin, context.PlayerTransform) - ChasingStartYawOffsetDeg;
+                currentYaw = Mathf.MoveTowardsAngle(currentYaw, targetStartYaw, 90f * dt);
+                float targetPitch = ComputePitchToPlayer(coreOrigin, context.PlayerTransform);
+                currentPitch = Mathf.MoveTowards(currentPitch, targetPitch, 45f * dt);
             }
+
+            Vector3 beamDir = DirectionFromYawPitch(currentYaw, currentPitch);
+            Vector3 beamEnd = ComputeRayEndPoint(coreOrigin, beamDir, floorY, beamRange);
+
+            if (rigs != null)
+            {
+                float sigilRadius = Mathf.Lerp(0.55f, CoreSigilMaxRadius, progress);
+                float sigilAlpha = Mathf.Clamp01(progress * 1.6f);
+                float sigilReveal = Mathf.Lerp(0.12f, 1.05f, progress);
+                float sigilFlash = 0f;
+                if (progress > 0.80f)
+                {
+                    sigilFlash = (progress - 0.80f) / 0.20f;
+                }
+
+                rigs.UpdateFocusSigil(coreOrigin, beamDir, sigilRadius, sigilSpin, sigilReveal, sigilAlpha, sigilFlash);
+
+                Color warnCol = Color.Lerp(new Color(0.25f, 0.95f, 1.0f, 1f), new Color(1.0f, 0.16f, 0.36f, 1f), progress);
+                rigs.UpdateFocusTelegraph(coreOrigin, beamEnd, Mathf.Lerp(0.08f, 0.26f, progress), warnCol);
+            }
+
             yield return null;
         }
-        context.SetInterruptibleRecovery(false);
 
-        if (treeVisuals != null)
+        // 2. Continuous full-arena laser with fixed angular turn rate (34 deg/sec) while circular sigil stays lit & spinning
+        if (rigs != null)
         {
-            treeVisuals.SetCoreExposed(false);
+            rigs.SetFocusTelegraphVisible(false);
+            rigs.SetFocusBeamVisible(true);
+        }
+
+        float chaseElapsed = 0f;
+        float hitCooldownTimer = 0f;
+        Color outerBeamColor = new Color(0.98f, 0.22f, 0.56f, 1f);
+        Color coreBeamColor = new Color(0.92f, 0.98f, 1.0f, 1f);
+
+        while (chaseElapsed < ChasingBeamDuration)
+        {
+            float dt = Time.deltaTime;
+            chaseElapsed = chaseElapsed + dt;
+            hitCooldownTimer = hitCooldownTimer - dt;
+            sigilSpin = sigilSpin + (CoreSigilSpinSpeedDeg * 1.45f * dt);
+
+            coreOrigin = context.CoreWorldPosition;
+            if (context.PlayerTransform != null)
+            {
+                float targetYaw = ComputeYawToPlayer(coreOrigin, context.PlayerTransform);
+                currentYaw = Mathf.MoveTowardsAngle(currentYaw, targetYaw, ChasingTurnRateDegPerSec * dt);
+
+                float targetPitch = ComputePitchToPlayer(coreOrigin, context.PlayerTransform);
+                currentPitch = Mathf.MoveTowards(currentPitch, targetPitch, ChasingPitchFollowSpeed * dt);
+            }
+
+            Vector3 beamDir = DirectionFromYawPitch(currentYaw, currentPitch);
+            Vector3 beamEnd = ComputeRayEndPoint(coreOrigin, beamDir, floorY, beamRange);
+
+            float fadeScale = 1f;
+            float timeLeft = ChasingBeamDuration - chaseElapsed;
+            if (timeLeft < 0.28f)
+            {
+                fadeScale = Mathf.Clamp01(timeLeft / 0.28f);
+            }
+
+            if (rigs != null)
+            {
+                float pulseFlash = 0.22f + (0.18f * Mathf.Sin(chaseElapsed * 24f));
+                rigs.UpdateFocusSigil(coreOrigin, beamDir, CoreSigilMaxRadius, sigilSpin, 1.08f, fadeScale, pulseFlash * fadeScale);
+                rigs.UpdateFocusBeam(coreOrigin, beamEnd, ChasingBeamVisualWidth * fadeScale, outerBeamColor, coreBeamColor);
+            }
+
+            if (hitCooldownTimer <= 0f && fadeScale > 0.35f)
+            {
+                BossCombatHitHelper.ClearHitTargets(context);
+                bool hit = BossCombatHitHelper.ApplyOverlapCapsuleHit(
+                    context,
+                    coreOrigin,
+                    beamEnd,
+                    ChasingBeamHitRadius,
+                    coreOrigin,
+                    _damage * ChasingTickDamageScale,
+                    _poiseDamage * ChasingTickPoiseScale,
+                    _knockbackForce * 0.45f,
+                    _knockbackUpwardForce * 0.25f,
+                    true
+                );
+
+                if (hit == true)
+                {
+                    hitCooldownTimer = ChasingHitInterval;
+                }
+            }
+
+            yield return null;
+        }
+
+        if (rigs != null)
+        {
+            rigs.SetFocusBeamVisible(false);
+            rigs.SetFocusSigilVisible(false);
         }
     }
 
-    public void Cleanup(BossContext context)
+    private float[] SanitizeBurstDelays(float[] rawDelays)
     {
-        if (context == null)
+        if (rawDelays == null || rawDelays.Length == 0)
         {
-            return;
+            return DefaultBurstDelays;
         }
 
-        if (context.AttackRigs != null)
+        float[] sanitized = new float[rawDelays.Length];
+        for (int i = 0; i < rawDelays.Length; i++)
         {
-            context.AttackRigs.SetFocusTelegraphVisible(false);
-            context.AttackRigs.SetFocusBeamVisible(false);
-        }
-
-        if (context.TreeVisuals != null)
-        {
-            bool isPoiseBroken = context.BossResources != null && context.BossResources.IsPoiseBroken() == true;
-            if (isPoiseBroken == false)
+            float d = rawDelays[i];
+            if (d <= 0f)
             {
-                context.TreeVisuals.SetCoreExposed(false);
+                sanitized[i] = 0f;
+            }
+            else if (d < MinSafeBurstDelay)
+            {
+                sanitized[i] = MinSafeBurstDelay;
+            }
+            else
+            {
+                sanitized[i] = d;
             }
         }
+
+        return sanitized;
     }
 
     private Vector3 ComputeBeamEndPoint(Vector3 origin, Transform playerTransform, float floorY, float beamRange)
@@ -244,6 +548,11 @@ public class FocusLensCommand : IBossCommand
             }
         }
 
+        return ComputeRayEndPoint(origin, direction, floorY, beamRange);
+    }
+
+    private Vector3 ComputeRayEndPoint(Vector3 origin, Vector3 direction, float floorY, float beamRange)
+    {
         float effectiveDistance = beamRange;
         if (direction.y < -0.01f)
         {
@@ -256,6 +565,55 @@ public class FocusLensCommand : IBossCommand
         }
 
         return origin + (direction * effectiveDistance);
+    }
+
+    private float ComputeYawToPlayer(Vector3 origin, Transform playerTransform)
+    {
+        if (playerTransform == null)
+        {
+            return 0f;
+        }
+
+        Vector3 delta = playerTransform.position - origin;
+        delta.y = 0f;
+        if (delta.sqrMagnitude < 0.001f)
+        {
+            return 0f;
+        }
+
+        return Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg;
+    }
+
+    private float ComputePitchToPlayer(Vector3 origin, Transform playerTransform)
+    {
+        if (playerTransform == null)
+        {
+            return -8f;
+        }
+
+        Vector3 targetPos = playerTransform.position + new Vector3(0f, PlayerChestHeightOffset, 0f);
+        Vector3 delta = targetPos - origin;
+        float horizDist = Mathf.Sqrt((delta.x * delta.x) + (delta.z * delta.z));
+        if (horizDist < 0.1f)
+        {
+            return -25f;
+        }
+
+        float pitchDeg = Mathf.Atan2(delta.y, horizDist) * Mathf.Rad2Deg;
+        return Mathf.Clamp(pitchDeg, -38f, 10f);
+    }
+
+    private Vector3 DirectionFromYawPitch(float yawDeg, float pitchDeg)
+    {
+        float yawRad = yawDeg * Mathf.Deg2Rad;
+        float pitchRad = pitchDeg * Mathf.Deg2Rad;
+        float cosPitch = Mathf.Cos(pitchRad);
+
+        return new Vector3(
+            Mathf.Sin(yawRad) * cosPitch,
+            Mathf.Sin(pitchRad),
+            Mathf.Cos(yawRad) * cosPitch
+        ).normalized;
     }
 
     private float ClampNonNegative(float value)

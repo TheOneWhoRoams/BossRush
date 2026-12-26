@@ -3,6 +3,13 @@ using UnityEngine.Rendering;
 
 public class BossCombatAttackRigs
 {
+    private const int FocusSigilTextureResolution = 512;
+    private const float FocusSigilForwardOffset = 1.40f;
+
+    private static readonly int SigilRevealProgressId = Shader.PropertyToID("_RevealProgress");
+    private static readonly int SigilFadeAlphaId = Shader.PropertyToID("_FadeAlpha");
+    private static readonly int SigilFlashAmountId = Shader.PropertyToID("_FlashAmount");
+
     private GameObject _rigsRoot;
     private Material _barkDarkMaterial;
     private Material _barkRidgeMaterial;
@@ -16,6 +23,12 @@ public class BossCombatAttackRigs
     private LineRenderer _focusTelegraphLine;
     private LineRenderer _focusBeamOuterLine;
     private LineRenderer _focusBeamCoreLine;
+
+    private GameObject _focusSigilObject;
+    private Mesh _focusSigilMesh;
+    private MeshRenderer _focusSigilRenderer;
+    private Material _focusSigilMaterial;
+    private Texture2D _focusSigilTexture;
 
     public void Initialize(Transform parentTransform, string ownerName)
     {
@@ -45,6 +58,7 @@ public class BossCombatAttackRigs
         SetVineLashVisible(false);
         SetFocusTelegraphVisible(false);
         SetFocusBeamVisible(false);
+        SetFocusSigilVisible(false);
     }
 
     public void SetRootSweepVisible(bool isVisible)
@@ -176,6 +190,59 @@ public class BossCombatAttackRigs
         }
     }
 
+    public void SetFocusSigilVisible(bool isVisible)
+    {
+        if (_focusSigilRenderer != null)
+        {
+            _focusSigilRenderer.enabled = isVisible;
+        }
+    }
+
+    public void UpdateFocusSigil(
+        Vector3 coreWorldPosition,
+        Vector3 beamForward,
+        float sigilRadius,
+        float spinDegrees,
+        float revealProgress,
+        float fadeAlpha,
+        float flashAmount)
+    {
+        if (_focusSigilObject == null)
+        {
+            return;
+        }
+
+        Vector3 safeForward = beamForward;
+        if (safeForward.sqrMagnitude < 0.0001f)
+        {
+            safeForward = Vector3.forward;
+        }
+        else
+        {
+            safeForward.Normalize();
+        }
+
+        float safeRadius = sigilRadius;
+        if (safeRadius < 0.25f)
+        {
+            safeRadius = 0.25f;
+        }
+
+        float quadRadius = safeRadius / BossFloorRuneTextureGenerator.OuterSealNormalizedRadius;
+        _focusSigilObject.transform.position = coreWorldPosition + (safeForward * FocusSigilForwardOffset);
+        Quaternion baseFacing = Quaternion.FromToRotation(Vector3.up, safeForward);
+        Quaternion spinAroundForward = Quaternion.AngleAxis(spinDegrees, safeForward);
+        _focusSigilObject.transform.rotation = spinAroundForward * baseFacing;
+        _focusSigilObject.transform.localScale = new Vector3(quadRadius, 1f, quadRadius);
+
+        if (_focusSigilMaterial != null)
+        {
+            _focusSigilMaterial.SetFloat(SigilRevealProgressId, Mathf.Clamp(revealProgress, 0f, 1.25f));
+            _focusSigilMaterial.SetFloat(SigilFadeAlphaId, Mathf.Clamp01(fadeAlpha));
+            _focusSigilMaterial.SetFloat(SigilFlashAmountId, Mathf.Clamp01(flashAmount));
+        }
+    }
+
     public void Dispose()
     {
         if (_rigsRoot != null)
@@ -189,12 +256,27 @@ public class BossCombatAttackRigs
         DestroyMaterial(ref _warningGlowMaterial);
         DestroyMaterial(ref _laserTelegraphMaterial);
         DestroyMaterial(ref _laserBeamMaterial);
+        DestroyMaterial(ref _focusSigilMaterial);
+
+        if (_focusSigilMesh != null)
+        {
+            Object.Destroy(_focusSigilMesh);
+            _focusSigilMesh = null;
+        }
+
+        if (_focusSigilTexture != null)
+        {
+            Object.Destroy(_focusSigilTexture);
+            _focusSigilTexture = null;
+        }
 
         _rootSweepRig = null;
         _vineLashRig = null;
         _focusTelegraphLine = null;
         _focusBeamOuterLine = null;
         _focusBeamCoreLine = null;
+        _focusSigilObject = null;
+        _focusSigilRenderer = null;
     }
 
     private void CreateRuntimeMaterials()
@@ -240,6 +322,80 @@ public class BossCombatAttackRigs
         _focusTelegraphLine = CreateBeamLine("FocusLens_TelegraphLine", _laserTelegraphMaterial, 0.08f);
         _focusBeamOuterLine = CreateBeamLine("FocusLens_BeamOuter", _laserBeamMaterial, 0.65f);
         _focusBeamCoreLine = CreateBeamLine("FocusLens_BeamCore", _laserTelegraphMaterial, 0.28f);
+
+        BuildFocusSigilQuad();
+    }
+
+    private void BuildFocusSigilQuad()
+    {
+        _focusSigilObject = new GameObject("FocusLens_CoreSigil");
+        _focusSigilObject.transform.SetParent(_rigsRoot.transform, false);
+
+        MeshFilter filter = _focusSigilObject.AddComponent<MeshFilter>();
+        _focusSigilRenderer = _focusSigilObject.AddComponent<MeshRenderer>();
+
+        _focusSigilMesh = CreateUnitXZQuadMesh();
+        filter.sharedMesh = _focusSigilMesh;
+
+        _focusSigilTexture = BossFloorRuneTextureGenerator.Generate(FocusSigilTextureResolution);
+        Shader sigilShader = Shader.Find("BossRush/BossFloorRuneShockwave");
+        if (sigilShader != null)
+        {
+            _focusSigilMaterial = new Material(sigilShader);
+            _focusSigilMaterial.name = "FocusLens_CoreSigilMat";
+            _focusSigilMaterial.SetTexture("_MainTex", _focusSigilTexture);
+            _focusSigilMaterial.SetFloat(SigilRevealProgressId, 0f);
+            _focusSigilMaterial.SetFloat(SigilFadeAlphaId, 0f);
+            _focusSigilMaterial.SetFloat(SigilFlashAmountId, 0f);
+            _focusSigilRenderer.sharedMaterial = _focusSigilMaterial;
+        }
+        else if (_laserTelegraphMaterial != null)
+        {
+            _focusSigilRenderer.sharedMaterial = _laserTelegraphMaterial;
+        }
+
+        _focusSigilRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        _focusSigilRenderer.receiveShadows = false;
+        _focusSigilRenderer.enabled = false;
+    }
+
+    private Mesh CreateUnitXZQuadMesh()
+    {
+        Mesh mesh = new Mesh();
+        mesh.name = "FocusLensSigilQuad";
+
+        Vector3[] vertices = new Vector3[4];
+        vertices[0] = new Vector3(-1f, 0f, -1f);
+        vertices[1] = new Vector3(-1f, 0f, 1f);
+        vertices[2] = new Vector3(1f, 0f, 1f);
+        vertices[3] = new Vector3(1f, 0f, -1f);
+
+        Vector3[] normals = new Vector3[4];
+        normals[0] = Vector3.up;
+        normals[1] = Vector3.up;
+        normals[2] = Vector3.up;
+        normals[3] = Vector3.up;
+
+        Vector2[] uvs = new Vector2[4];
+        uvs[0] = new Vector2(0f, 0f);
+        uvs[1] = new Vector2(0f, 1f);
+        uvs[2] = new Vector2(1f, 1f);
+        uvs[3] = new Vector2(1f, 0f);
+
+        int[] triangles = new int[6];
+        triangles[0] = 0;
+        triangles[1] = 1;
+        triangles[2] = 2;
+        triangles[3] = 0;
+        triangles[4] = 2;
+        triangles[5] = 3;
+
+        mesh.vertices = vertices;
+        mesh.normals = normals;
+        mesh.uv = uvs;
+        mesh.triangles = triangles;
+        mesh.RecalculateBounds();
+        return mesh;
     }
 
     private LineRenderer CreateBeamLine(string objectName, Material material, float defaultWidth)

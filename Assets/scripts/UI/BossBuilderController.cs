@@ -470,6 +470,14 @@ public class BossBuilderController : MonoBehaviour
         copy.rulePhase = BossRulePhase.EnragedOnly;
         copy.commandType = source.commandType;
         copy.attackModifier = source.attackModifier;
+        if (source.customBurstDelays != null && source.customBurstDelays.Length > 0)
+        {
+            copy.customBurstDelays = new float[source.customBurstDelays.Length];
+            for (int i = 0; i < source.customBurstDelays.Length; i++)
+            {
+                copy.customBurstDelays[i] = source.customBurstDelays[i];
+            }
+        }
         copy.windupDuration = source.windupDuration;
         copy.recoveryDuration = source.recoveryDuration;
         copy.cooldownDuration = source.cooldownDuration;

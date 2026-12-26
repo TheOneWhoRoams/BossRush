@@ -80,6 +80,7 @@ public class BossRuleData
     public BossRulePhase rulePhase = BossRulePhase.Always;
     public BossCommandType commandType = BossCommandType.RadialShockwave;
     public BossAttackModifier attackModifier = BossAttackModifier.None;
+    public float[] customBurstDelays = new float[] { 0.58f, 1.18f };
     public float windupDuration = 1.2f;
     public float recoveryDuration = 1.0f;
     public float cooldownDuration = 4.0f;
@@ -314,6 +315,7 @@ public class BossBlueprintData
         rule.rulePhase = BossRulePhase.Always;
         rule.commandType = commandType;
         rule.attackModifier = BossAttackModifier.None;
+        rule.customBurstDelays = new float[] { 0.58f, 1.18f };
         rule.windupDuration = windupDuration;
         rule.recoveryDuration = recoveryDuration;
         rule.cooldownDuration = cooldownDuration;
