@@ -142725,6 +142725,8 @@ MonoBehaviour:
     enrageHealthRatio: 0.5
     enrageModifier: 0
     enrageThreatCost: 0
+    healPunishMode: 1
+    healPunishThreatCost: 8
     rules:
     - nodeId: node_1
       nextNodeId: 

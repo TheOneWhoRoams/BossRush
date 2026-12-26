@@ -48,6 +48,8 @@ public class BossBrain : MonoBehaviour
     private BossCombatAttackRigs _combatAttackRigs;
     private BossBloomFlowerPool _bloomFlowerPool;
     private BossVolatilePool _volatilePool;
+    private BossHealPunishMonitor _healPunishMonitor;
+    private PlayerHealing _playerHealing;
 
     public bool IsEncounterActive
     {
@@ -84,6 +86,19 @@ public class BossBrain : MonoBehaviour
         get { return _activeBlueprint; }
     }
 
+    public BossHealPunishMode ActiveHealPunishMode
+    {
+        get
+        {
+            if (_healPunishMonitor == null)
+            {
+                return BossHealPunishMode.Off;
+            }
+
+            return _healPunishMonitor.Mode;
+        }
+    }
+
     private void Awake()
     {
         InitializeBrain();
@@ -103,6 +118,11 @@ public class BossBrain : MonoBehaviour
         {
             treeVisuals.OnStaggerRecovered += HandleStaggerRecovered;
         }
+
+        if (_playerHealing != null)
+        {
+            _playerHealing.OnHealStarted += HandlePlayerHealStarted;
+        }
     }
 
     private void OnDisable()
@@ -119,6 +139,11 @@ public class BossBrain : MonoBehaviour
             treeVisuals.OnStaggerRecovered -= HandleStaggerRecovered;
         }
 
+        if (_playerHealing != null)
+        {
+            _playerHealing.OnHealStarted -= HandlePlayerHealStarted;
+        }
+
         StopAndReset();
     }
 
@@ -133,6 +158,16 @@ public class BossBrain : MonoBehaviour
     private void Update()
     {
         TickPersistentHazards();
+
+        if (TryExecutePendingHealPunish() == true)
+        {
+            return;
+        }
+
+        if (_healPunishMonitor != null && _healPunishMonitor.HasPendingPunish == true)
+        {
+            return;
+        }
 
         if (CanEvaluateRules() == false)
         {
@@ -187,6 +222,10 @@ public class BossBrain : MonoBehaviour
 
         if (_isAiAutoEvaluationEnabled == false)
         {
+            if (_healPunishMonitor != null)
+            {
+                _healPunishMonitor.Reset();
+            }
             CancelActiveCommand();
         }
     }
@@ -249,6 +288,11 @@ public class BossBrain : MonoBehaviour
 
         CancelActiveCommand();
 
+        if (_healPunishMonitor != null)
+        {
+            _healPunishMonitor.Reset();
+        }
+
         if (_context != null)
         {
             _context.SetPhase2(false);
@@ -299,6 +343,7 @@ public class BossBrain : MonoBehaviour
 
         if (_context != null)
         {
+            _context.SetInterruptibleRecovery(false);
             _context.SetTelegraphVisualEnabled(false);
             _context.SetShockwaveVisualEnabled(false);
             _context.SetOuterRingVisualEnabled(false);
@@ -321,11 +366,19 @@ public class BossBrain : MonoBehaviour
         {
             _activeEnrageHealthRatio = Mathf.Clamp01(_activeBlueprint.enrageHealthRatio);
             _activeEnrageModifier = _activeBlueprint.enrageModifier;
+            if (_healPunishMonitor != null)
+            {
+                _healPunishMonitor.SetMode(_activeBlueprint.healPunishMode);
+            }
         }
         else
         {
             _activeEnrageHealthRatio = Mathf.Clamp01(phase2HealthRatio);
             _activeEnrageModifier = BossEnrageModifier.None;
+            if (_healPunishMonitor != null)
+            {
+                _healPunishMonitor.SetMode(BossHealPunishMode.Off);
+            }
         }
 
         _compiledRules = _compiler.Compile(blueprint);
@@ -342,6 +395,7 @@ public class BossBrain : MonoBehaviour
 
         _compiler = new BossRuleCompiler();
         _compiledRules = new List<ConditionalCommand>();
+        _healPunishMonitor = new BossHealPunishMonitor();
 
         Renderer[] telegraphRenderers = CollectTelegraphRenderers();
 
@@ -468,6 +522,11 @@ public class BossBrain : MonoBehaviour
         if (playerStateMachine == null && playerTransform != null)
         {
             playerStateMachine = playerTransform.GetComponent<PlayerStateMachine>();
+        }
+
+        if (_playerHealing == null && playerTransform != null)
+        {
+            _playerHealing = playerTransform.GetComponent<PlayerHealing>();
         }
     }
 
@@ -617,6 +676,90 @@ public class BossBrain : MonoBehaviour
         _activeCommandName = "Idle";
         _activeCommandCoroutine = null;
         _isExecutingCommand = false;
+
+        if (_context != null)
+        {
+            _context.SetInterruptibleRecovery(false);
+        }
+    }
+
+    private void HandlePlayerHealStarted()
+    {
+        if (_healPunishMonitor == null || _context == null)
+        {
+            return;
+        }
+
+        _healPunishMonitor.NotifyPlayerHealStarted(
+            CanConsiderHealPunish(),
+            _isExecutingCommand,
+            _context.IsInInterruptibleRecovery,
+            Time.time
+        );
+    }
+
+    private bool CanConsiderHealPunish()
+    {
+        if (_isEncounterActive == false || _isAiAutoEvaluationEnabled == false || _isStaggered == true)
+        {
+            return false;
+        }
+
+        if (bossResources != null && bossResources.IsDead() == true)
+        {
+            return false;
+        }
+
+        if (playerStateMachine != null && playerStateMachine.IsDead == true)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool TryExecutePendingHealPunish()
+    {
+        if (_healPunishMonitor == null || _compiler == null || _context == null)
+        {
+            return false;
+        }
+
+        bool shouldCancelRecovery;
+        BossRuleData punishRule;
+        bool ready = _healPunishMonitor.TryConsumePendingPunish(
+            _context,
+            _activeBlueprint,
+            Time.time,
+            CanConsiderHealPunish(),
+            _isExecutingCommand,
+            _context.IsInInterruptibleRecovery,
+            out shouldCancelRecovery,
+            out punishRule
+        );
+
+        if (ready == false || punishRule == null)
+        {
+            return false;
+        }
+
+        IBossCommand punishCommand = _compiler.CompileCommand(punishRule);
+        if (punishCommand == null)
+        {
+            return false;
+        }
+
+        if (shouldCancelRecovery == true)
+        {
+            CancelActiveCommand();
+        }
+
+        _context.SetInterruptibleRecovery(false);
+        _activeCommand = punishCommand;
+        _activeCommandName = punishRule.commandType.ToString() + " (Heal Punish)";
+        _isExecutingCommand = true;
+        _activeCommandCoroutine = StartCoroutine(ExecuteCommandRoutine(_activeCommand));
+        return true;
     }
 
     private BossRuleData FindBlueprintRuleOrCreateDefault(BossCommandType commandType)

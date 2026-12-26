@@ -22,6 +22,7 @@ public class BossContext
     private readonly BossVolatilePool _volatilePool;
     private readonly Transform[] _bloomSpawnPoints;
     private bool _isPhase2;
+    private bool _isInInterruptibleRecovery;
     private float _activeCooldownMultiplier = 1f;
     private float _activeWindupMultiplier = 1f;
 
@@ -161,6 +162,11 @@ public class BossContext
         get { return _isPhase2; }
     }
 
+    public bool IsInInterruptibleRecovery
+    {
+        get { return _isInInterruptibleRecovery; }
+    }
+
     public float ActiveCooldownMultiplier
     {
         get { return _activeCooldownMultiplier; }
@@ -174,6 +180,11 @@ public class BossContext
     public void SetPhase2(bool isPhase2)
     {
         _isPhase2 = isPhase2;
+    }
+
+    public void SetInterruptibleRecovery(bool isInterruptible)
+    {
+        _isInInterruptibleRecovery = isInterruptible;
     }
 
     public void SetEnrageMultipliers(float cooldownMultiplier, float windupMultiplier)

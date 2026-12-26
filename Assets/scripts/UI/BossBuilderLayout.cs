@@ -18,6 +18,7 @@ public class BossBuilderLayout
     private UnityEngine.UI.Text _addNodeButtonLabel;
     private UnityEngine.UI.Dropdown _enrageThresholdDropdown;
     private UnityEngine.UI.Dropdown _enrageModifierDropdown;
+    private UnityEngine.UI.Dropdown _healPunishDropdown;
     private UnityEngine.UI.Text _totalThreatText;
     private UnityEngine.UI.Button _copyJsonButton;
     private UnityEngine.UI.Button _saveButton;
@@ -33,6 +34,7 @@ public class BossBuilderLayout
     public UnityEngine.UI.Text AddNodeButtonLabel { get { return _addNodeButtonLabel; } }
     public UnityEngine.UI.Dropdown EnrageThresholdDropdown { get { return _enrageThresholdDropdown; } }
     public UnityEngine.UI.Dropdown EnrageModifierDropdown { get { return _enrageModifierDropdown; } }
+    public UnityEngine.UI.Dropdown HealPunishDropdown { get { return _healPunishDropdown; } }
     public UnityEngine.UI.Text TotalThreatText { get { return _totalThreatText; } }
     public UnityEngine.UI.Button CopyJsonButton { get { return _copyJsonButton; } }
     public UnityEngine.UI.Button SaveButton { get { return _saveButton; } }
@@ -229,6 +231,27 @@ public class BossBuilderLayout
             presets.EnrageModifierLabels,
             (int)workingBlueprint.enrageModifier,
             175f,
+            0f,
+            enrageStyle
+        );
+
+        ui.CreateWidthLabel(
+            "HealPunishLabel",
+            "Heal Punish:",
+            toolTrayObject.transform,
+            98f,
+            14,
+            FontStyle.Bold,
+            new Color(0.96f, 0.76f, 0.34f, 1f),
+            TextAnchor.MiddleRight
+        );
+
+        _healPunishDropdown = dropdownBuilder.CreateDropdown(
+            "HealPunishDropdown",
+            toolTrayObject.transform,
+            presets.HealPunishLabels,
+            (int)workingBlueprint.healPunishMode,
+            148f,
             0f,
             enrageStyle
         );

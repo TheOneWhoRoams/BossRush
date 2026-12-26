@@ -354,6 +354,11 @@ public class GlyphRuptureCommand : IBossCommand
                 recoveryElapsed = recoveryElapsed + Time.deltaTime;
                 float timeLeft = remainingPunishWindow - recoveryElapsed;
 
+                if (recoveryElapsed >= (remainingPunishWindow * 0.50f))
+                {
+                    context.SetInterruptibleRecovery(true);
+                }
+
                 if (barkRecallStarted == false && timeLeft <= BarkRecallLeadTime)
                 {
                     barkRecallStarted = true;

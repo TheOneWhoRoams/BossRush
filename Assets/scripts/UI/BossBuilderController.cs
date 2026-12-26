@@ -186,6 +186,11 @@ public class BossBuilderController : MonoBehaviour
             _layout.EnrageModifierDropdown.onValueChanged.AddListener(HandleEnrageModifierChanged);
         }
 
+        if (_layout.HealPunishDropdown != null)
+        {
+            _layout.HealPunishDropdown.onValueChanged.AddListener(HandleHealPunishChanged);
+        }
+
         if (_layout.CopyJsonButton != null)
         {
             _layout.CopyJsonButton.onClick.AddListener(HandleCopyJsonClicked);
@@ -215,6 +220,26 @@ public class BossBuilderController : MonoBehaviour
         _workingBlueprint.enrageModifier = (BossEnrageModifier)selectedIndex;
         UpdateThreatSummary();
         ReportEnrageStatus();
+    }
+
+    private void HandleHealPunishChanged(int selectedIndex)
+    {
+        _workingBlueprint.healPunishMode = (BossHealPunishMode)selectedIndex;
+        UpdateThreatSummary();
+
+        int cost = _workingBlueprint.healPunishThreatCost;
+        if (_workingBlueprint.healPunishMode == BossHealPunishMode.Off)
+        {
+            SetStatus("Heal Punish OFF (+0 threat): boss ignores player flask heals.");
+        }
+        else if (_workingBlueprint.healPunishMode == BossHealPunishMode.PunishInNeutral)
+        {
+            SetStatus("Heal Punish NEUTRAL (+" + cost.ToString() + " threat): punishes careless heals in neutral.");
+        }
+        else
+        {
+            SetStatus("Heal Punish STRICT (+" + cost.ToString() + " threat): punishes neutral heals and interrupts late recovery.");
+        }
     }
 
     private void RefreshEnrageControlsAndNodes()
@@ -417,6 +442,7 @@ public class BossBuilderController : MonoBehaviour
         }
 
         _workingBlueprint.enrageThreatCost = _presets.CalculateEnrageThreatCost(_workingBlueprint);
+        _workingBlueprint.healPunishThreatCost = _presets.CalculateHealPunishThreatCost(_workingBlueprint);
         int totalThreat = _workingBlueprint.CalculateTotalThreatCost();
         int maxBudget = _workingBlueprint.maxThreatBudget;
 
@@ -504,6 +530,8 @@ public class BossBuilderController : MonoBehaviour
         data.enrageHealthRatio = 0.5f;
         data.enrageModifier = BossEnrageModifier.None;
         data.enrageThreatCost = 0;
+        data.healPunishMode = BossHealPunishMode.Off;
+        data.healPunishThreatCost = 0;
         data.rules = new List<BossRuleData>();
         return data;
     }
@@ -585,6 +613,13 @@ public class BossBuilderController : MonoBehaviour
             _layout.EnrageModifierDropdown.SetValueWithoutNotify(modIdx);
             _layout.EnrageModifierDropdown.RefreshShownValue();
             _layout.EnrageModifierDropdown.interactable = _workingBlueprint.enrageHealthRatio > 0.001f;
+        }
+
+        if (_layout.HealPunishDropdown != null)
+        {
+            int punishIdx = (int)_workingBlueprint.healPunishMode;
+            _layout.HealPunishDropdown.SetValueWithoutNotify(punishIdx);
+            _layout.HealPunishDropdown.RefreshShownValue();
         }
     }
 

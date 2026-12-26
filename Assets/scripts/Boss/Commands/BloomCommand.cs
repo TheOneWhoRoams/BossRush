@@ -159,12 +159,14 @@ public class BloomCommand : IBossCommand
         float remainingRecovery = _recoveryDuration - (PostSpawnHoldDuration + StowDuration);
         if (remainingRecovery > 0f)
         {
+            context.SetInterruptibleRecovery(true);
             float recoveryElapsed = 0f;
             while (recoveryElapsed < remainingRecovery)
             {
                 recoveryElapsed = recoveryElapsed + Time.deltaTime;
                 yield return null;
             }
+            context.SetInterruptibleRecovery(false);
         }
     }
 

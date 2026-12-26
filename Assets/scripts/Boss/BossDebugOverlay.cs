@@ -3,9 +3,9 @@ using UnityEngine;
 
 public class BossDebugOverlay
 {
-    private const float PanelWidth = 252f;
+    private const float PanelWidth = 260f;
     private const float PanelMargin = 14f;
-    private const float BasePanelHeight = 258f;
+    private const float BasePanelHeight = 278f;
     private const float AttackRowHeight = 26f;
 
     private readonly string[] _attackLabels;
@@ -58,6 +58,7 @@ public class BossDebugOverlay
     {
         string aiStateLabel = "N/A";
         string activeAttackLabel = "Idle";
+        string punishLabel = "Off";
 
         if (brain != null)
         {
@@ -74,6 +75,8 @@ public class BossDebugOverlay
             {
                 activeAttackLabel = brain.ActiveCommandName;
             }
+
+            punishLabel = brain.ActiveHealPunishMode.ToString();
         }
 
         string coreLabel = "SHIELDED";
@@ -82,7 +85,8 @@ public class BossDebugOverlay
             coreLabel = "EXPOSED";
         }
 
-        GUILayout.Label("AI: " + aiStateLabel + " | Attack: " + activeAttackLabel);
+        GUILayout.Label("AI: " + aiStateLabel + " | HealPunish: " + punishLabel);
+        GUILayout.Label("Attack: " + activeAttackLabel);
         GUILayout.Label("Visual: " + visuals.VisualStateName + " | Core: " + coreLabel);
     }
 

@@ -34,6 +34,9 @@ public class BossRulePresets
     private readonly List<string> _enrageModifierLabels;
     private readonly int[] _enrageModifierBaseCosts;
 
+    private readonly List<string> _healPunishLabels;
+    private readonly int[] _healPunishThreatCosts;
+
     public List<string> ConditionLabels
     {
         get { return _conditionLabels; }
@@ -82,6 +85,11 @@ public class BossRulePresets
     public List<string> EnrageModifierLabels
     {
         get { return _enrageModifierLabels; }
+    }
+
+    public List<string> HealPunishLabels
+    {
+        get { return _healPunishLabels; }
     }
 
     public BossRulePresets()
@@ -150,6 +158,12 @@ public class BossRulePresets
         _enrageModifierLabels.Add("Fast Windups");
         _enrageModifierLabels.Add("Relentless (Both)");
         _enrageModifierBaseCosts = new int[] { 0, 12, 16, 26 };
+
+        _healPunishLabels = new List<string>();
+        _healPunishLabels.Add("Off (+0)");
+        _healPunishLabels.Add("Neutral (+8)");
+        _healPunishLabels.Add("Strict (+15)");
+        _healPunishThreatCosts = new int[] { 0, 8, 15 };
     }
 
     public float GetRangeValue(int index)
@@ -244,6 +258,17 @@ public class BossRulePresets
         }
 
         return Mathf.RoundToInt(baseCost * thresholdMultiplier);
+    }
+
+    public int CalculateHealPunishThreatCost(BossBlueprintData blueprint)
+    {
+        if (blueprint == null)
+        {
+            return 0;
+        }
+
+        int modeIndex = (int)blueprint.healPunishMode;
+        return GetSafeInt(_healPunishThreatCosts, modeIndex, 0);
     }
 
     public int CalculateThreatCost(BossRuleData ruleData)

@@ -129,6 +129,11 @@ public class RadialShockwaveCommand : IBossCommand
             }
 
             float timeLeft = totalRecovery - recoveryElapsed;
+            if (recoveryElapsed >= (totalRecovery * 0.55f))
+            {
+                context.SetInterruptibleRecovery(true);
+            }
+
             if (barkRecallStarted == false && timeLeft <= BarkRecallLeadTime)
             {
                 barkRecallStarted = true;

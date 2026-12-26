@@ -174,12 +174,14 @@ public class RootSweepCommand : IBossCommand
         float remainingRecovery = _recoveryDuration - RetractDuration;
         if (remainingRecovery > 0f)
         {
+            context.SetInterruptibleRecovery(true);
             float recoveryElapsed = 0f;
             while (recoveryElapsed < remainingRecovery)
             {
                 recoveryElapsed = recoveryElapsed + Time.deltaTime;
                 yield return null;
             }
+            context.SetInterruptibleRecovery(false);
         }
     }
 

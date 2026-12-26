@@ -381,6 +381,11 @@ public class VineLashComboCommand : IBossCommand
         {
             recoveryElapsed = recoveryElapsed + Time.deltaTime;
 
+            if (recoveryElapsed >= (exposeRecovery * 0.50f))
+            {
+                context.SetInterruptibleRecovery(true);
+            }
+
             if (upperPivot != null && recoveryElapsed < 0.14f)
             {
                 float reboundU = Mathf.Clamp01(recoveryElapsed / 0.14f);

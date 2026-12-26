@@ -191,8 +191,13 @@ public class FocusLensCommand : IBossCommand
         while (recoveryElapsed < postShotRecovery)
         {
             recoveryElapsed = recoveryElapsed + Time.deltaTime;
+            if (recoveryElapsed >= (postShotRecovery * 0.50f))
+            {
+                context.SetInterruptibleRecovery(true);
+            }
             yield return null;
         }
+        context.SetInterruptibleRecovery(false);
 
         if (treeVisuals != null)
         {

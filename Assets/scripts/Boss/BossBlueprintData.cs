@@ -31,6 +31,13 @@ public enum BossEnrageModifier
     Relentless = 3
 }
 
+public enum BossHealPunishMode
+{
+    Off = 0,
+    PunishInNeutral = 1,
+    Strict = 2
+}
+
 [Serializable]
 public class BossRuleData
 {
@@ -62,6 +69,8 @@ public class BossBlueprintData
     public float enrageHealthRatio = 0.5f;
     public BossEnrageModifier enrageModifier = BossEnrageModifier.None;
     public int enrageThreatCost = 0;
+    public BossHealPunishMode healPunishMode = BossHealPunishMode.Off;
+    public int healPunishThreatCost = 0;
     public List<BossRuleData> rules = new List<BossRuleData>();
 
     public int CalculateTotalThreatCost()
@@ -71,6 +80,11 @@ public class BossBlueprintData
         if (enrageThreatCost > 0)
         {
             totalCost = totalCost + enrageThreatCost;
+        }
+
+        if (healPunishThreatCost > 0)
+        {
+            totalCost = totalCost + healPunishThreatCost;
         }
 
         if (rules == null)
@@ -103,6 +117,8 @@ public class BossBlueprintData
         blueprint.enrageHealthRatio = 0.5f;
         blueprint.enrageModifier = BossEnrageModifier.None;
         blueprint.enrageThreatCost = 0;
+        blueprint.healPunishMode = BossHealPunishMode.PunishInNeutral;
+        blueprint.healPunishThreatCost = 8;
         blueprint.rules = new List<BossRuleData>();
 
         BossRuleData glyphRuptureRule = CreateRule(
