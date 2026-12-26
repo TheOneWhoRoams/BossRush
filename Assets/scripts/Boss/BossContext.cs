@@ -241,6 +241,12 @@ public class BossContext
 
     public void SetShockwaveVisualEnabled(bool isEnabled)
     {
+        if (_attackVisuals != null)
+        {
+            _attackVisuals.SetShockwaveRuneEnabled(isEnabled);
+            return;
+        }
+
         if (_shockwaveRingRenderer == null)
         {
             return;
@@ -251,27 +257,29 @@ public class BossContext
 
     public void UpdateShockwaveVisual(Vector3 origin, float currentRadius, float currentHeightScale)
     {
-        if (_shockwaveRingTransform == null)
+        UpdateShockwaveRuneVisual(origin, currentRadius, 1.0f, 1.0f, 0.0f);
+    }
+
+    public void UpdateShockwaveRuneVisual(
+        Vector3 origin,
+        float targetRadius,
+        float revealProgress,
+        float fadeAlpha,
+        float flashAmount)
+    {
+        if (_attackVisuals == null)
         {
             return;
         }
 
-        Vector3 ringPosition = new Vector3(origin.x, _shockwaveGroundY, origin.z);
-        _shockwaveRingTransform.position = ringPosition;
-
-        float safeRadius = currentRadius;
-        if (safeRadius < 0.01f)
-        {
-            safeRadius = 0.01f;
-        }
-
-        float safeHeight = currentHeightScale;
-        if (safeHeight < 0.01f)
-        {
-            safeHeight = 0.01f;
-        }
-
-        _shockwaveRingTransform.localScale = new Vector3(safeRadius, safeHeight, safeRadius);
+        _attackVisuals.UpdateShockwaveRuneVisual(
+            origin,
+            ArenaFloorY,
+            targetRadius,
+            revealProgress,
+            fadeAlpha,
+            flashAmount
+        );
     }
 
     public void SetOuterRingVisualEnabled(bool isEnabled)

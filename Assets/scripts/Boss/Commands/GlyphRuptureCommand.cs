@@ -21,8 +21,8 @@ public class GlyphRuptureCommand : IBossCommand
     private const float OuterKnockbackMultiplier = 0.45f;
     private const float OuterKnockbackUpMultiplier = 0.40f;
 
-    private const float InnerPulseDuration = 0.30f;
-    private const float MinRingScale = 0.35f;
+    private const float InnerBlastFlashDuration = 0.28f;
+    private const float InitialRuneReveal = 0.08f;
     private const float BaseOuterTelegraphDuration = 0.78f;
     private const float MinOuterTelegraphDuration = 0.55f;
     private const float OuterDetonationFlashDuration = 0.30f;
@@ -124,7 +124,7 @@ public class GlyphRuptureCommand : IBossCommand
 
         context.SetTelegraphVisualEnabled(true);
         context.SetOuterRingVisualEnabled(false);
-        context.UpdateShockwaveVisual(origin, innerRadius, 0.14f);
+        context.UpdateShockwaveRuneVisual(origin, innerRadius, InitialRuneReveal, 1.0f, 0.0f);
         context.SetShockwaveVisualEnabled(true);
 
         float sprintDistance = innerRadius - MeleeStartOffset;
@@ -146,9 +146,8 @@ public class GlyphRuptureCommand : IBossCommand
         {
             elapsed = elapsed + Time.deltaTime;
             float progress = Mathf.Clamp01(elapsed / effectiveWindup);
-            float pulse = 0.5f + (0.5f * Mathf.Sin(elapsed * 16f));
-            float ringHeight = Mathf.Lerp(0.12f, 0.34f, progress) + (pulse * 0.08f);
-            context.UpdateShockwaveVisual(origin, innerRadius, ringHeight);
+            float reveal = Mathf.Lerp(InitialRuneReveal, 1.02f, progress);
+            context.UpdateShockwaveRuneVisual(origin, innerRadius, reveal, 1.0f, 0.0f);
             yield return null;
         }
     }
@@ -196,16 +195,13 @@ public class GlyphRuptureCommand : IBossCommand
         BossBloomFlowerPool flowerPool = context.BloomFlowers;
 
         float elapsed = 0f;
-        while (elapsed < InnerPulseDuration)
+        while (elapsed < InnerBlastFlashDuration)
         {
             elapsed = elapsed + Time.deltaTime;
-            float linearProgress = Mathf.Clamp01(elapsed / InnerPulseDuration);
-            float inverseProgress = 1f - linearProgress;
-            float easedProgress = 1f - (inverseProgress * inverseProgress * inverseProgress);
-
-            float currentRadius = Mathf.Lerp(MinRingScale, innerRadius, easedProgress);
-            float currentHeight = Mathf.Lerp(1.15f, 0.16f, linearProgress);
-            context.UpdateShockwaveVisual(origin, currentRadius, currentHeight);
+            float linearProgress = Mathf.Clamp01(elapsed / InnerBlastFlashDuration);
+            float flashAmount = 1.0f - linearProgress;
+            float fadeAlpha = Mathf.Lerp(1.0f, 0.85f, linearProgress);
+            context.UpdateShockwaveRuneVisual(origin, innerRadius, 1.08f, fadeAlpha, flashAmount);
 
             if (flowerPool != null && flowerCount > 0)
             {
@@ -215,8 +211,6 @@ public class GlyphRuptureCommand : IBossCommand
 
             yield return null;
         }
-
-        context.SetShockwaveVisualEnabled(false);
     }
 
     private IEnumerator ExecuteOuterBloomRingFollowUp(
@@ -243,6 +237,10 @@ public class GlyphRuptureCommand : IBossCommand
             telegraphElapsed = telegraphElapsed + Time.deltaTime;
             float progress = Mathf.Clamp01(telegraphElapsed / effectiveTelegraph);
 
+            // Slowly fade the inner floor rune sigil out as the outer amber ring takes over
+            float innerRuneFade = Mathf.Lerp(0.85f, 0.0f, progress);
+            context.UpdateShockwaveRuneVisual(origin, innerRadius, 1.08f, innerRuneFade, 0.0f);
+
             float emerge = Mathf.Lerp(0.45f, 1.0f, Mathf.Clamp01(progress * 1.8f));
             float open = Mathf.Clamp01((progress - 0.15f) / 0.85f);
             float flowerGlow = Mathf.Lerp(1.5f, 3.0f, progress);
@@ -258,6 +256,8 @@ public class GlyphRuptureCommand : IBossCommand
 
             yield return null;
         }
+
+        context.SetShockwaveVisualEnabled(false);
 
         // Detonate outer annular ring (everything outside innerRadius up to outerRadius)
         float outerDamage = _damage * OuterDamageShare;

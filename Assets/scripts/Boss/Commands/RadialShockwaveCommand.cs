@@ -4,10 +4,9 @@ using UnityEngine;
 
 public class RadialShockwaveCommand : IBossCommand
 {
-    private const float DefaultPulseDuration = 0.28f;
-    private const float MinRingScale = 0.35f;
-    private const float InitialRingHeightScale = 1.0f;
-    private const float FinalRingHeightScale = 0.15f;
+    private const float InitialRuneReveal = 0.08f;
+    private const float DefaultRuneFadeDuration = 0.85f;
+    private const float FlashDecayDuration = 0.24f;
 
     private readonly float _windupDuration;
     private readonly float _recoveryDuration;
@@ -42,8 +41,19 @@ public class RadialShockwaveCommand : IBossCommand
             yield break;
         }
 
+        Vector3 trunkXZ = context.TrunkCenterXZ;
+        Vector3 shockwaveOrigin = new Vector3(trunkXZ.x, context.ArenaFloorY, trunkXZ.z);
+
         context.SetTelegraphVisualEnabled(true);
-        context.SetShockwaveVisualEnabled(false);
+        if (_radius > 0f)
+        {
+            context.UpdateShockwaveRuneVisual(shockwaveOrigin, _radius, InitialRuneReveal, 1.0f, 0.0f);
+            context.SetShockwaveVisualEnabled(true);
+        }
+        else
+        {
+            context.SetShockwaveVisualEnabled(false);
+        }
 
         float effectiveWindup = _windupDuration * context.ActiveWindupMultiplier;
         if (effectiveWindup > 0f)
@@ -52,39 +62,38 @@ public class RadialShockwaveCommand : IBossCommand
             while (windupElapsed < effectiveWindup)
             {
                 windupElapsed = windupElapsed + Time.deltaTime;
+                if (_radius > 0f)
+                {
+                    float progress = Mathf.Clamp01(windupElapsed / effectiveWindup);
+                    float reveal = Mathf.Lerp(InitialRuneReveal, 1.02f, progress);
+                    context.UpdateShockwaveRuneVisual(shockwaveOrigin, _radius, reveal, 1.0f, 0.0f);
+                }
                 yield return null;
             }
         }
 
-        Vector3 shockwaveOrigin = context.BossTransform.position;
-        ApplyShockwaveHitCheck(context, shockwaveOrigin);
+        ApplyShockwaveHitCheck(context, context.BossTransform.position);
+        context.SetTelegraphVisualEnabled(false);
 
-        float pulseDuration = CalculatePulseDuration();
-        if (pulseDuration > 0f && _radius > 0f)
+        float fadeDuration = CalculateFadeDuration();
+        if (fadeDuration > 0f && _radius > 0f)
         {
-            context.UpdateShockwaveVisual(shockwaveOrigin, MinRingScale, InitialRingHeightScale);
-            context.SetShockwaveVisualEnabled(true);
-
-            float pulseElapsed = 0f;
-            while (pulseElapsed < pulseDuration)
+            float fadeElapsed = 0f;
+            while (fadeElapsed < fadeDuration)
             {
-                pulseElapsed = pulseElapsed + Time.deltaTime;
-                float linearProgress = Mathf.Clamp01(pulseElapsed / pulseDuration);
-                float inverseProgress = 1f - linearProgress;
-                float easedProgress = 1f - (inverseProgress * inverseProgress * inverseProgress);
+                fadeElapsed = fadeElapsed + Time.deltaTime;
+                float fadeProgress = Mathf.Clamp01(fadeElapsed / fadeDuration);
+                float flashAmount = 1.0f - Mathf.Clamp01(fadeElapsed / FlashDecayDuration);
+                float fadeAlpha = 1.0f - (fadeProgress * fadeProgress);
 
-                float currentRadius = Mathf.Lerp(MinRingScale, _radius, easedProgress);
-                float currentHeight = Mathf.Lerp(InitialRingHeightScale, FinalRingHeightScale, linearProgress);
-                context.UpdateShockwaveVisual(shockwaveOrigin, currentRadius, currentHeight);
-
+                context.UpdateShockwaveRuneVisual(shockwaveOrigin, _radius, 1.08f, fadeAlpha, flashAmount);
                 yield return null;
             }
         }
 
         context.SetShockwaveVisualEnabled(false);
-        context.SetTelegraphVisualEnabled(false);
 
-        float remainingRecovery = _recoveryDuration - pulseDuration;
+        float remainingRecovery = _recoveryDuration - fadeDuration;
         if (remainingRecovery > 0f)
         {
             float recoveryElapsed = 0f;
@@ -194,14 +203,14 @@ public class RadialShockwaveCommand : IBossCommand
         }
     }
 
-    private float CalculatePulseDuration()
+    private float CalculateFadeDuration()
     {
-        if (_recoveryDuration > 0f && _recoveryDuration < DefaultPulseDuration)
+        if (_recoveryDuration > 0f && _recoveryDuration < DefaultRuneFadeDuration)
         {
             return _recoveryDuration;
         }
 
-        return DefaultPulseDuration;
+        return DefaultRuneFadeDuration;
     }
 
     private float ClampNonNegative(float value)

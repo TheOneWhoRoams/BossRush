@@ -3,23 +3,27 @@ using UnityEngine.Rendering;
 
 public class BossAttackVisuals
 {
-    private const int RingSegmentCount = 36;
-    private const float RingInnerRadius = 0.84f;
-    private const float RingOuterRadius = 1.0f;
-    private const float RingBaseHeight = 0.45f;
+    private const int RuneTextureResolution = 1024;
+    private const float RuneFloorHeightOffset = 0.032f;
 
-    private GameObject _shockwaveRingObject;
-    private Mesh _shockwaveRingMesh;
-    private MeshRenderer _shockwaveRingRenderer;
+    private static readonly int RevealProgressId = Shader.PropertyToID("_RevealProgress");
+    private static readonly int FadeAlphaId = Shader.PropertyToID("_FadeAlpha");
+    private static readonly int FlashAmountId = Shader.PropertyToID("_FlashAmount");
+
+    private GameObject _shockwaveRuneObject;
+    private Mesh _shockwaveRuneMesh;
+    private MeshRenderer _shockwaveRuneRenderer;
+    private Material _shockwaveRuneMaterial;
+    private Texture2D _shockwaveRuneTexture;
     private BossOuterRuptureRingVisual _outerRingVisual;
 
     public Transform ShockwaveRingTransform
     {
         get
         {
-            if (_shockwaveRingObject != null)
+            if (_shockwaveRuneObject != null)
             {
-                return _shockwaveRingObject.transform;
+                return _shockwaveRuneObject.transform;
             }
 
             return null;
@@ -28,7 +32,7 @@ public class BossAttackVisuals
 
     public MeshRenderer ShockwaveRingRenderer
     {
-        get { return _shockwaveRingRenderer; }
+        get { return _shockwaveRuneRenderer; }
     }
 
     public void InitializeShockwaveVisual(
@@ -39,37 +43,78 @@ public class BossAttackVisuals
     {
         Dispose();
 
-        _shockwaveRingObject = new GameObject(ownerName + "_ShockwaveRing");
+        _shockwaveRuneObject = new GameObject(ownerName + "_ShockwaveRuneCircle");
         if (parentTransform != null)
         {
-            _shockwaveRingObject.transform.SetParent(parentTransform, true);
+            _shockwaveRuneObject.transform.SetParent(parentTransform, true);
         }
 
-        MeshFilter meshFilter = _shockwaveRingObject.AddComponent<MeshFilter>();
-        MeshRenderer meshRenderer = _shockwaveRingObject.AddComponent<MeshRenderer>();
+        MeshFilter meshFilter = _shockwaveRuneObject.AddComponent<MeshFilter>();
+        MeshRenderer meshRenderer = _shockwaveRuneObject.AddComponent<MeshRenderer>();
 
-        _shockwaveRingMesh = CreateShockwaveRingMesh(
-            RingSegmentCount,
-            RingInnerRadius,
-            RingOuterRadius,
-            RingBaseHeight
-        );
-        meshFilter.sharedMesh = _shockwaveRingMesh;
+        _shockwaveRuneMesh = CreateFloorQuadMesh();
+        meshFilter.sharedMesh = _shockwaveRuneMesh;
 
-        Material resolvedMaterial = ResolveShockwaveMaterial(shockwaveMaterial, telegraphRenderers);
-        if (resolvedMaterial != null)
+        _shockwaveRuneTexture = BossFloorRuneTextureGenerator.Generate(RuneTextureResolution);
+        _shockwaveRuneMaterial = CreateFloorRuneMaterial(_shockwaveRuneTexture, shockwaveMaterial, telegraphRenderers);
+
+        if (_shockwaveRuneMaterial != null)
         {
-            meshRenderer.sharedMaterial = resolvedMaterial;
+            meshRenderer.sharedMaterial = _shockwaveRuneMaterial;
         }
 
         meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
         meshRenderer.receiveShadows = false;
         meshRenderer.enabled = false;
 
-        _shockwaveRingRenderer = meshRenderer;
+        _shockwaveRuneRenderer = meshRenderer;
 
         _outerRingVisual = new BossOuterRuptureRingVisual();
         _outerRingVisual.Initialize(parentTransform, ownerName);
+    }
+
+    public void SetShockwaveRuneEnabled(bool isEnabled)
+    {
+        if (_shockwaveRuneRenderer == null)
+        {
+            return;
+        }
+
+        _shockwaveRuneRenderer.enabled = isEnabled;
+    }
+
+    public void UpdateShockwaveRuneVisual(
+        Vector3 origin,
+        float floorY,
+        float targetRadius,
+        float revealProgress,
+        float fadeAlpha,
+        float flashAmount)
+    {
+        if (_shockwaveRuneObject == null)
+        {
+            return;
+        }
+
+        float safeRadius = targetRadius;
+        if (safeRadius < 0.5f)
+        {
+            safeRadius = 0.5f;
+        }
+
+        // Outer crimson seal lives at normalized radius 0.96 -> scale quad so seal lands at exact targetRadius
+        float quadRadius = safeRadius / BossFloorRuneTextureGenerator.OuterSealNormalizedRadius;
+
+        _shockwaveRuneObject.transform.position = new Vector3(origin.x, floorY + RuneFloorHeightOffset, origin.z);
+        _shockwaveRuneObject.transform.rotation = Quaternion.identity;
+        _shockwaveRuneObject.transform.localScale = new Vector3(quadRadius, 1f, quadRadius);
+
+        if (_shockwaveRuneMaterial != null)
+        {
+            _shockwaveRuneMaterial.SetFloat(RevealProgressId, Mathf.Clamp(revealProgress, 0f, 1.25f));
+            _shockwaveRuneMaterial.SetFloat(FadeAlphaId, Mathf.Clamp01(fadeAlpha));
+            _shockwaveRuneMaterial.SetFloat(FlashAmountId, Mathf.Clamp01(flashAmount));
+        }
     }
 
     public void SetOuterRingEnabled(bool isEnabled)
@@ -107,16 +152,28 @@ public class BossAttackVisuals
 
     public void Dispose()
     {
-        if (_shockwaveRingMesh != null)
+        if (_shockwaveRuneMesh != null)
         {
-            Object.Destroy(_shockwaveRingMesh);
-            _shockwaveRingMesh = null;
+            Object.Destroy(_shockwaveRuneMesh);
+            _shockwaveRuneMesh = null;
         }
 
-        if (_shockwaveRingObject != null)
+        if (_shockwaveRuneMaterial != null)
         {
-            Object.Destroy(_shockwaveRingObject);
-            _shockwaveRingObject = null;
+            Object.Destroy(_shockwaveRuneMaterial);
+            _shockwaveRuneMaterial = null;
+        }
+
+        if (_shockwaveRuneTexture != null)
+        {
+            Object.Destroy(_shockwaveRuneTexture);
+            _shockwaveRuneTexture = null;
+        }
+
+        if (_shockwaveRuneObject != null)
+        {
+            Object.Destroy(_shockwaveRuneObject);
+            _shockwaveRuneObject = null;
         }
 
         if (_outerRingVisual != null)
@@ -125,24 +182,36 @@ public class BossAttackVisuals
             _outerRingVisual = null;
         }
 
-        _shockwaveRingRenderer = null;
+        _shockwaveRuneRenderer = null;
     }
 
-    private Material ResolveShockwaveMaterial(Material preferredMaterial, Renderer[] telegraphRenderers)
+    private Material CreateFloorRuneMaterial(Texture2D maskTexture, Material fallbackMaterial, Renderer[] telegraphRenderers)
     {
-        if (preferredMaterial != null)
+        Shader runeShader = Shader.Find("BossRush/BossFloorRuneShockwave");
+        if (runeShader != null)
         {
-            return preferredMaterial;
+            Material mat = new Material(runeShader);
+            mat.name = "BossFloorRuneShockwaveMat";
+            mat.SetTexture("_MainTex", maskTexture);
+            mat.SetFloat(RevealProgressId, 0f);
+            mat.SetFloat(FadeAlphaId, 0f);
+            mat.SetFloat(FlashAmountId, 0f);
+            return mat;
+        }
+
+        if (fallbackMaterial != null)
+        {
+            return new Material(fallbackMaterial);
         }
 
         if (telegraphRenderers != null)
         {
             for (int i = 0; i < telegraphRenderers.Length; i++)
             {
-                Renderer currentRenderer = telegraphRenderers[i];
-                if (currentRenderer != null && currentRenderer.sharedMaterial != null)
+                Renderer current = telegraphRenderers[i];
+                if (current != null && current.sharedMaterial != null)
                 {
-                    return currentRenderer.sharedMaterial;
+                    return new Material(current.sharedMaterial);
                 }
             }
         }
@@ -150,79 +219,42 @@ public class BossAttackVisuals
         return null;
     }
 
-    private Mesh CreateShockwaveRingMesh(int segmentCount, float innerRadius, float outerRadius, float height)
+    private Mesh CreateFloorQuadMesh()
     {
         Mesh mesh = new Mesh();
-        mesh.name = "ProceduralShockwaveRing";
+        mesh.name = "ProceduralFloorRuneQuad";
 
-        int ringVertexCount = segmentCount * 4;
-        Vector3[] vertices = new Vector3[ringVertexCount];
-        Vector3[] normals = new Vector3[ringVertexCount];
-        int[] triangles = new int[segmentCount * 18];
+        Vector3[] vertices = new Vector3[4];
+        vertices[0] = new Vector3(-1f, 0f, -1f);
+        vertices[1] = new Vector3(-1f, 0f, 1f);
+        vertices[2] = new Vector3(1f, 0f, 1f);
+        vertices[3] = new Vector3(1f, 0f, -1f);
 
-        float angleStep = (Mathf.PI * 2f) / segmentCount;
+        Vector3[] normals = new Vector3[4];
+        normals[0] = Vector3.up;
+        normals[1] = Vector3.up;
+        normals[2] = Vector3.up;
+        normals[3] = Vector3.up;
 
-        for (int i = 0; i < segmentCount; i++)
-        {
-            float angle = i * angleStep;
-            float cosAngle = Mathf.Cos(angle);
-            float sinAngle = Mathf.Sin(angle);
+        Vector2[] uvs = new Vector2[4];
+        uvs[0] = new Vector2(0f, 0f);
+        uvs[1] = new Vector2(0f, 1f);
+        uvs[2] = new Vector2(1f, 1f);
+        uvs[3] = new Vector2(1f, 0f);
 
-            int baseVertex = i * 4;
-
-            // 0: inner bottom, 1: inner top, 2: outer top, 3: outer bottom
-            vertices[baseVertex + 0] = new Vector3(cosAngle * innerRadius, 0f, sinAngle * innerRadius);
-            vertices[baseVertex + 1] = new Vector3(cosAngle * innerRadius, height, sinAngle * innerRadius);
-            vertices[baseVertex + 2] = new Vector3(cosAngle * outerRadius, height, sinAngle * outerRadius);
-            vertices[baseVertex + 3] = new Vector3(cosAngle * outerRadius, 0f, sinAngle * outerRadius);
-
-            normals[baseVertex + 0] = new Vector3(-cosAngle, 0f, -sinAngle);
-            normals[baseVertex + 1] = Vector3.up;
-            normals[baseVertex + 2] = Vector3.up;
-            normals[baseVertex + 3] = new Vector3(cosAngle, 0f, sinAngle);
-
-            int nextSegment = i + 1;
-            if (nextSegment >= segmentCount)
-            {
-                nextSegment = 0;
-            }
-
-            int nextBaseVertex = nextSegment * 4;
-            int triOffset = i * 18;
-
-            // Top face (+Y normal, clockwise when viewed from above)
-            triangles[triOffset + 0] = baseVertex + 1;
-            triangles[triOffset + 1] = nextBaseVertex + 1;
-            triangles[triOffset + 2] = nextBaseVertex + 2;
-
-            triangles[triOffset + 3] = baseVertex + 1;
-            triangles[triOffset + 4] = nextBaseVertex + 2;
-            triangles[triOffset + 5] = baseVertex + 2;
-
-            // Outer wall (outward radial normal)
-            triangles[triOffset + 6] = baseVertex + 2;
-            triangles[triOffset + 7] = nextBaseVertex + 2;
-            triangles[triOffset + 8] = nextBaseVertex + 3;
-
-            triangles[triOffset + 9] = baseVertex + 2;
-            triangles[triOffset + 10] = nextBaseVertex + 3;
-            triangles[triOffset + 11] = baseVertex + 3;
-
-            // Inner wall (inward radial normal)
-            triangles[triOffset + 12] = baseVertex + 0;
-            triangles[triOffset + 13] = nextBaseVertex + 0;
-            triangles[triOffset + 14] = nextBaseVertex + 1;
-
-            triangles[triOffset + 15] = baseVertex + 0;
-            triangles[triOffset + 16] = nextBaseVertex + 1;
-            triangles[triOffset + 17] = baseVertex + 1;
-        }
+        int[] triangles = new int[6];
+        triangles[0] = 0;
+        triangles[1] = 1;
+        triangles[2] = 2;
+        triangles[3] = 0;
+        triangles[4] = 2;
+        triangles[5] = 3;
 
         mesh.vertices = vertices;
         mesh.normals = normals;
+        mesh.uv = uvs;
         mesh.triangles = triangles;
         mesh.RecalculateBounds();
-
         return mesh;
     }
 }
