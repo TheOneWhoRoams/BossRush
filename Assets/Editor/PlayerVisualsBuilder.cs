@@ -74,7 +74,7 @@ public static class PlayerVisualsBuilder
         BuildBoot(rightFootPivot, visualLayer, darkSlateMat, soleMat, goldTrimMat);
 
         Transform rightHandPivot = CreateEmptyChild(visualsTransform, "RightHandPivot", new Vector3(0.56f, -0.08f, 0.12f), visualLayer);
-        rightHandPivot.localRotation = Quaternion.Euler(-28f, 14f, -8f);
+        rightHandPivot.localRotation = Quaternion.Euler(-20f, 8f, -88f);
         BuildGloveHand(rightHandPivot, visualLayer, true, gloveMat, goldTrimMat);
         BuildSwordVisual(rightHandPivot, visualLayer, bladeSteelMat, bladeRidgeMat, goldTrimMat, darkSlateMat);
 

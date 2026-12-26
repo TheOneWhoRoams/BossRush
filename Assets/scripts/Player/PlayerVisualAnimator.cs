@@ -35,7 +35,7 @@ public class PlayerVisualAnimator : MonoBehaviour
     [SerializeField] private float poseBlendSpeed = 14f;
 
     [Header("Sword & Attack Pose")]
-    [SerializeField] private Vector3 swordIdleEuler = new Vector3(-28f, 14f, -8f);
+    [SerializeField] private Vector3 swordIdleEuler = new Vector3(-20f, 8f, -88f);
     [SerializeField] private Vector3 attackHandLocalOffset = new Vector3(0f, 0f, 0.65f);
     [SerializeField] private float attackSnapSpeed = 32f;
 

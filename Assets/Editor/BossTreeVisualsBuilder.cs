@@ -766,6 +766,23 @@ public static class BossTreeVisualsBuilder
                     CreatePart(singleRoot, "Fork_" + s.ToString(), PrimitiveType.Cube, forkMid, forkRot.eulerAngles + new Vector3(5f, 0f, 0f), new Vector3(width * 0.52f, height * 0.62f, forkLen), barkDarkMat, layer);
                 }
 
+                // Pre-pooled Phase 2 3-generation creeping root web (stowed inactive in Phase 1)
+                if (s >= 1 && s <= 6)
+                {
+                    BuildCreepingEnrageWebBranch(
+                        singleRoot,
+                        i,
+                        s,
+                        prevPoint,
+                        segDelta.normalized,
+                        layer,
+                        barkDarkMat,
+                        barkRidgeMat,
+                        barkMossMat,
+                        corruptionMagentaMat
+                    );
+                }
+
                 prevPoint = nextPoint;
             }
 
@@ -783,6 +800,175 @@ public static class BossTreeVisualsBuilder
                 soilDarkMat,
                 soilMossMat
             );
+        }
+    }
+
+    private static void BuildCreepingEnrageWebBranch(
+        Transform singleRoot,
+        int rootIndex,
+        int segIndex,
+        Vector3 anchorLocal,
+        Vector3 rootForward,
+        int layer,
+        Material barkDarkMat,
+        Material barkRidgeMat,
+        Material barkMossMat,
+        Material corruptionMagentaMat)
+    {
+        int seed = 4500 + (rootIndex * 131) + (segIndex * 29);
+
+        float sideSign = 1f;
+        if (((rootIndex + segIndex) % 2) == 1)
+        {
+            sideSign = -1f;
+        }
+
+        Vector3 gen1Dir = Quaternion.AngleAxis(sideSign * HashRange(seed + 1, 42f, 76f), Vector3.up) * rootForward;
+        gen1Dir.y = 0f;
+        if (gen1Dir.sqrMagnitude < 0.001f)
+        {
+            gen1Dir = Vector3.right;
+        }
+        gen1Dir.Normalize();
+
+        Vector3 gen1Start = new Vector3(anchorLocal.x, 0f, anchorLocal.z);
+        float gen1Len = HashRange(seed + 2, 4.2f, 6.8f);
+        float gen1W = HashRange(seed + 3, 0.22f, 0.30f);
+        float gen1H = HashRange(seed + 4, 0.12f, 0.18f);
+        Material gen1Mat = PickBarkMaterial(seed + 5, barkDarkMat, barkRidgeMat, barkMossMat);
+
+        bool gen1HasVein = ((rootIndex + segIndex) % 2) == 0;
+        CreateCreepingTendril(
+            singleRoot,
+            "EnrageGen1_" + segIndex.ToString(),
+            gen1Start,
+            gen1Dir,
+            gen1Len,
+            gen1W,
+            gen1H,
+            gen1Mat,
+            gen1HasVein,
+            corruptionMagentaMat,
+            layer
+        );
+
+        // Two Gen 2 secondary tendrils branching from Gen 1 mid-point and tip into open arena wedges
+        for (int g2 = 0; g2 < 2; g2++)
+        {
+            int g2Seed = seed + 40 + (g2 * 23);
+            float attachFrac = 0.52f;
+            float turnSign = -sideSign;
+            if (g2 == 1)
+            {
+                attachFrac = 0.94f;
+                turnSign = sideSign;
+            }
+
+            Vector3 gen2Start = gen1Start + (gen1Dir * (gen1Len * attachFrac));
+            float gen2Angle = turnSign * HashRange(g2Seed + 1, 28f, 62f);
+            Vector3 gen2Dir = Quaternion.AngleAxis(gen2Angle, Vector3.up) * gen1Dir;
+            gen2Dir.y = 0f;
+            gen2Dir.Normalize();
+
+            float gen2Len = HashRange(g2Seed + 2, 3.2f, 5.6f);
+            float gen2W = HashRange(g2Seed + 3, 0.15f, 0.22f);
+            float gen2H = HashRange(g2Seed + 4, 0.09f, 0.13f);
+            Material gen2Mat = PickBarkMaterial(g2Seed + 5, barkRidgeMat, barkDarkMat, barkMossMat);
+
+            bool gen2HasVein = ((rootIndex + segIndex + g2) % 3) == 0;
+            CreateCreepingTendril(
+                singleRoot,
+                "EnrageGen2_" + segIndex.ToString() + "_" + g2.ToString(),
+                gen2Start,
+                gen2Dir,
+                gen2Len,
+                gen2W,
+                gen2H,
+                gen2Mat,
+                gen2HasVein,
+                corruptionMagentaMat,
+                layer
+            );
+
+            // Gen 3 fine creeping runner spiderwebbing further across the floor from Gen 2 tip
+            int g3Seed = g2Seed + 100;
+            float gen3Attach = HashRange(g3Seed + 1, 0.68f, 0.94f);
+            Vector3 gen3Start = gen2Start + (gen2Dir * (gen2Len * gen3Attach));
+            float gen3TurnSign = -turnSign;
+            if (Hash01(g3Seed + 2) < 0.45f)
+            {
+                gen3TurnSign = turnSign;
+            }
+
+            Vector3 gen3Dir = Quaternion.AngleAxis(gen3TurnSign * HashRange(g3Seed + 3, 24f, 58f), Vector3.up) * gen2Dir;
+            gen3Dir.y = 0f;
+            gen3Dir.Normalize();
+
+            float gen3Len = HashRange(g3Seed + 4, 2.6f, 4.6f);
+            float gen3W = HashRange(g3Seed + 5, 0.10f, 0.15f);
+            float gen3H = HashRange(g3Seed + 6, 0.06f, 0.09f);
+            Material gen3Mat = PickBarkMaterial(g3Seed + 7, barkDarkMat, barkMossMat, barkRidgeMat);
+
+            CreateCreepingTendril(
+                singleRoot,
+                "EnrageGen3_" + segIndex.ToString() + "_" + g2.ToString(),
+                gen3Start,
+                gen3Dir,
+                gen3Len,
+                gen3W,
+                gen3H,
+                gen3Mat,
+                false,
+                corruptionMagentaMat,
+                layer
+            );
+        }
+    }
+
+    private static void CreateCreepingTendril(
+        Transform parent,
+        string tendrilName,
+        Vector3 startLocal,
+        Vector3 dirLocal,
+        float length,
+        float width,
+        float height,
+        Material barkMat,
+        bool addCorruptionVein,
+        Material veinMat,
+        int layer)
+    {
+        Transform pivot = CreateEmptyChild(parent, tendrilName, startLocal, layer);
+        pivot.localRotation = Quaternion.LookRotation(dirLocal, Vector3.up);
+
+        // Two slightly angled half-segments so each creeping tendril curves naturally instead of looking ruler-straight
+        float halfLen = length * 0.52f;
+        Transform segA = CreatePart(pivot, "StemA", PrimitiveType.Cube, new Vector3(0f, height * 0.44f, halfLen * 0.5f), new Vector3(0f, 4f, 0f), new Vector3(width, height, halfLen), barkMat, layer);
+        DisableShadows(segA);
+
+        Transform segB = CreatePart(pivot, "StemB", PrimitiveType.Cube, new Vector3(0.08f, height * 0.34f, length * 0.74f), new Vector3(1.5f, -7f, 0f), new Vector3(width * 0.72f, height * 0.76f, length * 0.54f), barkMat, layer);
+        DisableShadows(segB);
+
+        if (addCorruptionVein == true && veinMat != null)
+        {
+            Transform vein = CreatePart(pivot, "RootVein_Web", PrimitiveType.Cube, new Vector3(0f, height * 0.88f, length * 0.42f), Vector3.zero, new Vector3(0.055f, 0.035f, length * 0.52f), veinMat, layer);
+            DisableShadows(vein);
+        }
+
+        pivot.gameObject.SetActive(false);
+    }
+
+    private static void DisableShadows(Transform part)
+    {
+        if (part == null)
+        {
+            return;
+        }
+
+        Renderer r = part.GetComponent<Renderer>();
+        if (r != null)
+        {
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
     }
 
@@ -982,12 +1168,19 @@ public static class BossTreeVisualsBuilder
         Collider coreCollider = sphereTransform.GetComponent<Collider>();
 
         SerializedObject so = new SerializedObject(ctrl);
+        Transform rootsTransform = treeObj.transform.Find("model/roots");
         SetObjectRef(so, "trunkAnchor", trunkTransform);
         SetObjectRef(so, "upperTrunkPivot", pivotCenterTransform);
         SetObjectRef(so, "corePivot", sphereTransform);
         SetObjectRef(so, "coreCollider", coreCollider);
         SetObjectRef(so, "orbitingBarkRing", barkRingRoot);
+        SetObjectRef(so, "rootsRoot", rootsTransform);
         SetObjectRef(so, "playerTransform", playerTransform);
+        SetFloatProp(so, "phase2RootWidthMultiplier", 1.15f);
+        SetFloatProp(so, "phase2RootHeightMultiplier", 1.22f);
+        SetFloatProp(so, "phase2ForkLengthMultiplier", 1.25f);
+        SetFloatProp(so, "phase2OffshootCascadeDuration", 0.70f);
+        SetFloatProp(so, "phase2OffshootPopDuration", 0.55f);
 
         SerializedProperty slabsProp = so.FindProperty("orbitingBarkSlabs");
         if (slabsProp != null)
@@ -1018,6 +1211,15 @@ public static class BossTreeVisualsBuilder
         if (prop != null)
         {
             prop.objectReferenceValue = value;
+        }
+    }
+
+    private static void SetFloatProp(SerializedObject so, string propName, float value)
+    {
+        SerializedProperty prop = so.FindProperty(propName);
+        if (prop != null)
+        {
+            prop.floatValue = value;
         }
     }
 

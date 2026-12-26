@@ -18,6 +18,7 @@ public class BossTreeVisualController : MonoBehaviour
     [SerializeField] private Collider coreCollider;
     [SerializeField] private Transform orbitingBarkRing;
     [SerializeField] private Transform[] orbitingBarkSlabs;
+    [SerializeField] private Transform rootsRoot;
     [SerializeField] private Renderer[] coreEnergyRenderers;
     [SerializeField] private Transform playerTransform;
 
@@ -44,6 +45,17 @@ public class BossTreeVisualController : MonoBehaviour
     [SerializeField] private Color phase2CoreAccentColor = new Color(0.98f, 0.18f, 0.72f, 1f);
     [SerializeField] private Color phase2BarkGlowColor = new Color(1.0f, 0.20f, 0.62f, 1f);
     [SerializeField] private Color phase1BarkGlowColor = new Color(0.16f, 0.88f, 1.0f, 1f);
+
+    [Header("Phase 2 Root Growth")]
+    [SerializeField] private float phase2RootWidthMultiplier = 1.15f;
+    [SerializeField] private float phase2RootHeightMultiplier = 1.22f;
+    [SerializeField] private float phase2ForkLengthMultiplier = 1.25f;
+    [SerializeField] private float phase2OffshootCascadeDuration = 0.70f;
+    [SerializeField] private float phase2OffshootPopDuration = 0.55f;
+    [SerializeField] private float phase2Gen2WaveOffset = 0.55f;
+    [SerializeField] private float phase2Gen3WaveOffset = 1.15f;
+    [SerializeField] private Color phase1RootVeinColor = new Color(0.85f, 0.14f, 0.34f, 1f);
+    [SerializeField] private Color phase2RootVeinColor = new Color(1.0f, 0.18f, 0.56f, 1f);
 
     [Header("Core Exposure Visuals")]
     [SerializeField] private Color coreShieldedColor = new Color(0.18f, 0.78f, 0.96f, 1f);
@@ -123,6 +135,16 @@ public class BossTreeVisualController : MonoBehaviour
     private float _exposureBlend;
     private float _phase2Blend;
     private float _phase2PulseTimer;
+    private float _rootGrowthProgress;
+
+    private Transform[] _rootGrowSegments;
+    private Vector3[] _rootGrowBaseScales;
+    private Vector3[] _rootGrowBasePositions;
+    private bool[] _rootGrowIsFork;
+    private Transform[] _enrageOffshoots;
+    private Vector3[] _enrageOffshootBaseScales;
+    private float[] _enrageOffshootDelays;
+    private Renderer[] _rootVeinRenderers;
 
     private float _staggerElapsed;
     private float _recoveryElapsed;
@@ -142,6 +164,7 @@ public class BossTreeVisualController : MonoBehaviour
 
     private MaterialPropertyBlock _corePropertyBlock;
     private MaterialPropertyBlock _barkGlowPropertyBlock;
+    private MaterialPropertyBlock _rootVeinPropertyBlock;
     private int _baseColorPropId;
     private int _emissionColorPropId;
     private int _legacyColorPropId;
@@ -177,6 +200,7 @@ public class BossTreeVisualController : MonoBehaviour
         _elapsedIdleTime = _elapsedIdleTime + dt;
 
         UpdatePhase2State(dt);
+        UpdatePhase2RootGrowth(dt);
 
         if (_state == TreeVisualState.Idle)
         {
@@ -322,6 +346,11 @@ public class BossTreeVisualController : MonoBehaviour
                 playerTransform = playerObj.transform;
             }
         }
+
+        if (rootsRoot == null)
+        {
+            rootsRoot = transform.Find("model/roots");
+        }
     }
 
     private void CacheRestTransforms()
@@ -384,12 +413,113 @@ public class BossTreeVisualController : MonoBehaviour
 
             _barkSlabBaseHeights[i] = heightOffset;
         }
+
+        CacheRootGrowthTargets();
+    }
+
+    private void CacheRootGrowthTargets()
+    {
+        if (rootsRoot == null)
+        {
+            _rootGrowSegments = new Transform[0];
+            _rootGrowBaseScales = new Vector3[0];
+            _rootGrowBasePositions = new Vector3[0];
+            _rootGrowIsFork = new bool[0];
+            _enrageOffshoots = new Transform[0];
+            _enrageOffshootBaseScales = new Vector3[0];
+            _enrageOffshootDelays = new float[0];
+            _rootVeinRenderers = new Renderer[0];
+            return;
+        }
+
+        Transform[] all = rootsRoot.GetComponentsInChildren<Transform>(true);
+        int growCount = 0;
+        int offshootCount = 0;
+        int veinCount = 0;
+
+        for (int i = 0; i < all.Length; i++)
+        {
+            string n = all[i].name;
+            if (n.StartsWith("Seg_") == true || n.StartsWith("Knuckle_") == true || n.StartsWith("Fork_") == true)
+            {
+                growCount = growCount + 1;
+            }
+            else if (IsEnrageTendrilName(n) == true)
+            {
+                offshootCount = offshootCount + 1;
+            }
+            else if (n.StartsWith("RootVein_") == true)
+            {
+                veinCount = veinCount + 1;
+            }
+        }
+
+        _rootGrowSegments = new Transform[growCount];
+        _rootGrowBaseScales = new Vector3[growCount];
+        _rootGrowBasePositions = new Vector3[growCount];
+        _rootGrowIsFork = new bool[growCount];
+
+        _enrageOffshoots = new Transform[offshootCount];
+        _enrageOffshootBaseScales = new Vector3[offshootCount];
+        _enrageOffshootDelays = new float[offshootCount];
+
+        _rootVeinRenderers = new Renderer[veinCount];
+
+        Vector3 centerXZ = new Vector3(rootsRoot.position.x, 0f, rootsRoot.position.z);
+        int gi = 0;
+        int oi = 0;
+        int vi = 0;
+
+        for (int i = 0; i < all.Length; i++)
+        {
+            Transform t = all[i];
+            string n = t.name;
+
+            if (n.StartsWith("Seg_") == true || n.StartsWith("Knuckle_") == true || n.StartsWith("Fork_") == true)
+            {
+                _rootGrowSegments[gi] = t;
+                _rootGrowBaseScales[gi] = t.localScale;
+                _rootGrowBasePositions[gi] = t.localPosition;
+                _rootGrowIsFork[gi] = n.StartsWith("Fork_");
+                gi = gi + 1;
+            }
+            else if (IsEnrageTendrilName(n) == true)
+            {
+                _enrageOffshoots[oi] = t;
+                _enrageOffshootBaseScales[oi] = t.localScale;
+
+                Vector3 offXZ = new Vector3(t.position.x, 0f, t.position.z);
+                float distNorm = Mathf.Clamp01(Vector3.Distance(centerXZ, offXZ) / 26f);
+
+                float generationDelay = 0f;
+                if (n.StartsWith("EnrageGen2_") == true)
+                {
+                    generationDelay = phase2Gen2WaveOffset;
+                }
+                else if (n.StartsWith("EnrageGen3_") == true)
+                {
+                    generationDelay = phase2Gen3WaveOffset;
+                }
+
+                _enrageOffshootDelays[oi] = (distNorm * phase2OffshootCascadeDuration) + generationDelay;
+
+                t.localScale = Vector3.zero;
+                t.gameObject.SetActive(false);
+                oi = oi + 1;
+            }
+            else if (n.StartsWith("RootVein_") == true)
+            {
+                _rootVeinRenderers[vi] = t.GetComponent<Renderer>();
+                vi = vi + 1;
+            }
+        }
     }
 
     private void InitializeMaterialBlocks()
     {
         _corePropertyBlock = new MaterialPropertyBlock();
         _barkGlowPropertyBlock = new MaterialPropertyBlock();
+        _rootVeinPropertyBlock = new MaterialPropertyBlock();
         _baseColorPropId = Shader.PropertyToID("_BaseColor");
         _emissionColorPropId = Shader.PropertyToID("_EmissionColor");
         _legacyColorPropId = Shader.PropertyToID("_Color");
@@ -432,6 +562,135 @@ public class BossTreeVisualController : MonoBehaviour
 
         float progress = 1f - Mathf.Clamp01(_phase2PulseTimer / phase2PulseDuration);
         return Mathf.Sin(progress * Mathf.PI);
+    }
+
+    private bool IsEnrageTendrilName(string objectName)
+    {
+        if (objectName.StartsWith("EnrageGen1_") == true)
+        {
+            return true;
+        }
+
+        if (objectName.StartsWith("EnrageGen2_") == true)
+        {
+            return true;
+        }
+
+        if (objectName.StartsWith("EnrageGen3_") == true)
+        {
+            return true;
+        }
+
+        if (objectName.StartsWith("EnrageOffshoot_") == true)
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private void UpdatePhase2RootGrowth(float dt)
+    {
+        float maxCascadeTime = phase2OffshootCascadeDuration + phase2Gen3WaveOffset + phase2OffshootPopDuration;
+        if (maxCascadeTime < 0.25f)
+        {
+            maxCascadeTime = 0.25f;
+        }
+
+        if (_isPhase2 == true)
+        {
+            _rootGrowthProgress = _rootGrowthProgress + dt;
+            if (_rootGrowthProgress > maxCascadeTime)
+            {
+                _rootGrowthProgress = maxCascadeTime;
+            }
+        }
+        else
+        {
+            _rootGrowthProgress = _rootGrowthProgress - (dt * 2.2f);
+            if (_rootGrowthProgress < 0f)
+            {
+                _rootGrowthProgress = 0f;
+            }
+        }
+
+        float globalGrow = Mathf.Clamp01(_rootGrowthProgress / Mathf.Max(0.25f, phase2OffshootCascadeDuration));
+        float smoothGrow = globalGrow * globalGrow * (3f - (2f * globalGrow));
+        float pulseArc = GetPhase2PulseArc();
+
+        if (_rootGrowSegments != null)
+        {
+            float widthMult = Mathf.Lerp(1f, phase2RootWidthMultiplier, smoothGrow) + (pulseArc * 0.06f);
+            float heightMult = Mathf.Lerp(1f, phase2RootHeightMultiplier, smoothGrow) + (pulseArc * 0.08f);
+            float forkLenMult = Mathf.Lerp(1f, phase2ForkLengthMultiplier, smoothGrow);
+
+            for (int i = 0; i < _rootGrowSegments.Length; i++)
+            {
+                Transform seg = _rootGrowSegments[i];
+                if (seg == null)
+                {
+                    continue;
+                }
+
+                Vector3 baseScale = _rootGrowBaseScales[i];
+                Vector3 basePos = _rootGrowBasePositions[i];
+
+                float zMult = 1f;
+                if (_rootGrowIsFork[i] == true)
+                {
+                    zMult = forkLenMult;
+                }
+
+                seg.localScale = new Vector3(
+                    baseScale.x * widthMult,
+                    baseScale.y * heightMult,
+                    baseScale.z * zMult
+                );
+
+                float extraHeight = baseScale.y * (heightMult - 1f) * 0.40f;
+                seg.localPosition = new Vector3(basePos.x, basePos.y + extraHeight, basePos.z);
+            }
+        }
+
+        if (_enrageOffshoots != null)
+        {
+            float growDur = Mathf.Max(0.10f, phase2OffshootPopDuration);
+            for (int i = 0; i < _enrageOffshoots.Length; i++)
+            {
+                Transform offshoot = _enrageOffshoots[i];
+                if (offshoot == null)
+                {
+                    continue;
+                }
+
+                float localT = (_rootGrowthProgress - _enrageOffshootDelays[i]) / growDur;
+                if (localT <= 0.001f)
+                {
+                    if (offshoot.gameObject.activeSelf == true)
+                    {
+                        offshoot.localScale = Vector3.zero;
+                        offshoot.gameObject.SetActive(false);
+                    }
+                    continue;
+                }
+
+                if (offshoot.gameObject.activeSelf == false)
+                {
+                    offshoot.gameObject.SetActive(true);
+                }
+
+                float u = Mathf.Clamp01(localT);
+                float lengthEase = u * u * (3f - (2f * u));
+                float thicknessEase = Mathf.Lerp(0.45f, 1.0f, Mathf.Clamp01(u * 2.2f));
+
+                Vector3 baseScl = _enrageOffshootBaseScales[i];
+                offshoot.localScale = new Vector3(
+                    baseScl.x * thicknessEase,
+                    baseScl.y * thicknessEase,
+                    baseScl.z * lengthEase
+                );
+            }
+        }
     }
 
     private void ComputeStaggerDirections(Transform instigator)
@@ -1075,6 +1334,27 @@ public class BossTreeVisualController : MonoBehaviour
                 if (r != null)
                 {
                     r.SetPropertyBlock(_barkGlowPropertyBlock);
+                }
+            }
+        }
+
+        if (_rootVeinRenderers != null && _rootVeinPropertyBlock != null)
+        {
+            Color veinColor = Color.Lerp(phase1RootVeinColor, phase2RootVeinColor, _phase2Blend);
+            float veinEmission = Mathf.Lerp(1.1f, 3.8f, _phase2Blend) + (pulseArc * 2.5f);
+            veinEmission = veinEmission * Mathf.Lerp(0.85f, 1.30f, pulse);
+
+            _rootVeinPropertyBlock.Clear();
+            _rootVeinPropertyBlock.SetColor(_baseColorPropId, veinColor);
+            _rootVeinPropertyBlock.SetColor(_legacyColorPropId, veinColor);
+            _rootVeinPropertyBlock.SetColor(_emissionColorPropId, veinColor * veinEmission);
+
+            for (int i = 0; i < _rootVeinRenderers.Length; i++)
+            {
+                Renderer r = _rootVeinRenderers[i];
+                if (r != null)
+                {
+                    r.SetPropertyBlock(_rootVeinPropertyBlock);
                 }
             }
         }
