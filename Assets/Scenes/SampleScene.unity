@@ -142719,6 +142719,19 @@ MonoBehaviour:
   shockwaveGroundOffsetY: 0.12
   phase2HealthRatio: 0.5
   startEncounterOnStart: 1
+  selectionWeights:
+    useWeightedSelection: 1
+    vineLashWeight: 1.3
+    rootSweepWeight: 1.05
+    focusLensWeight: 1
+    glyphRuptureWeight: 0.85
+    bloomWeight: 0.45
+    radialShockwaveWeight: 0.9
+    priorityRankFalloff: 0.78
+    consecutiveRepeatMultiplier: 0.2
+    bloomActiveHazardMultiplier: 0.15
+    bloomHardSuppressVolatileCount: 3
+    bloomHardSuppressMineCount: 4
   defaultBlueprint:
     blueprintName: CorruptedTree_Boss01
     maxThreatBudget: 100
@@ -142756,7 +142769,7 @@ MonoBehaviour:
       uiPosX: 235
       uiPosY: 230
       conditionType: 0
-      conditionThreshold: 12
+      conditionThreshold: 18
       rulePhase: 0
       commandType: 1
       attackModifier: 0
@@ -142777,7 +142790,7 @@ MonoBehaviour:
       uiPosX: -235
       uiPosY: -30
       conditionType: 1
-      conditionThreshold: 18
+      conditionThreshold: 12
       rulePhase: 0
       commandType: 3
       attackModifier: 0
@@ -142861,7 +142874,7 @@ MonoBehaviour:
       uiPosX: -235
       uiPosY: 25
       conditionType: 0
-      conditionThreshold: 12
+      conditionThreshold: 18
       rulePhase: 1
       commandType: 1
       attackModifier: 202
@@ -142882,7 +142895,7 @@ MonoBehaviour:
       uiPosX: 235
       uiPosY: -35
       conditionType: 1
-      conditionThreshold: 18
+      conditionThreshold: 12
       rulePhase: 1
       commandType: 3
       attackModifier: 302

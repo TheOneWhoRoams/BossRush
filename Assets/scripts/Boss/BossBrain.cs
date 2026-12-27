@@ -24,6 +24,9 @@ public class BossBrain : MonoBehaviour
     [SerializeField] private float phase2HealthRatio = 0.5f;
     [SerializeField] private bool startEncounterOnStart = true;
 
+    [Header("Weighted Selection")]
+    [SerializeField] private BossSelectionWeights selectionWeights = new BossSelectionWeights();
+
     [Header("Default Blueprint")]
     [SerializeField] private BossBlueprintData defaultBlueprint = BossBlueprintData.CreateDefaultVerticalSlice();
 
@@ -31,6 +34,9 @@ public class BossBrain : MonoBehaviour
     private BossContext _context;
     private List<ConditionalCommand> _compiledRules;
     private BossBlueprintData _activeBlueprint;
+    private BossRuleSelector _ruleSelector;
+    private bool _hasLastExecutedCommand;
+    private BossCommandType _lastExecutedCommandType = BossCommandType.RadialShockwave;
 
     private Coroutine _activeCommandCoroutine;
     private IBossCommand _activeCommand;
@@ -91,6 +97,11 @@ public class BossBrain : MonoBehaviour
     public BossBlueprintData ActiveBlueprint
     {
         get { return _activeBlueprint; }
+    }
+
+    public BossSelectionWeights SelectionWeights
+    {
+        get { return selectionWeights; }
     }
 
     public BossHealPunishMode ActiveHealPunishMode
@@ -345,6 +356,8 @@ public class BossBrain : MonoBehaviour
         _activeCommandType = ruleData.commandType;
         _activeAttackModifier = ruleData.attackModifier;
         _applyPostAttackLockoutOnFinish = true;
+        _hasLastExecutedCommand = true;
+        _lastExecutedCommandType = ruleData.commandType;
         _activeCommand = command;
         _activeCommandName = FormatManualCommandName(commandType, ruleData.attackModifier);
         _isExecutingCommand = true;
@@ -391,6 +404,7 @@ public class BossBrain : MonoBehaviour
         _isEncounterActive = false;
         _isStaggered = false;
         _isPhase2 = false;
+        _hasLastExecutedCommand = false;
 
         CancelActiveCommand();
 
@@ -523,8 +537,14 @@ public class BossBrain : MonoBehaviour
 
         _compiler = new BossRuleCompiler();
         _compiledRules = new List<ConditionalCommand>();
+        _ruleSelector = new BossRuleSelector();
         _healPunishMonitor = new BossHealPunishMonitor();
         _pacingController = new BossPacingController();
+
+        if (selectionWeights == null)
+        {
+            selectionWeights = new BossSelectionWeights();
+        }
 
         Renderer[] telegraphRenderers = CollectTelegraphRenderers();
 
@@ -768,27 +788,27 @@ public class BossBrain : MonoBehaviour
 
     private void EvaluateRules()
     {
+        if (_ruleSelector == null)
+        {
+            return;
+        }
+
         float currentTime = Time.time;
         bool useEnragedRulesOnly = _isPhase2 == true && _hasEnragedRuleset == true;
 
-        for (int i = 0; i < _compiledRules.Count; i++)
+        ConditionalCommand chosenRule = _ruleSelector.SelectRule(
+            _compiledRules,
+            _context,
+            currentTime,
+            useEnragedRulesOnly,
+            selectionWeights,
+            _hasLastExecutedCommand,
+            _lastExecutedCommandType
+        );
+
+        if (chosenRule != null)
         {
-            ConditionalCommand rule = _compiledRules[i];
-            if (rule == null)
-            {
-                continue;
-            }
-
-            if (useEnragedRulesOnly == true && rule.RequiredPhase != BossRulePhase.EnragedOnly)
-            {
-                continue;
-            }
-
-            if (rule.CanExecute(_context, currentTime) == true)
-            {
-                StartRuleExecution(rule, currentTime);
-                return;
-            }
+            StartRuleExecution(chosenRule, currentTime);
         }
     }
 
@@ -817,6 +837,8 @@ public class BossBrain : MonoBehaviour
         _activeCommandType = rule.CommandType;
         _activeAttackModifier = rule.AttackModifier;
         _applyPostAttackLockoutOnFinish = true;
+        _hasLastExecutedCommand = true;
+        _lastExecutedCommandType = rule.CommandType;
         _activeCommand = rule.Command;
         _activeCommandName = ResolveCommandDisplayName(_activeCommand);
         _isExecutingCommand = true;
@@ -967,6 +989,8 @@ public class BossBrain : MonoBehaviour
         _activeCommandType = punishRule.commandType;
         _activeAttackModifier = punishRule.attackModifier;
         _applyPostAttackLockoutOnFinish = true;
+        _hasLastExecutedCommand = true;
+        _lastExecutedCommandType = punishRule.commandType;
         _activeCommand = punishCommand;
         _activeCommandName = punishRule.commandType.ToString() + " (Heal Punish)";
         _isExecutingCommand = true;
