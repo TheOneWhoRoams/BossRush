@@ -38,6 +38,7 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float chargeTime = 0.8f;
     [SerializeField] private float rangedRange = 50f;
     [SerializeField] private float cubeSpinSpeed = 360f;
+    [SerializeField] private bool showLegacyOnGuiCrosshair = false;
 
     private const float HeavyStartAngleX = -80f;
     private const float HeavyEndAngleX = 45f;
@@ -494,6 +495,11 @@ public class PlayerCombat : MonoBehaviour
 
     private void OnGUI()
     {
+        if (showLegacyOnGuiCrosshair == false)
+        {
+            return;
+        }
+
         if (_stateMachine.IsShooting == false)
         {
             return;

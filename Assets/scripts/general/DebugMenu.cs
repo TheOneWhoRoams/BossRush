@@ -14,6 +14,16 @@ public class DebugMenu : MonoBehaviour
     private const float BoxHeight = 195f;
     private const float SectionSpacing = 8f;
 
+    public bool IsVisible
+    {
+        get { return showMenu; }
+    }
+
+    public void SetVisible(bool visible)
+    {
+        showMenu = visible;
+    }
+
     private void Awake()
     {
         if (playerResources == null)

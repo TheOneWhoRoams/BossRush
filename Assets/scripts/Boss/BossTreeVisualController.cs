@@ -205,6 +205,16 @@ public class BossTreeVisualController : MonoBehaviour
         get { return floorY; }
     }
 
+    public bool IsPreviewControlsVisible
+    {
+        get { return showPreviewControls; }
+    }
+
+    public void SetPreviewControlsVisible(bool visible)
+    {
+        showPreviewControls = visible;
+    }
+
     public void SetUpperTrunkExternallyControlled(bool isControlled)
     {
         _isUpperTrunkExternallyControlled = isControlled;

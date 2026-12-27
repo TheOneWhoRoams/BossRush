@@ -25,6 +25,8 @@ public class CameraHandler : MonoBehaviour
     private Vector3 _currentOffset;
     private float _currentDistance;
     private InputAction _cursorUnlockAction;
+    private bool _isAltHeld;
+    private bool _isForceCursorUnlocked;
     private bool _isCursorUnlocked;
 
     private void Awake()
@@ -53,6 +55,8 @@ public class CameraHandler : MonoBehaviour
             _cursorUnlockAction.Disable();
         }
 
+        _isAltHeld = false;
+        _isForceCursorUnlocked = false;
         _isCursorUnlocked = false;
     }
 
@@ -95,14 +99,28 @@ public class CameraHandler : MonoBehaviour
         UpdateCameraPosition();
     }
 
+    public void SetForceCursorUnlocked(bool forceUnlocked)
+    {
+        _isForceCursorUnlocked = forceUnlocked;
+        ApplyCursorLockState();
+    }
+
     private void HandleCursorUnlockPressed(InputAction.CallbackContext context)
     {
-        SetCursorLocked(false);
+        _isAltHeld = true;
+        ApplyCursorLockState();
     }
 
     private void HandleCursorUnlockReleased(InputAction.CallbackContext context)
     {
-        SetCursorLocked(true);
+        _isAltHeld = false;
+        ApplyCursorLockState();
+    }
+
+    private void ApplyCursorLockState()
+    {
+        bool shouldUnlock = _isAltHeld == true || _isForceCursorUnlocked == true;
+        SetCursorLocked(shouldUnlock == false);
     }
 
     private void SetCursorLocked(bool isLocked)

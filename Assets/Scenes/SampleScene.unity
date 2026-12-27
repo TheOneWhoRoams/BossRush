@@ -3867,6 +3867,7 @@ MonoBehaviour:
   chargeTime: 0.8
   rangedRange: 50
   cubeSpinSpeed: 360
+  showLegacyOnGuiCrosshair: 0
 --- !u!114 &88313464
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3973,7 +3974,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ad3999b15bc933d4995d52d90b36b46e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DebugMenu
-  showMenu: 1
+  showMenu: 0
   playerResources: {fileID: 0}
   stateMachine: {fileID: 0}
   playerHealing: {fileID: 0}
@@ -274523,6 +274524,66 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1811314426}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1816254340
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1816254342}
+  - component: {fileID: 1816254341}
+  m_Layer: 0
+  m_Name: CombatHUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1816254341
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1816254340}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c6b92058df648ec42b5fd313a614c7c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CombatHudController
+  playerResources: {fileID: 88313467}
+  playerHealing: {fileID: 88313469}
+  playerCombat: {fileID: 88313463}
+  playerStateMachine: {fileID: 88313466}
+  cameraHandler: {fileID: 330585548}
+  legacyDebugMenu: {fileID: 88313468}
+  bossBrain: {fileID: 1089499631}
+  bossResources: {fileID: 283820280}
+  bossTreeVisuals: {fileID: 1089499632}
+  showBossPoiseBar: 1
+  startInDebugUiMode: 0
+  outcomeDelaySeconds: 0.85
+  damageTrailHoldSeconds: 0.35
+  damageTrailDrainSpeed: 0.55
+  builderSceneName: BossBuilder
+  mainMenuSceneName: MainMenu
+--- !u!4 &1816254342
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1816254340}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1816348625
 GameObject:
   m_ObjectHideFlags: 0
@@ -289045,3 +289106,4 @@ SceneRoots:
   - {fileID: 1089499628}
   - {fileID: 1374717223}
   - {fileID: 1415919071}
+  - {fileID: 1816254342}

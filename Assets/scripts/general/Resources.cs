@@ -35,6 +35,12 @@ public class Resources : MonoBehaviour, IDamageable
     {
         get { return _currentHealth; }
     }
+
+    public float MaxHealth
+    {
+        get { return maxHealth; }
+    }
+
     public float CurrentFlasks
     {
         get { return _currentFlasks; }
@@ -43,6 +49,11 @@ public class Resources : MonoBehaviour, IDamageable
     public float CurrentStamina
     {
         get { return _currentStamina; }
+    }
+
+    public float MaxStamina
+    {
+        get { return maxStamina; }
     }
 
     public float CurrentPoise

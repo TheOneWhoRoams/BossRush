@@ -17,6 +17,7 @@ public class PlayerHealing : MonoBehaviour
     [SerializeField] private float healDelay = 0.7f;
 
     public event Action OnHealStarted;
+    public event Action<int, int> OnFlasksChanged;
 
     private ReadInput _input;
     private PlayerStateMachine _stateMachine;
@@ -27,6 +28,11 @@ public class PlayerHealing : MonoBehaviour
     public int CurrentFlasks
     {
         get { return _currentFlasks; }
+    }
+
+    public int MaxFlasks
+    {
+        get { return maxFlasks; }
     }
 
     private void Awake()
@@ -66,6 +72,8 @@ public class PlayerHealing : MonoBehaviour
         {
             flaskVisual.gameObject.SetActive(false);
         }
+
+        NotifyFlasksChanged();
     }
 
     private void HandleStateChanged(PlayerState previousState, PlayerState newState)
@@ -125,6 +133,7 @@ public class PlayerHealing : MonoBehaviour
     {
         _stateMachine.SetState(PlayerState.Healing);
         _currentFlasks = _currentFlasks - 1;
+        NotifyFlasksChanged();
 
         if (OnHealStarted != null)
         {
@@ -152,5 +161,13 @@ public class PlayerHealing : MonoBehaviour
         }
 
         _stateMachine.SetState(PlayerState.Idle);
+    }
+
+    private void NotifyFlasksChanged()
+    {
+        if (OnFlasksChanged != null)
+        {
+            OnFlasksChanged.Invoke(_currentFlasks, maxFlasks);
+        }
     }
 }
