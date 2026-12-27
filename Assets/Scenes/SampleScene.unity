@@ -3882,9 +3882,13 @@ MonoBehaviour:
   cameraTransform: {fileID: 0}
   visualModel: {fileID: 1198110377}
   rollSpeed: 10
-  rollDuration: 0.45
+  rollDuration: 0.5
   iFrameDuration: 0.3
   rollStaminaCost: 25
+  rollLeapStartMultiplier: 1.45
+  rollLeapEndMultiplier: 0.98
+  rollRecoveryStartMultiplier: 0.92
+  rollInputBufferDuration: 0.15
   shootMoveSpeed: 2.5
   healMoveSpeed: 2
   moveSpeed: 6

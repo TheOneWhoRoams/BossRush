@@ -9,6 +9,7 @@ public class BloomCommand : IBossCommand
     private const float StaggerDelayBetweenFlowers = 0.36f;
     private const float StaggerSingleBloomDuration = 0.46f;
     private const int MaxSelectedSockets = 6;
+    private const int MaxCandidateSockets = 12;
 
     private readonly float _windupDuration;
     private readonly float _recoveryDuration;
@@ -21,6 +22,8 @@ public class BloomCommand : IBossCommand
 
     private readonly Vector3[] _selectedSockets = new Vector3[MaxSelectedSockets];
     private readonly bool[] _staggeredSpawnedFlags = new bool[MaxSelectedSockets];
+    private readonly int[] _candidateSocketIndices = new int[MaxCandidateSockets];
+    private readonly float[] _candidateSocketDistSq = new float[MaxCandidateSockets];
 
     public BloomCommand(
         float windupDuration,
@@ -463,23 +466,58 @@ public class BloomCommand : IBossCommand
             return 0;
         }
 
-        int finalCount = Mathf.Min(count, outerTotal);
+        int candidateCount = outerTotal;
+        if (candidateCount > MaxCandidateSockets)
+        {
+            candidateCount = MaxCandidateSockets;
+        }
+
+        int finalCount = Mathf.Min(count, candidateCount);
         if (finalCount > MaxSelectedSockets)
         {
             finalCount = MaxSelectedSockets;
         }
 
-        int startSocket = FindClosestOuterSocketIndex(flowerPool, outerTotal, playerTransform);
-        int stride = 1;
-        if (finalCount <= 3 && outerTotal >= 6)
+        if (playerTransform == null)
         {
-            stride = 2;
+            for (int i = 0; i < finalCount; i++)
+            {
+                _selectedSockets[i] = flowerPool.GetOuterSocketPosition(i);
+            }
+            return finalCount;
+        }
+
+        Vector3 playerPos = playerTransform.position;
+        for (int i = 0; i < candidateCount; i++)
+        {
+            Vector3 sock = flowerPool.GetOuterSocketPosition(i);
+            float dx = sock.x - playerPos.x;
+            float dz = sock.z - playerPos.z;
+            _candidateSocketIndices[i] = i;
+            _candidateSocketDistSq[i] = (dx * dx) + (dz * dz);
+        }
+
+        // Insertion sort nearest-to-farthest so Bloom packs emerge from the closest flowerbeds
+        for (int i = 1; i < candidateCount; i++)
+        {
+            int keyIdx = _candidateSocketIndices[i];
+            float keyDist = _candidateSocketDistSq[i];
+            int j = i - 1;
+
+            while (j >= 0 && _candidateSocketDistSq[j] > keyDist)
+            {
+                _candidateSocketIndices[j + 1] = _candidateSocketIndices[j];
+                _candidateSocketDistSq[j + 1] = _candidateSocketDistSq[j];
+                j = j - 1;
+            }
+
+            _candidateSocketIndices[j + 1] = keyIdx;
+            _candidateSocketDistSq[j + 1] = keyDist;
         }
 
         for (int i = 0; i < finalCount; i++)
         {
-            int socketIdx = (startSocket + (i * stride)) % outerTotal;
-            _selectedSockets[i] = flowerPool.GetOuterSocketPosition(socketIdx);
+            _selectedSockets[i] = flowerPool.GetOuterSocketPosition(_candidateSocketIndices[i]);
         }
 
         return finalCount;

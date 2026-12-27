@@ -62,6 +62,7 @@ public class PlayerVisualAnimator : MonoBehaviour
     private CharacterController _controller;
     private PlayerStateMachine _stateMachine;
     private PlayerCombat _combat;
+    private PlayerMotor _motor;
 
     private Vector3 _torsoRestPos;
     private Vector3 _headRestPos;
@@ -79,12 +80,14 @@ public class PlayerVisualAnimator : MonoBehaviour
     private bool _wasAirborne;
 
     private PlayerRangedVisuals _rangedVisuals;
+    private PlayerRollVisuals _rollVisuals;
 
     private void Awake()
     {
         _controller = GetComponent<CharacterController>();
         _stateMachine = GetComponent<PlayerStateMachine>();
         _combat = GetComponent<PlayerCombat>();
+        _motor = GetComponent<PlayerMotor>();
 
         if (weaponPivot == null && _combat != null)
         {
@@ -107,6 +110,9 @@ public class PlayerVisualAnimator : MonoBehaviour
             chargeReadyHalo,
             shotBeamMaterial
         );
+
+        _rollVisuals = new PlayerRollVisuals();
+        _rollVisuals.Initialize(gameObject.name);
     }
 
     private void OnEnable()
@@ -138,6 +144,12 @@ public class PlayerVisualAnimator : MonoBehaviour
         {
             _rangedVisuals.HideShotBeam();
         }
+
+        if (_rollVisuals != null)
+        {
+            _rollVisuals.HideDust();
+            _rollVisuals.EnsureResetFromRoll(visualRoot);
+        }
     }
 
     private void OnDestroy()
@@ -146,6 +158,12 @@ public class PlayerVisualAnimator : MonoBehaviour
         {
             _rangedVisuals.Dispose();
             _rangedVisuals = null;
+        }
+
+        if (_rollVisuals != null)
+        {
+            _rollVisuals.Dispose();
+            _rollVisuals = null;
         }
     }
 
@@ -157,6 +175,11 @@ public class PlayerVisualAnimator : MonoBehaviour
             _rangedVisuals.UpdateShotBeam(dt, shotBeamDuration, shotBeamThickness);
         }
 
+        if (_rollVisuals != null)
+        {
+            _rollVisuals.TickDust(dt);
+        }
+
         if (_stateMachine == null)
         {
             return;
@@ -164,6 +187,10 @@ public class PlayerVisualAnimator : MonoBehaviour
 
         if (_stateMachine.IsDead == true)
         {
+            if (_rollVisuals != null)
+            {
+                _rollVisuals.EnsureResetFromRoll(visualRoot);
+            }
             return;
         }
 
@@ -171,6 +198,11 @@ public class PlayerVisualAnimator : MonoBehaviour
         UpdateSpeedAndLanding(dt);
 
         PlayerState state = _stateMachine.CurrentState;
+
+        if (state != PlayerState.Rolling && _rollVisuals != null)
+        {
+            _rollVisuals.EnsureResetFromRoll(visualRoot);
+        }
 
         if (state == PlayerState.Rolling)
         {
@@ -203,7 +235,10 @@ public class PlayerVisualAnimator : MonoBehaviour
         }
 
         UpdateChargeVisuals(dt, state == PlayerState.Shooting);
-        ApplyLandingSquash(dt);
+        if (state != PlayerState.Rolling)
+        {
+            ApplyLandingSquash(dt);
+        }
     }
 
     private void CacheRestPoses()
@@ -443,14 +478,29 @@ public class PlayerVisualAnimator : MonoBehaviour
 
     private void AnimateRollPose(float dt)
     {
-        float blend = Mathf.Clamp01(22f * dt);
+        if (_rollVisuals != null)
+        {
+            _rollVisuals.Animate(
+                dt,
+                _motor,
+                transform,
+                visualRoot,
+                torsoPivot,
+                headPivot,
+                leftFootPivot,
+                rightFootPivot,
+                leftHandPivot,
+                rightHandPivot,
+                _torsoRestPos,
+                _headRestPos,
+                _leftFootRestPos,
+                _rightFootRestPos,
+                _leftHandRestPos,
+                _rightHandRestPos,
+                swordIdleEuler
+            );
+        }
 
-        SetPivotTarget(torsoPivot, _torsoRestPos, Quaternion.Euler(18f, 0f, 0f), blend);
-        SetPivotTarget(headPivot, _headRestPos + new Vector3(0f, -0.10f, 0.08f), Quaternion.Euler(20f, 0f, 0f), blend);
-        SetPivotTarget(leftFootPivot, _leftFootRestPos + new Vector3(0f, 0.28f, 0.10f), Quaternion.Euler(-40f, 0f, 0f), blend);
-        SetPivotTarget(rightFootPivot, _rightFootRestPos + new Vector3(0f, 0.28f, 0.10f), Quaternion.Euler(-40f, 0f, 0f), blend);
-        SetPivotTarget(leftHandPivot, _leftHandRestPos + new Vector3(0.14f, 0.04f, 0.16f), Quaternion.Euler(25f, 0f, 0f), blend);
-        SetPivotTarget(rightHandPivot, _rightHandRestPos + new Vector3(-0.12f, 0.04f, 0.10f), Quaternion.Euler(-55f, 10f, 0f), blend);
         AnimateScarf(dt, 1f);
     }
 

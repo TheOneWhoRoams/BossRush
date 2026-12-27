@@ -16,7 +16,12 @@ public class BossVolatilePool
     private const int PoolCapacity = 12;
     private const int MaxActiveCap = 8;
     private const float LaunchDuration = 0.34f;
-    private const float PursuitSpeed = 7.2f;
+    private const float ClosePursuitSpeed = 6.8f;
+    private const float FarPursuitSpeed = 19.5f;
+    private const float SlowdownStartDistance = 6.0f;
+    private const float MaxSpeedDistance = 20.0f;
+    private const float ClosePursuitAccel = 5.5f;
+    private const float FarPursuitAccel = 8.5f;
     private const float HoverTargetHeight = 1.15f;
     private const float ProximityArmRadius = 1.65f;
     private const float ArmingFuseDuration = 0.26f;
@@ -262,23 +267,33 @@ public class BossVolatilePool
             return;
         }
 
+        float speedBandT = 0f;
+        if (MaxSpeedDistance > SlowdownStartDistance)
+        {
+            speedBandT = Mathf.Clamp01((dist - SlowdownStartDistance) / (MaxSpeedDistance - SlowdownStartDistance));
+        }
+
+        float currentSpeed = Mathf.Lerp(ClosePursuitSpeed, FarPursuitSpeed, speedBandT);
+        float currentAccel = Mathf.Lerp(ClosePursuitAccel, FarPursuitAccel, speedBandT);
+
         Vector3 desiredVel = Vector3.zero;
         if (dist > 0.01f)
         {
-            desiredVel = (toPlayer / dist) * PursuitSpeed;
+            desiredVel = (toPlayer / dist) * currentSpeed;
         }
 
         // Mild sibling separation prevents z-fighting while still allowing tight herding packs
         Vector3 separation = ComputeMildSeparation(i);
         desiredVel = desiredVel + separation;
 
-        _velocities[i] = Vector3.Lerp(_velocities[i], desiredVel, Mathf.Clamp01(dt * 5.0f));
+        _velocities[i] = Vector3.Lerp(_velocities[i], desiredVel, Mathf.Clamp01(dt * currentAccel));
         _positions[i] = _positions[i] + (_velocities[i] * dt);
         _positions[i].y = Mathf.Lerp(_positions[i].y, floorY + HoverTargetHeight, Mathf.Clamp01(dt * 4f));
 
         float pulse = 1f + (Mathf.Sin((Time.time * 8f) + i) * 0.06f);
-        UpdateOrbTransform(i, dt, 190f, BaseOrbScale * pulse);
-        ApplyOrbColor(i, new Color(0.88f, 0.04f, 0.06f, 1f), 1.85f);
+        float spinSpeed = Mathf.Lerp(190f, 380f, speedBandT);
+        UpdateOrbTransform(i, dt, spinSpeed, BaseOrbScale * pulse);
+        ApplyOrbColor(i, new Color(0.88f, 0.04f, 0.06f, 1f), Mathf.Lerp(1.85f, 2.45f, speedBandT));
     }
 
     private void StepArming(int i, float dt, BossContext context)

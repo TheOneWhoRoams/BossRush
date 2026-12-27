@@ -13,9 +13,13 @@ public class PlayerMotor : MonoBehaviour
 
     [Header("Roll")]
     [SerializeField] private float rollSpeed = 10f;
-    [SerializeField] private float rollDuration = 0.45f;
-    [SerializeField] private float iFrameDuration = 0.3f;
+    [SerializeField] private float rollDuration = 0.50f;
+    [SerializeField] private float iFrameDuration = 0.30f;
     [SerializeField] private float rollStaminaCost = 25f;
+    [SerializeField] private float rollLeapStartMultiplier = 1.45f;
+    [SerializeField] private float rollLeapEndMultiplier = 0.98f;
+    [SerializeField] private float rollRecoveryStartMultiplier = 0.92f;
+    [SerializeField] private float rollInputBufferDuration = 0.15f;
 
     [Header("Movement")]
     [SerializeField] private float shootMoveSpeed = 2.5f;
@@ -38,7 +42,6 @@ public class PlayerMotor : MonoBehaviour
 
     private const float MovementThreshold = 0.01f;
     private const float GroundedStickVelocity = -2f;
-    private const float FullRollSpinDegrees = 360f;
 
     private Resources _resources;
     private CharacterController _controller;
@@ -48,6 +51,31 @@ public class PlayerMotor : MonoBehaviour
     private Vector3 _airVelocity;
     private Vector3 _knockbackVelocity;
     private float _verticalVelocity;
+    private bool _isInRollIFrames;
+    private bool _isInRollRecovery;
+    private float _rollLeapProgress;
+    private float _rollRecoveryProgress;
+    private float _bufferedRollExpireTime;
+
+    public bool IsInRollIFrames
+    {
+        get { return _isInRollIFrames; }
+    }
+
+    public bool IsInRollRecovery
+    {
+        get { return _isInRollRecovery; }
+    }
+
+    public float RollLeapProgress
+    {
+        get { return _rollLeapProgress; }
+    }
+
+    public float RollRecoveryProgress
+    {
+        get { return _rollRecoveryProgress; }
+    }
 
     private Renderer[] _visualRenderers;
     private MaterialPropertyBlock _staggerPropertyBlock;
@@ -85,6 +113,8 @@ public class PlayerMotor : MonoBehaviour
         _resources.OnPoiseBroken -= HandlePoiseBroken;
 
         _knockbackVelocity = Vector3.zero;
+        _bufferedRollExpireTime = 0f;
+        ResetRollStateAndVisualModel();
         ClearStaggerVisual();
     }
 
@@ -100,6 +130,11 @@ public class PlayerMotor : MonoBehaviour
         if (_stateMachine.IsStaggered == true)
         {
             HandleStaggerMovement();
+            return;
+        }
+
+        if (TryConsumeBufferedRoll() == true)
+        {
             return;
         }
 
@@ -196,12 +231,9 @@ public class PlayerMotor : MonoBehaviour
 
         StopAllCoroutines();
         _airVelocity = Vector3.zero;
+        _bufferedRollExpireTime = 0f;
         _resources.IsInvulnerable = false;
-
-        if (visualModel != null)
-        {
-            visualModel.localRotation = Quaternion.identity;
-        }
+        ResetRollStateAndVisualModel();
 
         _stateMachine.SetState(PlayerState.Staggered);
         ApplyStaggerVisual();
@@ -310,13 +342,10 @@ public class PlayerMotor : MonoBehaviour
         _airVelocity = Vector3.zero;
         _knockbackVelocity = Vector3.zero;
         _verticalVelocity = 0f;
+        _bufferedRollExpireTime = 0f;
         _resources.IsInvulnerable = false;
+        ResetRollStateAndVisualModel();
         ClearStaggerVisual();
-
-        if (visualModel != null)
-        {
-            visualModel.localRotation = Quaternion.identity;
-        }
     }
 
     private void HandleHealingMovement()
@@ -440,11 +469,44 @@ public class PlayerMotor : MonoBehaviour
 
     private void HandleRoll()
     {
-        if (CanStartRoll() == false)
+        if (CanStartRoll() == true)
         {
+            _bufferedRollExpireTime = 0f;
+            StartRollFromCurrentInput();
             return;
         }
 
+        if (rollInputBufferDuration > 0f && _stateMachine.IsDead == false && _stateMachine.IsStaggered == false)
+        {
+            _bufferedRollExpireTime = Time.time + rollInputBufferDuration;
+        }
+    }
+
+    private bool TryConsumeBufferedRoll()
+    {
+        if (_bufferedRollExpireTime <= 0f)
+        {
+            return false;
+        }
+
+        if (Time.time > _bufferedRollExpireTime)
+        {
+            _bufferedRollExpireTime = 0f;
+            return false;
+        }
+
+        if (CanStartRoll() == false)
+        {
+            return false;
+        }
+
+        _bufferedRollExpireTime = 0f;
+        StartRollFromCurrentInput();
+        return true;
+    }
+
+    private void StartRollFromCurrentInput()
+    {
         Vector3 rollDirection = GetCameraRelativeMoveDir();
 
         // Roll forward if no movement keys are held
@@ -465,38 +527,84 @@ public class PlayerMotor : MonoBehaviour
         _resources.SpendStamina(rollStaminaCost);
         _resources.IsInvulnerable = true;
 
-        float elapsed = 0f;
-        while (elapsed < rollDuration)
+        float totalDuration = rollDuration;
+        if (totalDuration < 0.1f)
         {
-            elapsed += Time.deltaTime;
-            float progress = Mathf.Clamp01(elapsed / rollDuration);
+            totalDuration = 0.1f;
+        }
 
-            if (elapsed >= iFrameDuration)
-            {
-                _resources.IsInvulnerable = false;
-            }
+        float leapDuration = Mathf.Clamp(iFrameDuration, 0.05f, totalDuration);
+        float recoveryDuration = totalDuration - leapDuration;
 
-            Vector3 velocity = rollDirection * rollSpeed;
+        // Phase 1: Front-loaded tucked leap (exact i-frame window)
+        _isInRollIFrames = true;
+        _isInRollRecovery = false;
+        _rollLeapProgress = 0f;
+        _rollRecoveryProgress = 0f;
+
+        float leapElapsed = 0f;
+        while (leapElapsed < leapDuration)
+        {
+            float dt = Time.deltaTime;
+            leapElapsed = leapElapsed + dt;
+            float leapT = Mathf.Clamp01(leapElapsed / leapDuration);
+            _rollLeapProgress = leapT;
+
+            float speedMultiplier = Mathf.Lerp(rollLeapStartMultiplier, rollLeapEndMultiplier, leapT);
+            Vector3 velocity = rollDirection * (rollSpeed * speedMultiplier);
             velocity.y = _verticalVelocity;
-            _controller.Move(velocity * Time.deltaTime);
-
-            if (visualModel != null)
-            {
-                float spinAngleX = FullRollSpinDegrees * progress;
-                visualModel.localRotation = Quaternion.Euler(spinAngleX, 0f, 0f);
-            }
+            _controller.Move(velocity * dt);
 
             yield return null;
         }
 
+        // Exact frame i-frames end: plant feet into grounded skid-recovery
         _resources.IsInvulnerable = false;
+        _isInRollIFrames = false;
+        _rollLeapProgress = 1f;
+
+        // Phase 2: Grounded skid deceleration & stand-up recovery (vulnerable)
+        if (recoveryDuration > 0.001f)
+        {
+            _isInRollRecovery = true;
+            _rollRecoveryProgress = 0f;
+
+            float recoveryElapsed = 0f;
+            while (recoveryElapsed < recoveryDuration)
+            {
+                float dt = Time.deltaTime;
+                recoveryElapsed = recoveryElapsed + dt;
+                float recT = Mathf.Clamp01(recoveryElapsed / recoveryDuration);
+                _rollRecoveryProgress = recT;
+
+                float decay = 1f - recT;
+                float speedMultiplier = rollRecoveryStartMultiplier * decay * (1f - (0.20f * recT));
+                Vector3 velocity = rollDirection * (rollSpeed * speedMultiplier);
+                velocity.y = _verticalVelocity;
+                _controller.Move(velocity * dt);
+
+                yield return null;
+            }
+        }
+
+        ResetRollStateAndVisualModel();
+        _stateMachine.SetState(PlayerState.Idle);
+        TryConsumeBufferedRoll();
+    }
+
+    private void ResetRollStateAndVisualModel()
+    {
+        _isInRollIFrames = false;
+        _isInRollRecovery = false;
+        _rollLeapProgress = 0f;
+        _rollRecoveryProgress = 0f;
 
         if (visualModel != null)
         {
+            visualModel.localPosition = Vector3.zero;
             visualModel.localRotation = Quaternion.identity;
+            visualModel.localScale = Vector3.one;
         }
-
-        _stateMachine.SetState(PlayerState.Idle);
     }
 
     private void HandleGravity()
