@@ -5,7 +5,7 @@ public class BossDebugOverlay
 {
     private const float PanelWidth = 264f;
     private const float PanelMargin = 14f;
-    private const float BasePanelHeight = 304f;
+    private const float BasePanelHeight = 324f;
     private const float AttackRowHeight = 26f;
     private const int MaxModifierSlotIndex = 3;
 
@@ -63,6 +63,7 @@ public class BossDebugOverlay
         string aiStateLabel = "N/A";
         string activeAttackLabel = "Idle";
         string punishLabel = "Off";
+        string paceLabel = "Normal";
 
         if (brain != null)
         {
@@ -75,12 +76,17 @@ public class BossDebugOverlay
                 aiStateLabel = "OFF";
             }
 
-            if (string.IsNullOrEmpty(brain.ActiveCommandName) == false)
+            if (brain.IsExecutingCommand == true && string.IsNullOrEmpty(brain.ActiveCommandName) == false)
             {
                 activeAttackLabel = brain.ActiveCommandName;
             }
+            else if (brain.RemainingNeutralLockout > 0.01f)
+            {
+                activeAttackLabel = "Neutral (" + brain.RemainingNeutralLockout.ToString("0.0") + "s)";
+            }
 
             punishLabel = brain.ActiveHealPunishMode.ToString();
+            paceLabel = brain.ActivePaceMode.ToString();
         }
 
         string coreLabel = "SHIELDED";
@@ -89,7 +95,8 @@ public class BossDebugOverlay
             coreLabel = "EXPOSED";
         }
 
-        GUILayout.Label("AI: " + aiStateLabel + " | HealPunish: " + punishLabel);
+        GUILayout.Label("AI: " + aiStateLabel + " | Pace: " + paceLabel);
+        GUILayout.Label("HealPunish: " + punishLabel);
         GUILayout.Label("Attack: " + activeAttackLabel);
         GUILayout.Label("Visual: " + visuals.VisualStateName + " | Core: " + coreLabel);
     }

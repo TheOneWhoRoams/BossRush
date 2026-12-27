@@ -37,6 +37,11 @@ public class BossRulePresets
 
     private readonly List<string> _healPunishLabels;
     private readonly int[] _healPunishThreatCosts;
+
+    private readonly List<string> _paceLabels;
+    private readonly BossPaceMode[] _paceModes;
+    private readonly int[] _paceBudgetDeltas;
+
     private readonly BossAttackModifierCatalog _modifierCatalog;
 
     public List<string> ConditionLabels
@@ -94,6 +99,11 @@ public class BossRulePresets
         get { return _healPunishLabels; }
     }
 
+    public List<string> PaceLabels
+    {
+        get { return _paceLabels; }
+    }
+
     public BossAttackModifierCatalog ModifierCatalog
     {
         get { return _modifierCatalog; }
@@ -144,7 +154,7 @@ public class BossRulePresets
         _cooldownLabels.Add("Short");
         _cooldownLabels.Add("Normal");
         _cooldownLabels.Add("Long");
-        _cooldownValues = new float[] { 2.5f, 4.0f, 6.5f };
+        _cooldownValues = new float[] { 2.5f, 4.5f, 8.0f };
         _cooldownThreatCosts = new int[] { 12, 6, 2 };
 
         _phaseLabels = new List<string>();
@@ -173,6 +183,13 @@ public class BossRulePresets
         _healPunishLabels.Add("Neutral (+8)");
         _healPunishLabels.Add("Strict (+15)");
         _healPunishThreatCosts = new int[] { 0, 8, 15 };
+
+        _paceLabels = new List<string>();
+        _paceLabels.Add("Slow (+15 Cap)");
+        _paceLabels.Add("Normal (+0)");
+        _paceLabels.Add("Fast (-15 Cap)");
+        _paceModes = new BossPaceMode[] { BossPaceMode.Deliberate, BossPaceMode.Normal, BossPaceMode.Aggressive };
+        _paceBudgetDeltas = new int[] { 15, 0, -15 };
 
         _modifierCatalog = new BossAttackModifierCatalog();
     }
@@ -239,11 +256,28 @@ public class BossRulePresets
 
     public int GetBaseThreatBudgetCap(float enrageHealthRatio)
     {
+        return GetBaseThreatBudgetCap(enrageHealthRatio, BossPaceMode.Normal);
+    }
+
+    public int GetBaseThreatBudgetCap(float enrageHealthRatio, BossPaceMode paceMode)
+    {
         int index = GetEnrageThresholdIndex(enrageHealthRatio);
-        return GetSafeInt(_baseThreatBudgetCaps, index, 100);
+        int baseCap = GetSafeInt(_baseThreatBudgetCaps, index, 100);
+        int adjusted = baseCap + GetPaceBudgetDelta(paceMode);
+        if (adjusted < 20)
+        {
+            adjusted = 20;
+        }
+
+        return adjusted;
     }
 
     public int GetEnrageThreatBudgetCap(float enrageHealthRatio)
+    {
+        return GetEnrageThreatBudgetCap(enrageHealthRatio, BossPaceMode.Normal);
+    }
+
+    public int GetEnrageThreatBudgetCap(float enrageHealthRatio, BossPaceMode paceMode)
     {
         if (enrageHealthRatio <= 0.001f)
         {
@@ -251,7 +285,58 @@ public class BossRulePresets
         }
 
         int index = GetEnrageThresholdIndex(enrageHealthRatio);
-        return GetSafeInt(_enrageThreatBudgetCaps, index, 150);
+        int baseCap = GetSafeInt(_enrageThreatBudgetCaps, index, 150);
+        int adjusted = baseCap + GetPaceBudgetDelta(paceMode);
+        if (adjusted < 20)
+        {
+            adjusted = 20;
+        }
+
+        return adjusted;
+    }
+
+    public BossPaceMode GetPaceMode(int dropdownIndex)
+    {
+        if (_paceModes == null || _paceModes.Length == 0)
+        {
+            return BossPaceMode.Normal;
+        }
+
+        if (dropdownIndex < 0)
+        {
+            return _paceModes[0];
+        }
+
+        if (dropdownIndex >= _paceModes.Length)
+        {
+            return _paceModes[_paceModes.Length - 1];
+        }
+
+        return _paceModes[dropdownIndex];
+    }
+
+    public int GetPaceIndex(BossPaceMode paceMode)
+    {
+        if (_paceModes == null)
+        {
+            return 1;
+        }
+
+        for (int i = 0; i < _paceModes.Length; i++)
+        {
+            if (_paceModes[i] == paceMode)
+            {
+                return i;
+            }
+        }
+
+        return 1;
+    }
+
+    public int GetPaceBudgetDelta(BossPaceMode paceMode)
+    {
+        int index = GetPaceIndex(paceMode);
+        return GetSafeInt(_paceBudgetDeltas, index, 0);
     }
 
     public int CalculateEnrageThreatCost(BossBlueprintData blueprint)

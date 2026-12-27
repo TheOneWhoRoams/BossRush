@@ -263,6 +263,11 @@ public class BossBuilderController : MonoBehaviour
             _layout.HealPunishDropdown.onValueChanged.AddListener(HandleHealPunishChanged);
         }
 
+        if (_layout.PaceDropdown != null)
+        {
+            _layout.PaceDropdown.onValueChanged.AddListener(HandlePaceChanged);
+        }
+
         if (_layout.CopyJsonButton != null)
         {
             _layout.CopyJsonButton.onClick.AddListener(HandleCopyJsonClicked);
@@ -314,6 +319,26 @@ public class BossBuilderController : MonoBehaviour
         }
     }
 
+    private void HandlePaceChanged(int selectedIndex)
+    {
+        _workingBlueprint.paceMode = _presets.GetPaceMode(selectedIndex);
+        UpdateThreatSummary();
+
+        int delta = _presets.GetPaceBudgetDelta(_workingBlueprint.paceMode);
+        if (_workingBlueprint.paceMode == BossPaceMode.Deliberate)
+        {
+            SetStatus("Pace SLOW (+" + delta.ToString() + " Threat Cap): longer pauses between attacks (1.45x) — frees budget for stronger moves.");
+        }
+        else if (_workingBlueprint.paceMode == BossPaceMode.Aggressive)
+        {
+            SetStatus("Pace FAST (" + delta.ToString() + " Threat Cap): tighter pauses between attacks (0.65x) — costs threat budget.");
+        }
+        else
+        {
+            SetStatus("Pace NORMAL (+0): standard balanced neutral pauses between attacks (1.0x).");
+        }
+    }
+
     private void ApplySplitModeAndBounds()
     {
         bool enrageEnabled = _workingBlueprint.enrageHealthRatio > 0.001f;
@@ -345,8 +370,8 @@ public class BossBuilderController : MonoBehaviour
     private void ReportEnrageStatus()
     {
         bool enrageEnabled = _workingBlueprint.enrageHealthRatio > 0.001f;
-        int baseCap = _presets.GetBaseThreatBudgetCap(_workingBlueprint.enrageHealthRatio);
-        int enrageCap = _presets.GetEnrageThreatBudgetCap(_workingBlueprint.enrageHealthRatio);
+        int baseCap = _presets.GetBaseThreatBudgetCap(_workingBlueprint.enrageHealthRatio, _workingBlueprint.paceMode);
+        int enrageCap = _presets.GetEnrageThreatBudgetCap(_workingBlueprint.enrageHealthRatio, _workingBlueprint.paceMode);
 
         if (enrageEnabled == false)
         {
@@ -616,8 +641,8 @@ public class BossBuilderController : MonoBehaviour
 
         bool enrageEnabled = _workingBlueprint.enrageHealthRatio > 0.001f;
 
-        _workingBlueprint.maxThreatBudget = _presets.GetBaseThreatBudgetCap(_workingBlueprint.enrageHealthRatio);
-        _workingBlueprint.maxEnrageThreatBudget = _presets.GetEnrageThreatBudgetCap(_workingBlueprint.enrageHealthRatio);
+        _workingBlueprint.maxThreatBudget = _presets.GetBaseThreatBudgetCap(_workingBlueprint.enrageHealthRatio, _workingBlueprint.paceMode);
+        _workingBlueprint.maxEnrageThreatBudget = _presets.GetEnrageThreatBudgetCap(_workingBlueprint.enrageHealthRatio, _workingBlueprint.paceMode);
         _workingBlueprint.enrageThreatCost = _presets.CalculateEnrageThreatCost(_workingBlueprint);
         _workingBlueprint.healPunishThreatCost = _presets.CalculateHealPunishThreatCost(_workingBlueprint);
 
@@ -725,8 +750,9 @@ public class BossBuilderController : MonoBehaviour
         BossBlueprintData data = new BossBlueprintData();
         data.blueprintName = defaultBlueprintName;
         data.enrageHealthRatio = 0.5f;
-        data.maxThreatBudget = _presets.GetBaseThreatBudgetCap(data.enrageHealthRatio);
-        data.maxEnrageThreatBudget = _presets.GetEnrageThreatBudgetCap(data.enrageHealthRatio);
+        data.paceMode = BossPaceMode.Normal;
+        data.maxThreatBudget = _presets.GetBaseThreatBudgetCap(data.enrageHealthRatio, data.paceMode);
+        data.maxEnrageThreatBudget = _presets.GetEnrageThreatBudgetCap(data.enrageHealthRatio, data.paceMode);
         data.enrageModifier = BossEnrageModifier.None;
         data.enrageThreatCost = 0;
         data.healPunishMode = BossHealPunishMode.Off;
@@ -813,6 +839,13 @@ public class BossBuilderController : MonoBehaviour
             int punishIdx = (int)_workingBlueprint.healPunishMode;
             _layout.HealPunishDropdown.SetValueWithoutNotify(punishIdx);
             _layout.HealPunishDropdown.RefreshShownValue();
+        }
+
+        if (_layout.PaceDropdown != null)
+        {
+            int paceIdx = _presets.GetPaceIndex(_workingBlueprint.paceMode);
+            _layout.PaceDropdown.SetValueWithoutNotify(paceIdx);
+            _layout.PaceDropdown.RefreshShownValue();
         }
     }
 

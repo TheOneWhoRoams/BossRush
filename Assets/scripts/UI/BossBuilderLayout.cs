@@ -29,6 +29,7 @@ public class BossBuilderLayout
     private UnityEngine.UI.Dropdown _enrageModifierDropdown;
     private UnityEngine.UI.Button _mirrorToEnrageButton;
     private UnityEngine.UI.Dropdown _healPunishDropdown;
+    private UnityEngine.UI.Dropdown _paceDropdown;
     private UnityEngine.UI.Text _baseThreatText;
     private UnityEngine.UI.Text _enrageThreatText;
     private UnityEngine.UI.Button _copyJsonButton;
@@ -53,6 +54,7 @@ public class BossBuilderLayout
     public UnityEngine.UI.Dropdown EnrageModifierDropdown { get { return _enrageModifierDropdown; } }
     public UnityEngine.UI.Button MirrorToEnrageButton { get { return _mirrorToEnrageButton; } }
     public UnityEngine.UI.Dropdown HealPunishDropdown { get { return _healPunishDropdown; } }
+    public UnityEngine.UI.Dropdown PaceDropdown { get { return _paceDropdown; } }
     public UnityEngine.UI.Text BaseThreatText { get { return _baseThreatText; } }
     public UnityEngine.UI.Text EnrageThreatText { get { return _enrageThreatText; } }
     public UnityEngine.UI.Button CopyJsonButton { get { return _copyJsonButton; } }
@@ -305,7 +307,7 @@ public class BossBuilderLayout
             topBarRect,
             defaultBlueprintName,
             "Boss name...",
-            175f,
+            152f,
             32
         );
 
@@ -317,7 +319,7 @@ public class BossBuilderLayout
             "CopyJsonButton",
             "Copy JSON",
             topBarRect,
-            106f,
+            102f,
             new Color(0.18f, 0.25f, 0.36f, 1f),
             new Color(0.25f, 0.34f, 0.48f, 1f)
         );
@@ -327,7 +329,7 @@ public class BossBuilderLayout
             "SaveButton",
             "Save",
             topBarRect,
-            88f,
+            84f,
             new Color(0.18f, 0.52f, 0.34f, 1f),
             new Color(0.24f, 0.65f, 0.43f, 1f)
         );
@@ -349,7 +351,7 @@ public class BossBuilderLayout
 
         UnityEngine.UI.HorizontalLayoutGroup trayLayout = toolTrayObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
         trayLayout.padding = new RectOffset(6, 6, 0, 0);
-        trayLayout.spacing = 8f;
+        trayLayout.spacing = 6f;
         trayLayout.childAlignment = TextAnchor.MiddleLeft;
         trayLayout.childControlWidth = true;
         trayLayout.childControlHeight = true;
@@ -361,7 +363,7 @@ public class BossBuilderLayout
             "AddNodeButton",
             "+ Add Node",
             toolTrayObject.transform,
-            128f,
+            118f,
             new Color(0.18f, 0.36f, 0.58f, 1f),
             new Color(0.24f, 0.46f, 0.72f, 1f)
         );
@@ -371,7 +373,7 @@ public class BossBuilderLayout
             "EnrageThresholdLabel",
             "Enrage:",
             toolTrayObject.transform,
-            58f,
+            56f,
             13,
             FontStyle.Bold,
             new Color(0.95f, 0.46f, 0.56f, 1f),
@@ -385,7 +387,7 @@ public class BossBuilderLayout
             toolTrayObject.transform,
             presets.EnrageThresholdLabels,
             presets.GetEnrageThresholdIndex(workingBlueprint.enrageHealthRatio),
-            136f,
+            132f,
             0f,
             enrageStyle
         );
@@ -394,7 +396,7 @@ public class BossBuilderLayout
             "EnrageModifierLabel",
             "Mod:",
             toolTrayObject.transform,
-            40f,
+            38f,
             13,
             FontStyle.Bold,
             new Color(0.95f, 0.46f, 0.56f, 1f),
@@ -406,7 +408,7 @@ public class BossBuilderLayout
             toolTrayObject.transform,
             presets.EnrageModifierLabels,
             (int)workingBlueprint.enrageModifier,
-            174f,
+            160f,
             0f,
             enrageStyle
         );
@@ -415,7 +417,7 @@ public class BossBuilderLayout
             "MirrorToEnrageButton",
             "Mirror P1 -> P2",
             toolTrayObject.transform,
-            132f,
+            122f,
             0f,
             13,
             new Color(0.98f, 0.94f, 0.96f, 1f),
@@ -429,7 +431,7 @@ public class BossBuilderLayout
             "HealPunishLabel",
             "Heal:",
             toolTrayObject.transform,
-            42f,
+            40f,
             13,
             FontStyle.Bold,
             new Color(0.96f, 0.76f, 0.34f, 1f),
@@ -441,7 +443,34 @@ public class BossBuilderLayout
             toolTrayObject.transform,
             presets.HealPunishLabels,
             (int)workingBlueprint.healPunishMode,
-            136f,
+            126f,
+            0f,
+            enrageStyle
+        );
+
+        ui.CreateWidthLabel(
+            "PaceLabel",
+            "Pace:",
+            toolTrayObject.transform,
+            42f,
+            13,
+            FontStyle.Bold,
+            new Color(0.48f, 0.88f, 0.96f, 1f),
+            TextAnchor.MiddleRight
+        );
+
+        BossPaceMode initialPace = BossPaceMode.Normal;
+        if (workingBlueprint != null)
+        {
+            initialPace = workingBlueprint.paceMode;
+        }
+
+        _paceDropdown = dropdownBuilder.CreateDropdown(
+            "PaceDropdown",
+            toolTrayObject.transform,
+            presets.PaceLabels,
+            presets.GetPaceIndex(initialPace),
+            142f,
             0f,
             enrageStyle
         );
@@ -454,8 +483,8 @@ public class BossBuilderLayout
         boxObj.AddComponent<RectTransform>();
 
         UnityEngine.UI.LayoutElement boxEl = boxObj.AddComponent<UnityEngine.UI.LayoutElement>();
-        boxEl.preferredWidth = 172f;
-        boxEl.minWidth = 172f;
+        boxEl.preferredWidth = 166f;
+        boxEl.minWidth = 166f;
 
         UnityEngine.UI.VerticalLayoutGroup vLayout = boxObj.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
         vLayout.spacing = 2f;

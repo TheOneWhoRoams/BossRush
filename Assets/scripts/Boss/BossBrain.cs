@@ -34,6 +34,10 @@ public class BossBrain : MonoBehaviour
 
     private Coroutine _activeCommandCoroutine;
     private IBossCommand _activeCommand;
+    private ConditionalCommand _activeConditionalRule;
+    private BossCommandType _activeCommandType = BossCommandType.RadialShockwave;
+    private BossAttackModifier _activeAttackModifier = BossAttackModifier.None;
+    private bool _applyPostAttackLockoutOnFinish;
     private string _activeCommandName = "Idle";
     private bool _isEncounterActive;
     private bool _isAiAutoEvaluationEnabled = true;
@@ -51,6 +55,7 @@ public class BossBrain : MonoBehaviour
     private BossVolatilePool _volatilePool;
     private BossBloomVariantHazards _bloomVariantHazards;
     private BossHealPunishMonitor _healPunishMonitor;
+    private BossPacingController _pacingController;
     private PlayerHealing _playerHealing;
 
     public bool IsEncounterActive
@@ -98,6 +103,32 @@ public class BossBrain : MonoBehaviour
             }
 
             return _healPunishMonitor.Mode;
+        }
+    }
+
+    public BossPaceMode ActivePaceMode
+    {
+        get
+        {
+            if (_pacingController == null)
+            {
+                return BossPaceMode.Normal;
+            }
+
+            return _pacingController.PaceMode;
+        }
+    }
+
+    public float RemainingNeutralLockout
+    {
+        get
+        {
+            if (_pacingController == null)
+            {
+                return 0f;
+            }
+
+            return _pacingController.GetRemainingLockout(Time.time);
         }
     }
 
@@ -221,7 +252,14 @@ public class BossBrain : MonoBehaviour
             return;
         }
 
-        _isEncounterActive = true;
+        if (_isEncounterActive == false)
+        {
+            _isEncounterActive = true;
+            if (_pacingController != null)
+            {
+                _pacingController.StartEncounterGrace(Time.time);
+            }
+        }
     }
 
     public void SetAiAutoEvaluationEnabled(bool isEnabled)
@@ -303,6 +341,10 @@ public class BossBrain : MonoBehaviour
 
         CancelActiveCommand();
         _isEncounterActive = true;
+        _activeConditionalRule = null;
+        _activeCommandType = ruleData.commandType;
+        _activeAttackModifier = ruleData.attackModifier;
+        _applyPostAttackLockoutOnFinish = true;
         _activeCommand = command;
         _activeCommandName = FormatManualCommandName(commandType, ruleData.attackModifier);
         _isExecutingCommand = true;
@@ -357,6 +399,11 @@ public class BossBrain : MonoBehaviour
             _healPunishMonitor.Reset();
         }
 
+        if (_pacingController != null)
+        {
+            _pacingController.Reset();
+        }
+
         if (_context != null)
         {
             _context.SetPhase2(false);
@@ -406,6 +453,9 @@ public class BossBrain : MonoBehaviour
             _activeCommand.Cleanup(_context);
         }
 
+        MarkActiveRuleCooldown(Time.time);
+        _activeConditionalRule = null;
+        _applyPostAttackLockoutOnFinish = false;
         _activeCommand = null;
         _activeCommandName = "Idle";
         _isExecutingCommand = false;
@@ -439,6 +489,10 @@ public class BossBrain : MonoBehaviour
             {
                 _healPunishMonitor.SetMode(_activeBlueprint.healPunishMode);
             }
+            if (_pacingController != null)
+            {
+                _pacingController.SetPaceMode(_activeBlueprint.paceMode);
+            }
         }
         else
         {
@@ -447,6 +501,10 @@ public class BossBrain : MonoBehaviour
             if (_healPunishMonitor != null)
             {
                 _healPunishMonitor.SetMode(BossHealPunishMode.Off);
+            }
+            if (_pacingController != null)
+            {
+                _pacingController.SetPaceMode(BossPaceMode.Normal);
             }
         }
 
@@ -466,6 +524,7 @@ public class BossBrain : MonoBehaviour
         _compiler = new BossRuleCompiler();
         _compiledRules = new List<ConditionalCommand>();
         _healPunishMonitor = new BossHealPunishMonitor();
+        _pacingController = new BossPacingController();
 
         Renderer[] telegraphRenderers = CollectTelegraphRenderers();
 
@@ -684,6 +743,11 @@ public class BossBrain : MonoBehaviour
             return false;
         }
 
+        if (_pacingController != null && _pacingController.IsInNeutralLockout(Time.time) == true)
+        {
+            return false;
+        }
+
         if (_compiledRules == null || _compiledRules.Count == 0)
         {
             return false;
@@ -749,13 +813,10 @@ public class BossBrain : MonoBehaviour
 
     private void StartRuleExecution(ConditionalCommand rule, float triggerTime)
     {
-        float cooldownMultiplier = 1f;
-        if (_context != null)
-        {
-            cooldownMultiplier = _context.ActiveCooldownMultiplier;
-        }
-
-        rule.MarkTriggered(triggerTime, cooldownMultiplier);
+        _activeConditionalRule = rule;
+        _activeCommandType = rule.CommandType;
+        _activeAttackModifier = rule.AttackModifier;
+        _applyPostAttackLockoutOnFinish = true;
         _activeCommand = rule.Command;
         _activeCommandName = ResolveCommandDisplayName(_activeCommand);
         _isExecutingCommand = true;
@@ -776,6 +837,28 @@ public class BossBrain : MonoBehaviour
             }
         }
 
+        FinalizeFinishedCommand();
+    }
+
+    private void FinalizeFinishedCommand()
+    {
+        float finishTime = Time.time;
+        float cooldownMultiplier = GetActiveCooldownMultiplier();
+
+        MarkActiveRuleCooldown(finishTime);
+
+        if (_applyPostAttackLockoutOnFinish == true && _pacingController != null)
+        {
+            _pacingController.ApplyPostAttackLockout(
+                _activeCommandType,
+                _activeAttackModifier,
+                finishTime,
+                cooldownMultiplier
+            );
+        }
+
+        _activeConditionalRule = null;
+        _applyPostAttackLockoutOnFinish = false;
         _activeCommand = null;
         _activeCommandName = "Idle";
         _activeCommandCoroutine = null;
@@ -785,6 +868,27 @@ public class BossBrain : MonoBehaviour
         {
             _context.SetInterruptibleRecovery(false);
         }
+    }
+
+    private void MarkActiveRuleCooldown(float referenceTime)
+    {
+        if (_activeConditionalRule == null)
+        {
+            return;
+        }
+
+        float cooldownMultiplier = GetActiveCooldownMultiplier();
+        _activeConditionalRule.MarkTriggered(referenceTime, cooldownMultiplier);
+    }
+
+    private float GetActiveCooldownMultiplier()
+    {
+        if (_context != null)
+        {
+            return _context.ActiveCooldownMultiplier;
+        }
+
+        return 1f;
     }
 
     private void HandlePlayerHealStarted()
@@ -859,6 +963,10 @@ public class BossBrain : MonoBehaviour
         }
 
         _context.SetInterruptibleRecovery(false);
+        _activeConditionalRule = null;
+        _activeCommandType = punishRule.commandType;
+        _activeAttackModifier = punishRule.attackModifier;
+        _applyPostAttackLockoutOnFinish = true;
         _activeCommand = punishCommand;
         _activeCommandName = punishRule.commandType.ToString() + " (Heal Punish)";
         _isExecutingCommand = true;
@@ -962,6 +1070,11 @@ public class BossBrain : MonoBehaviour
         if (bossResources != null && bossResources.IsDead() == false)
         {
             bossResources.RestorePoise();
+        }
+
+        if (_pacingController != null)
+        {
+            _pacingController.ApplyPostStaggerBreather(Time.time);
         }
     }
 

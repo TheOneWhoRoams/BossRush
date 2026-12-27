@@ -4,6 +4,8 @@ public class ConditionalCommand
     private readonly IBossCommand _command;
     private readonly float _cooldownDuration;
     private readonly BossRulePhase _requiredPhase;
+    private readonly BossCommandType _commandType;
+    private readonly BossAttackModifier _attackModifier;
     private float _nextReadyTime;
 
     public ICondition Condition
@@ -26,16 +28,39 @@ public class ConditionalCommand
         get { return _requiredPhase; }
     }
 
+    public BossCommandType CommandType
+    {
+        get { return _commandType; }
+    }
+
+    public BossAttackModifier AttackModifier
+    {
+        get { return _attackModifier; }
+    }
+
     public ConditionalCommand(ICondition condition, IBossCommand command, float cooldownDuration)
-        : this(condition, command, cooldownDuration, BossRulePhase.Always)
+        : this(condition, command, cooldownDuration, BossRulePhase.Always, BossCommandType.RadialShockwave, BossAttackModifier.None)
     {
     }
 
     public ConditionalCommand(ICondition condition, IBossCommand command, float cooldownDuration, BossRulePhase requiredPhase)
+        : this(condition, command, cooldownDuration, requiredPhase, BossCommandType.RadialShockwave, BossAttackModifier.None)
+    {
+    }
+
+    public ConditionalCommand(
+        ICondition condition,
+        IBossCommand command,
+        float cooldownDuration,
+        BossRulePhase requiredPhase,
+        BossCommandType commandType,
+        BossAttackModifier attackModifier)
     {
         _condition = condition;
         _command = command;
         _requiredPhase = requiredPhase;
+        _commandType = commandType;
+        _attackModifier = attackModifier;
 
         if (cooldownDuration < 0f)
         {
