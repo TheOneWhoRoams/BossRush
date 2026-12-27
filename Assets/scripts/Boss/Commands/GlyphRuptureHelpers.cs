@@ -141,6 +141,7 @@ public static class GlyphRuptureHelpers
         {
             context.TreeVisuals.SetCoreChargeShake(0f);
             context.TreeVisuals.SetCoreExposed(true);
+            context.TreeVisuals.SetCorePunishWindow(true);
             if (blastBarkOutward == true)
             {
                 context.TreeVisuals.TriggerBarkBlastOutward(innerRadius);

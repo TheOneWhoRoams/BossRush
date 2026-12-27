@@ -4,8 +4,10 @@ using UnityEngine;
 public class VineLashComboCommand : IBossCommand
 {
     private const float BaselineWindup = 1.2f;
-    private const float Lash1WindupBase = 0.38f;
-    private const float Lash2WindupBase = 0.26f;
+    private const float Lash1WindupBase = 0.78f;
+    private const float MinLash1Windup = 0.58f;
+    private const float Lash2WindupBase = 0.62f;
+    private const float MinLash2Windup = 0.52f;
     private const float LashSwingDuration = 0.20f;
     private const float LashSweepHalfArc = 62f;
     private const float VineRetractDuration = 0.12f;
@@ -67,6 +69,9 @@ public class VineLashComboCommand : IBossCommand
         // Modifier: Standalone Slam skips Lashes 1-2 completely
         if (_modifier != BossAttackModifier.VineLash_StandaloneSlam)
         {
+            float lash1Windup = Mathf.Max(MinLash1Windup, Lash1WindupBase * speedScale);
+            float lash2Windup = Mathf.Max(MinLash2Windup, Lash2WindupBase * speedScale);
+
             float lash1CenterYaw = ComputeYawTowardPlayer(trunkCenterXZ, context.PlayerTransform);
             IEnumerator lash1 = ExecuteSingleLash(
                 context,
@@ -75,8 +80,9 @@ public class VineLashComboCommand : IBossCommand
                 floorY,
                 lash1CenterYaw - LashSweepHalfArc,
                 lash1CenterYaw + LashSweepHalfArc,
-                Lash1WindupBase * speedScale,
-                vineReach
+                lash1Windup,
+                vineReach,
+                true
             );
             while (lash1.MoveNext() == true)
             {
@@ -91,8 +97,9 @@ public class VineLashComboCommand : IBossCommand
                 floorY,
                 lash2CenterYaw + LashSweepHalfArc,
                 lash2CenterYaw - LashSweepHalfArc,
-                Lash2WindupBase * speedScale,
-                vineReach
+                lash2Windup,
+                vineReach,
+                false
             );
             while (lash2.MoveNext() == true)
             {
@@ -172,6 +179,8 @@ public class VineLashComboCommand : IBossCommand
             return;
         }
 
+        context.SetTelegraphVisualEnabled(false);
+
         if (context.AttackRigs != null)
         {
             context.AttackRigs.SetVineLashVisible(false);
@@ -180,6 +189,7 @@ public class VineLashComboCommand : IBossCommand
         BossTreeVisualController treeVisuals = context.TreeVisuals;
         if (treeVisuals != null)
         {
+            treeVisuals.SetCorePunishWindow(false);
             bool isPoiseBroken = context.BossResources != null && context.BossResources.IsPoiseBroken() == true;
             if (isPoiseBroken == true)
             {
@@ -201,11 +211,17 @@ public class VineLashComboCommand : IBossCommand
         float startYaw,
         float endYaw,
         float windupDuration,
-        float vineReach)
+        float vineReach,
+        bool flashTrunkRunes)
     {
         if (rigs != null)
         {
             rigs.SetVineLashVisible(true);
+        }
+
+        if (flashTrunkRunes == true)
+        {
+            context.SetTelegraphVisualEnabled(true);
         }
 
         float swingDirectionSign = 1f;
@@ -215,13 +231,13 @@ public class VineLashComboCommand : IBossCommand
         }
 
         float windupElapsed = 0f;
-        Color telegraphColor = new Color(0.75f, 0.04f, 0.04f, 1f);
+        Color telegraphColor = new Color(0.82f, 0.04f, 0.04f, 1f);
         while (windupElapsed < windupDuration)
         {
             windupElapsed = windupElapsed + Time.deltaTime;
             float progress = Mathf.Clamp01(windupElapsed / Mathf.Max(0.05f, windupDuration));
-            float extension = Mathf.Lerp(0.32f, 1.0f, progress);
-            float coilBend = -swingDirectionSign * Mathf.Lerp(0.35f, 0.90f, progress);
+            float extension = Mathf.Lerp(0.35f, 1.0f, progress);
+            float coilBend = -swingDirectionSign * Mathf.Lerp(0.40f, 1.05f, progress);
 
             if (rigs != null)
             {
@@ -233,11 +249,16 @@ public class VineLashComboCommand : IBossCommand
                     extension,
                     coilBend,
                     telegraphColor,
-                    Mathf.Lerp(0.9f, 1.8f, progress)
+                    Mathf.Lerp(1.1f, 2.2f, progress)
                 );
             }
 
             yield return null;
+        }
+
+        if (flashTrunkRunes == true)
+        {
+            context.SetTelegraphVisualEnabled(false);
         }
 
         BossCombatHitHelper.ClearHitTargets(context);

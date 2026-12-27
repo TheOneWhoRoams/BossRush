@@ -118,15 +118,20 @@ public class BossPacingController
         {
             if (attackModifier == BossAttackModifier.VineLash_TruncatedMixUp)
             {
-                return 0.55f;
+                return 0.60f;
             }
 
             if (attackModifier == BossAttackModifier.VineLash_TrunkSpin90)
             {
-                return 1.15f;
+                return 1.55f;
             }
 
-            return 1.00f;
+            if (attackModifier == BossAttackModifier.VineLash_StandaloneSlam)
+            {
+                return 1.35f;
+            }
+
+            return 1.45f;
         }
 
         if (commandType == BossCommandType.RootSweep)
@@ -184,7 +189,7 @@ public class BossPacingController
             return 2.00f;
         }
 
-        return 1.20f;
+        return 1.35f;
     }
 
     private void SetLockoutUntil(float targetTime)

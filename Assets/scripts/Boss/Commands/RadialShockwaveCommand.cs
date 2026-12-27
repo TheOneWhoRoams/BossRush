@@ -6,6 +6,7 @@ public class RadialShockwaveCommand : IBossCommand
 {
     private const float InitialRuneReveal = 0.08f;
     private const float DefaultRuneFadeDuration = 0.85f;
+    private const float MinExposeRecoveryDuration = 2.00f;
     private const float FlashDecayDuration = 0.24f;
     private const float BarkRecallLeadTime = 0.42f;
 
@@ -92,6 +93,7 @@ public class RadialShockwaveCommand : IBossCommand
         {
             context.TreeVisuals.SetCoreChargeShake(0f);
             context.TreeVisuals.SetCoreExposed(true);
+            context.TreeVisuals.SetCorePunishWindow(true);
             context.TreeVisuals.TriggerBarkBlastOutward(_radius);
         }
 
@@ -101,17 +103,29 @@ public class RadialShockwaveCommand : IBossCommand
         }
 
         float fadeDuration = CalculateFadeDuration();
-        float totalRecovery = _recoveryDuration;
+        float totalRecovery = Mathf.Max(MinExposeRecoveryDuration, _recoveryDuration);
         if (totalRecovery < fadeDuration)
         {
             totalRecovery = fadeDuration;
         }
 
         bool barkRecallStarted = false;
+        bool retractedEarly = false;
         float recoveryElapsed = 0f;
         while (recoveryElapsed < totalRecovery)
         {
             recoveryElapsed = recoveryElapsed + Time.deltaTime;
+
+            if (retractedEarly == false && context.TreeVisuals != null && context.TreeVisuals.IsCoreExposed == false)
+            {
+                retractedEarly = true;
+                barkRecallStarted = true;
+                float remaining = totalRecovery - recoveryElapsed;
+                if (remaining > BarkRecallLeadTime)
+                {
+                    totalRecovery = recoveryElapsed + BarkRecallLeadTime;
+                }
+            }
 
             if (fadeDuration > 0f && _radius > 0f)
             {
@@ -150,6 +164,7 @@ public class RadialShockwaveCommand : IBossCommand
 
         if (context.TreeVisuals != null)
         {
+            context.TreeVisuals.SetCorePunishWindow(false);
             if (barkRecallStarted == false)
             {
                 context.TreeVisuals.RecallBlastedBark();
@@ -170,6 +185,7 @@ public class RadialShockwaveCommand : IBossCommand
 
         if (context.TreeVisuals != null)
         {
+            context.TreeVisuals.SetCorePunishWindow(false);
             context.TreeVisuals.SetCoreChargeShake(0f);
             context.TreeVisuals.SetCoreExposed(false);
         }

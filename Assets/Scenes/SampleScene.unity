@@ -142760,7 +142760,7 @@ MonoBehaviour:
       - 0.58
       - 1.18
       windupDuration: 1.2
-      recoveryDuration: 1
+      recoveryDuration: 1.5
       cooldownDuration: 4.5
       damage: 15
       radius: 10
@@ -142802,7 +142802,7 @@ MonoBehaviour:
       - 0.58
       - 1.18
       windupDuration: 1.2
-      recoveryDuration: 1.65
+      recoveryDuration: 2.15
       cooldownDuration: 8
       damage: 25
       radius: 10
@@ -142865,7 +142865,7 @@ MonoBehaviour:
       - 0.58
       - 1.18
       windupDuration: 1.2
-      recoveryDuration: 1
+      recoveryDuration: 1.5
       cooldownDuration: 8
       damage: 15
       radius: 10
@@ -142907,7 +142907,7 @@ MonoBehaviour:
       - 0.58
       - 1.18
       windupDuration: 1.9
-      recoveryDuration: 1.65
+      recoveryDuration: 2.15
       cooldownDuration: 8
       damage: 25
       radius: 10

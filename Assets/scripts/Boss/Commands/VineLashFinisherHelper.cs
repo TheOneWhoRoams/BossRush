@@ -3,7 +3,7 @@ using UnityEngine;
 
 public static class VineLashFinisherHelper
 {
-    private const float SlamHeaveBase = 0.72f;
+    private const float SlamHeaveBase = 0.82f;
     private const float SlamDropDurationMin = 0.18f;
     private const float SlamDropDurationMax = 0.28f;
     private const float SlamTrackingLockFraction = 0.65f;
@@ -11,17 +11,18 @@ public static class VineLashFinisherHelper
     private const float SlamPivotBackOffset = 2.6f;
     private const float MinSlamPivotOffset = 1.8f;
     private const float SlamCanopySpanLength = 4.6f;
-    private const float MinSlamExposeRecovery = 0.85f;
+    private const float MinSlamExposeRecovery = 1.50f;
+    private const float PostRetractHoldGrace = 0.35f;
     private const float SlamRelevitateDuration = 0.48f;
 
-    private const float SpinWindupBase = 0.68f;
+    private const float SpinWindupBase = 0.78f;
     private const float SpinHoldBeat = 0.14f;
     private const float SpinActiveDuration = 0.62f;
     private const float SpinOvershootDuration = 0.22f;
     private const float SpinPivotOutwardOffset = 2.20f;
     private const float SpinSweepOuterReach = 7.40f;
     private const float SpinSweepHeightOffset = 1.38f;
-    private const float MinSpinExposeRecovery = 0.90f;
+    private const float MinSpinExposeRecovery = 1.50f;
 
     public static IEnumerator ExecuteUpperTrunkSlam(
         BossContext context,
@@ -135,13 +136,25 @@ public static class VineLashFinisherHelper
         if (treeVisuals != null)
         {
             treeVisuals.SetCoreExposed(true);
+            treeVisuals.SetCorePunishWindow(true);
         }
 
         float exposeRecovery = Mathf.Max(MinSlamExposeRecovery, recoveryDuration);
         float recoveryElapsed = 0f;
+        bool retractedEarly = false;
         while (recoveryElapsed < exposeRecovery)
         {
             recoveryElapsed = recoveryElapsed + Time.deltaTime;
+
+            if (retractedEarly == false && treeVisuals != null && treeVisuals.IsCoreExposed == false)
+            {
+                retractedEarly = true;
+                float remaining = exposeRecovery - recoveryElapsed;
+                if (remaining > PostRetractHoldGrace)
+                {
+                    exposeRecovery = recoveryElapsed + PostRetractHoldGrace;
+                }
+            }
 
             if (recoveryElapsed >= (exposeRecovery * 0.50f))
             {
@@ -162,6 +175,11 @@ public static class VineLashFinisherHelper
             }
 
             yield return null;
+        }
+
+        if (treeVisuals != null)
+        {
+            treeVisuals.SetCorePunishWindow(false);
         }
 
         IEnumerator lift = RelevitateUpperTrunk(upperPivot, treeVisuals, slammedPos, slammedRot, restPos, restRot);
@@ -279,16 +297,28 @@ public static class VineLashFinisherHelper
         if (treeVisuals != null)
         {
             treeVisuals.SetCoreExposed(true);
+            treeVisuals.SetCorePunishWindow(true);
         }
 
         float exposeRecovery = Mathf.Max(MinSpinExposeRecovery, recoveryDuration);
         float recoveryElapsed = 0f;
+        bool retractedEarly = false;
         Vector3 finalSettledPos = pitchReadyPos;
         Quaternion finalSettledRot = pitchReadyRot;
 
         while (recoveryElapsed < exposeRecovery)
         {
             recoveryElapsed = recoveryElapsed + Time.deltaTime;
+
+            if (retractedEarly == false && treeVisuals != null && treeVisuals.IsCoreExposed == false)
+            {
+                retractedEarly = true;
+                float remaining = exposeRecovery - recoveryElapsed;
+                if (remaining > PostRetractHoldGrace)
+                {
+                    exposeRecovery = recoveryElapsed + PostRetractHoldGrace;
+                }
+            }
 
             if (recoveryElapsed >= (exposeRecovery * 0.50f))
             {
@@ -313,6 +343,11 @@ public static class VineLashFinisherHelper
             }
 
             yield return null;
+        }
+
+        if (treeVisuals != null)
+        {
+            treeVisuals.SetCorePunishWindow(false);
         }
 
         IEnumerator lift = RelevitateUpperTrunk(upperPivot, treeVisuals, finalSettledPos, finalSettledRot, restPos, restRot);

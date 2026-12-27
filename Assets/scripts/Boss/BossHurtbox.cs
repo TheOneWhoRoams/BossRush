@@ -115,6 +115,14 @@ public class BossHurtbox : MonoBehaviour
             visualController.PlayCoreCritFeedback();
         }
 
+        if (hurtboxZone == BossHurtboxZone.Core
+            && attackKind == PlayerAttackKind.Ranged
+            && visualController != null
+            && bossResources.IsDead() == false)
+        {
+            visualController.HandleCoreShotByRanged();
+        }
+
         return true;
     }
 }

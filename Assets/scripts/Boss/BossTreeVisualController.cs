@@ -91,6 +91,7 @@ public class BossTreeVisualController : MonoBehaviour
     private BossBrain _bossBrain;
 
     private bool _isCoreExposed;
+    private bool _isCorePunishWindow;
     private bool _isPhase2;
     private bool _isUpperTrunkExternallyControlled;
     private bool _hasCachedRestTransforms;
@@ -106,6 +107,11 @@ public class BossTreeVisualController : MonoBehaviour
     public bool IsCoreExposed
     {
         get { return _isCoreExposed; }
+    }
+
+    public bool IsCorePunishWindow
+    {
+        get { return _isCorePunishWindow; }
     }
 
     public bool IsStaggered
@@ -263,6 +269,11 @@ public class BossTreeVisualController : MonoBehaviour
 
     public void SetCoreExposed(bool exposed)
     {
+        if (exposed == false)
+        {
+            _isCorePunishWindow = false;
+        }
+
         if (_isCoreExposed == exposed)
         {
             return;
@@ -280,6 +291,23 @@ public class BossTreeVisualController : MonoBehaviour
         {
             OnCoreExposureChanged.Invoke(_isCoreExposed);
         }
+    }
+
+    public void SetCorePunishWindow(bool isPunishWindow)
+    {
+        _isCorePunishWindow = isPunishWindow;
+    }
+
+    public bool HandleCoreShotByRanged()
+    {
+        if (_isCoreExposed == false || _isCorePunishWindow == false || IsStaggered == true)
+        {
+            return false;
+        }
+
+        _isCorePunishWindow = false;
+        SetCoreExposed(false);
+        return true;
     }
 
     public void SetCoreChargeShake(float intensity)

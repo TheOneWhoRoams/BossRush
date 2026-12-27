@@ -245,6 +245,7 @@ public class GlyphRuptureCommand : IBossCommand
 
         if (context.TreeVisuals != null)
         {
+            context.TreeVisuals.SetCorePunishWindow(false);
             context.TreeVisuals.SetCoreChargeShake(0f);
             context.TreeVisuals.SetCoreExposed(false);
         }
@@ -380,14 +381,33 @@ public class GlyphRuptureCommand : IBossCommand
         float innerRadius)
     {
         bool barkRecallStarted = false;
+        bool retractedEarly = false;
+
+        if (context.TreeVisuals != null && context.TreeVisuals.IsCoreExposed == true)
+        {
+            context.TreeVisuals.SetCorePunishWindow(true);
+        }
 
         if (waitDuration > 0f)
         {
+            float effectiveWait = waitDuration;
             float elapsed = 0f;
-            while (elapsed < waitDuration)
+            while (elapsed < effectiveWait)
             {
                 elapsed = elapsed + Time.deltaTime;
-                float timeLeft = waitDuration - elapsed;
+
+                if (retractedEarly == false && context.TreeVisuals != null && context.TreeVisuals.IsCoreExposed == false)
+                {
+                    retractedEarly = true;
+                    barkRecallStarted = true;
+                    float remaining = effectiveWait - elapsed;
+                    if (remaining > BarkRecallLeadTime)
+                    {
+                        effectiveWait = elapsed + BarkRecallLeadTime;
+                    }
+                }
+
+                float timeLeft = effectiveWait - elapsed;
 
                 if (fadeInnerRuneDuringWait == true)
                 {
@@ -395,7 +415,7 @@ public class GlyphRuptureCommand : IBossCommand
                     context.UpdateShockwaveRuneVisual(origin, innerRadius, 1.08f, Mathf.Lerp(0.85f, 0f, fadeProgress), 0f);
                 }
 
-                if (elapsed >= (waitDuration * 0.50f))
+                if (elapsed >= (effectiveWait * 0.50f))
                 {
                     context.SetInterruptibleRecovery(true);
                 }
@@ -417,6 +437,7 @@ public class GlyphRuptureCommand : IBossCommand
 
         if (context.TreeVisuals != null)
         {
+            context.TreeVisuals.SetCorePunishWindow(false);
             if (barkRecallStarted == false)
             {
                 context.TreeVisuals.RecallBlastedBark();

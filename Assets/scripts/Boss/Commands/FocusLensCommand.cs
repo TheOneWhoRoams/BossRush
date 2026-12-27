@@ -11,7 +11,8 @@ public class FocusLensCommand : IBossCommand
     private const float BeamHitRadius = 1.15f;
     private const float BeamOuterWidth = 1.85f;
     private const float FloorPassThroughExtension = 0.8f;
-    private const float MinPostShotRecovery = 1.65f;
+    private const float MinPostShotRecovery = 2.15f;
+    private const float PostRetractGraceDuration = 0.35f;
     private const float PlayerChestHeightOffset = 0.9f;
     private const float RangeScaleFromRadius = 3.5f;
     private const float MinBeamRange = 18f;
@@ -135,12 +136,29 @@ public class FocusLensCommand : IBossCommand
             }
         }
 
-        // Post-shot punish recovery: keep Core exposed (> rollRecovery + rangedCharge + margin)
+        // Post-shot punish recovery: keep Core exposed (> rollRecovery + rangedCharge + margin);
+        // retracts bark immediately if player lands a ranged Core shot
+        if (treeVisuals != null)
+        {
+            treeVisuals.SetCorePunishWindow(true);
+        }
+
         float postShotRecovery = Mathf.Max(MinPostShotRecovery, _recoveryDuration);
         float recoveryElapsed = 0f;
+        bool retractedEarly = false;
         while (recoveryElapsed < postShotRecovery)
         {
             recoveryElapsed = recoveryElapsed + Time.deltaTime;
+            if (retractedEarly == false && treeVisuals != null && treeVisuals.IsCoreExposed == false)
+            {
+                retractedEarly = true;
+                float remaining = postShotRecovery - recoveryElapsed;
+                if (remaining > PostRetractGraceDuration)
+                {
+                    postShotRecovery = recoveryElapsed + PostRetractGraceDuration;
+                }
+            }
+
             if (recoveryElapsed >= (postShotRecovery * 0.50f))
             {
                 context.SetInterruptibleRecovery(true);
@@ -151,6 +169,7 @@ public class FocusLensCommand : IBossCommand
 
         if (treeVisuals != null)
         {
+            treeVisuals.SetCorePunishWindow(false);
             treeVisuals.SetCoreExposed(false);
         }
     }
@@ -171,6 +190,7 @@ public class FocusLensCommand : IBossCommand
 
         if (context.TreeVisuals != null)
         {
+            context.TreeVisuals.SetCorePunishWindow(false);
             bool isPoiseBroken = context.BossResources != null && context.BossResources.IsPoiseBroken() == true;
             if (isPoiseBroken == false)
             {
