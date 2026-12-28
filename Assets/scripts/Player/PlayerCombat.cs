@@ -3,6 +3,15 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+public enum PlayerMeleePhase
+{
+    None = 0,
+    Windup = 1,
+    Charging = 2,
+    Active = 3,
+    Recovery = 4
+}
+
 [RequireComponent(typeof(ReadInput))]
 [RequireComponent(typeof(PlayerStateMachine))]
 [RequireComponent(typeof(Resources))]
@@ -29,6 +38,14 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float heavyWindup = 0.4f;
     [SerializeField] private float heavyActive = 0.2f;
     [SerializeField] private float heavyRecovery = 0.35f;
+    [SerializeField] private float heavyMinHoldForCharge = 0.18f;
+    [SerializeField] private float heavyMaxChargeTime = 1.05f;
+    [SerializeField] private float chargedHeavyDamageMultiplier = 1.82f;
+    [SerializeField] private float chargedHeavyPoiseMultiplier = 2.02f;
+    [SerializeField] private float chargedHeavyExtraStamina = 12f;
+    [SerializeField] private float lightHitStopDuration = 0.045f;
+    [SerializeField] private float heavyHitStopDuration = 0.075f;
+    [SerializeField] private float chargedHeavyHitStopDuration = 0.11f;
 
     [Header("Ranged Attack")]
     [SerializeField] private Transform chargeCube;
@@ -40,8 +57,13 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float cubeSpinSpeed = 360f;
     [SerializeField] private bool showLegacyOnGuiCrosshair = false;
 
-    private const float HeavyStartAngleX = -80f;
+    private const float HeavyStartAngleX = -95f;
     private const float HeavyEndAngleX = 45f;
+    private const float HeavyLiftWindupFraction = 0.55f;
+    private const float HeavyFullChargeThreshold = 0.99f;
+    private const float HeavyPeakFlashHoldDuration = 0.06f;
+    private const float HeavyGroundImpactBlendThreshold = 0.72f;
+    private const float HeavyGroundImpactForwardDistance = 1.85f;
     private const float ChargedCubeScaleMultiplier = 1.4f;
     private const float CrosshairSize = 6f;
 
@@ -54,9 +76,53 @@ public class PlayerCombat : MonoBehaviour
     private readonly HashSet<IDamageable> _hitTargets = new HashSet<IDamageable>();
     private readonly Collider[] _hitboxResults = new Collider[16];
 
+    private PlayerMeleePhase _activeMeleePhase = PlayerMeleePhase.None;
+    private PlayerAttackKind _activeAttackKind = PlayerAttackKind.Light;
+    private float _activePhaseProgress;
+    private bool _activeSwingRightToLeft = true;
+    private float _heavyChargeProgress;
+    private float _activeSwingBlend;
+    private bool _heavyReleaseRequested;
+    private bool _isHeavyCharging;
+
     private float _chargeTimer;
     private bool _isCharged;
     private Vector3 _cubeBaseScale;
+
+    public PlayerMeleePhase ActiveMeleePhase
+    {
+        get { return _activeMeleePhase; }
+    }
+
+    public PlayerAttackKind ActiveAttackKind
+    {
+        get { return _activeAttackKind; }
+    }
+
+    public float ActivePhaseProgress
+    {
+        get { return _activePhaseProgress; }
+    }
+
+    public bool IsActiveSwingRightToLeft
+    {
+        get { return _activeSwingRightToLeft; }
+    }
+
+    public float HeavyChargeProgress
+    {
+        get { return _heavyChargeProgress; }
+    }
+
+    public bool IsHeavyFullyCharged
+    {
+        get { return _heavyChargeProgress >= HeavyFullChargeThreshold; }
+    }
+
+    public float ActiveSwingBlend
+    {
+        get { return _activeSwingBlend; }
+    }
 
     public float RangedChargeProgress
     {
@@ -103,6 +169,10 @@ public class PlayerCombat : MonoBehaviour
 
     public event Action<PlayerAttackKind> OnMeleeSwingStarted;
     public event Action<Vector3> OnMeleeHitLanded;
+    public event Action OnHeavyChargeStarted;
+    public event Action OnHeavyChargeReady;
+    public event Action OnHeavyChargeStopped;
+    public event Action<Vector3, float> OnHeavySlamGroundImpact;
     public event Action OnRangedChargeStarted;
     public event Action OnRangedChargeReady;
     public event Action OnRangedChargeStopped;
@@ -130,7 +200,8 @@ public class PlayerCombat : MonoBehaviour
     private void OnEnable()
     {
         _input.OnLightAttackPressed += HandleLightAttack;
-        _input.OnHeavyAttackPressed += HandleHeavyAttack;
+        _input.OnHeavyAttackPressed += HandleHeavyAttackPressed;
+        _input.OnHeavyAttackReleased += HandleHeavyAttackReleased;
         _input.OnShootPressed += HandleShootPressed;
         _input.OnShootReleased += HandleShootReleased;
         _resources.OnDied += HandleDied;
@@ -140,11 +211,15 @@ public class PlayerCombat : MonoBehaviour
     private void OnDisable()
     {
         _input.OnLightAttackPressed -= HandleLightAttack;
-        _input.OnHeavyAttackPressed -= HandleHeavyAttack;
+        _input.OnHeavyAttackPressed -= HandleHeavyAttackPressed;
+        _input.OnHeavyAttackReleased -= HandleHeavyAttackReleased;
         _input.OnShootPressed -= HandleShootPressed;
         _input.OnShootReleased -= HandleShootReleased;
         _resources.OnDied -= HandleDied;
         _stateMachine.OnStateChanged -= HandleStateChanged;
+
+        StopHeavyChargeIfActive();
+        ResetMeleeTelemetry();
     }
 
     private void Update()
@@ -172,6 +247,9 @@ public class PlayerCombat : MonoBehaviour
         _chargeTimer = 0f;
         _isCharged = false;
 
+        StopHeavyChargeIfActive();
+        ResetMeleeTelemetry();
+
         if (OnRangedChargeStopped != null)
         {
             OnRangedChargeStopped.Invoke();
@@ -186,6 +264,30 @@ public class PlayerCombat : MonoBehaviour
         {
             chargeCube.gameObject.SetActive(false);
         }
+    }
+
+    private void StopHeavyChargeIfActive()
+    {
+        if (_isHeavyCharging == false)
+        {
+            return;
+        }
+
+        _isHeavyCharging = false;
+        if (OnHeavyChargeStopped != null)
+        {
+            OnHeavyChargeStopped.Invoke();
+        }
+    }
+
+    private void ResetMeleeTelemetry()
+    {
+        _activeMeleePhase = PlayerMeleePhase.None;
+        _activePhaseProgress = 0f;
+        _activeSwingBlend = 0f;
+        _heavyChargeProgress = 0f;
+        _heavyReleaseRequested = false;
+        _isHeavyCharging = false;
     }
 
     private bool CanStartAttack()
@@ -203,7 +305,7 @@ public class PlayerCombat : MonoBehaviour
         return true;
     }
 
-    private void HandleLightAttack()
+    public void TriggerLightAttack()
     {
         if (CanStartAttack() == false)
         {
@@ -215,97 +317,495 @@ public class PlayerCombat : MonoBehaviour
 
         if (_swingRight == true)
         {
-            startAngleY = -swingAngle;
-            endAngleY = swingAngle;
+            startAngleY = swingAngle;
+            endAngleY = -swingAngle;
+            _activeSwingRightToLeft = true;
             _swingRight = false;
         }
         else
         {
-            startAngleY = swingAngle;
-            endAngleY = -swingAngle;
+            startAngleY = -swingAngle;
+            endAngleY = swingAngle;
+            _activeSwingRightToLeft = false;
             _swingRight = true;
         }
 
         Quaternion startRotation = Quaternion.Euler(0f, startAngleY, 0f);
         Quaternion endRotation = Quaternion.Euler(0f, endAngleY, 0f);
 
-        StartCoroutine(MeleeSwingRoutine(
-            damage,
-            lightPoiseDamage,
-            PlayerAttackKind.Light,
-            staminaCost,
-            windupTime,
-            activeTime,
-            recoveryTime,
-            startRotation,
-            endRotation
-        ));
+        StartCoroutine(LightAttackRoutine(startRotation, endRotation));
     }
 
-    private void HandleHeavyAttack()
+    public void BeginHeavyAttack()
     {
         if (CanStartAttack() == false)
         {
             return;
         }
 
-        Quaternion startRotation = Quaternion.Euler(HeavyStartAngleX, 0f, 0f);
-        Quaternion endRotation = Quaternion.Euler(HeavyEndAngleX, 0f, 0f);
+        _stateMachine.SetState(PlayerState.Attacking);
+        _activeAttackKind = PlayerAttackKind.OverheadHeavy;
+        _heavyChargeProgress = 0f;
+        _heavyReleaseRequested = false;
+        _isHeavyCharging = false;
 
-        StartCoroutine(MeleeSwingRoutine(
-            heavyDamage,
-            heavyPoiseDamage,
-            PlayerAttackKind.OverheadHeavy,
-            heavyStaminaCost,
-            heavyWindup,
-            heavyActive,
-            heavyRecovery,
-            startRotation,
-            endRotation
-        ));
+        StartCoroutine(HeavyAttackRoutine());
     }
 
-    private IEnumerator MeleeSwingRoutine(
-        float attackDamage,
-        float attackPoiseDamage,
-        PlayerAttackKind attackKind,
-        float attackStaminaCost,
-        float windupDuration,
-        float activeDuration,
-        float recoveryDuration,
-        Quaternion startRotation,
-        Quaternion endRotation)
+    public void ReleaseHeavyAttack()
+    {
+        if (_stateMachine == null || _stateMachine.CurrentState != PlayerState.Attacking)
+        {
+            return;
+        }
+
+        if (_activeAttackKind != PlayerAttackKind.OverheadHeavy)
+        {
+            return;
+        }
+
+        _heavyReleaseRequested = true;
+    }
+
+    private void HandleLightAttack()
+    {
+        TriggerLightAttack();
+    }
+
+    private void HandleHeavyAttackPressed()
+    {
+        BeginHeavyAttack();
+    }
+
+    private void HandleHeavyAttackReleased()
+    {
+        ReleaseHeavyAttack();
+    }
+
+    private IEnumerator LightAttackRoutine(Quaternion startRotation, Quaternion endRotation)
     {
         _stateMachine.SetState(PlayerState.Attacking);
-        _resources.SpendStamina(attackStaminaCost);
+        _resources.SpendStamina(staminaCost);
         _hitTargets.Clear();
 
-        weaponPivot.localRotation = startRotation;
-        blade.gameObject.SetActive(true);
+        _activeAttackKind = PlayerAttackKind.Light;
+        _heavyChargeProgress = 0f;
+        _heavyReleaseRequested = false;
+        _isHeavyCharging = false;
+        _activeMeleePhase = PlayerMeleePhase.Windup;
+        _activePhaseProgress = 0f;
+        _activeSwingBlend = 0f;
 
-        yield return new WaitForSeconds(windupDuration);
+        if (weaponPivot != null)
+        {
+            weaponPivot.localRotation = startRotation;
+        }
+
+        SetBladeActive(false);
+
+        float windupElapsed = 0f;
+        while (windupElapsed < windupTime)
+        {
+            windupElapsed = windupElapsed + Time.deltaTime;
+            _activePhaseProgress = ComputeNormalizedProgress(windupElapsed, windupTime);
+            yield return null;
+        }
+
+        _activeMeleePhase = PlayerMeleePhase.Active;
+        _activePhaseProgress = 0f;
+        _activeSwingBlend = 0f;
+        SetBladeActive(true);
 
         if (OnMeleeSwingStarted != null)
         {
-            OnMeleeSwingStarted.Invoke(attackKind);
+            OnMeleeSwingStarted.Invoke(PlayerAttackKind.Light);
         }
 
-        float elapsed = 0f;
-        while (elapsed < activeDuration)
-        {
-            elapsed += Time.deltaTime;
-            float progress = Mathf.Clamp01(elapsed / activeDuration);
+        float activeElapsed = 0f;
+        float hitStopRemaining = 0f;
+        bool hasTriggeredHitStop = false;
+        bool hasFiredGroundImpact = true;
 
-            weaponPivot.localRotation = Quaternion.Slerp(startRotation, endRotation, progress);
-            CheckHitbox(attackDamage, attackPoiseDamage, attackKind);
+        while (activeElapsed < activeTime || hitStopRemaining > 0f)
+        {
+            StepActiveSwingFrame(
+                Time.deltaTime,
+                activeTime,
+                damage,
+                lightPoiseDamage,
+                PlayerAttackKind.Light,
+                lightHitStopDuration,
+                startRotation,
+                endRotation,
+                false,
+                ref activeElapsed,
+                ref hitStopRemaining,
+                ref hasTriggeredHitStop,
+                ref hasFiredGroundImpact
+            );
 
             yield return null;
         }
 
-        blade.gameObject.SetActive(false);
+        SetBladeActive(false);
+        _activeMeleePhase = PlayerMeleePhase.Recovery;
+        _activePhaseProgress = 0f;
+        _activeSwingBlend = 1f;
 
-        yield return new WaitForSeconds(recoveryDuration);
+        float recoveryElapsed = 0f;
+        while (recoveryElapsed < recoveryTime)
+        {
+            recoveryElapsed = recoveryElapsed + Time.deltaTime;
+            _activePhaseProgress = ComputeNormalizedProgress(recoveryElapsed, recoveryTime);
+            yield return null;
+        }
+
+        ResetMeleeTelemetry();
         ReturnToLocomotionState();
+    }
+
+    private IEnumerator HeavyAttackRoutine()
+    {
+        _hitTargets.Clear();
+        _activeMeleePhase = PlayerMeleePhase.Windup;
+        _activePhaseProgress = 0f;
+        _activeSwingBlend = 0f;
+
+        Quaternion startRotation = Quaternion.Euler(HeavyStartAngleX, 0f, 0f);
+        Quaternion endRotation = Quaternion.Euler(HeavyEndAngleX, 0f, 0f);
+
+        if (weaponPivot != null)
+        {
+            weaponPivot.localRotation = startRotation;
+        }
+
+        SetBladeActive(false);
+
+        float liftDuration = ComputeHeavyLiftDuration();
+        float windupElapsed = 0f;
+        while (windupElapsed < liftDuration)
+        {
+            windupElapsed = windupElapsed + Time.deltaTime;
+            _activePhaseProgress = ComputeNormalizedProgress(windupElapsed, liftDuration);
+            yield return null;
+        }
+
+        _activePhaseProgress = 1f;
+
+        if (_heavyReleaseRequested == true)
+        {
+            float remainingWindup = heavyWindup - liftDuration;
+            float apexElapsed = 0f;
+            while (apexElapsed < remainingWindup)
+            {
+                apexElapsed = apexElapsed + Time.deltaTime;
+                yield return null;
+            }
+        }
+        else
+        {
+            BeginHeavyChargePhase();
+
+            float maxCharge = heavyMaxChargeTime;
+            if (maxCharge < 0.05f)
+            {
+                maxCharge = 0.05f;
+            }
+
+            float chargeElapsed = 0f;
+            bool hasFiredChargeReady = false;
+
+            while (chargeElapsed < maxCharge && _heavyReleaseRequested == false)
+            {
+                chargeElapsed = chargeElapsed + Time.deltaTime;
+                _heavyChargeProgress = Mathf.Clamp01(chargeElapsed / maxCharge);
+                _activePhaseProgress = _heavyChargeProgress;
+                NotifyHeavyChargeReadyIfReached(ref hasFiredChargeReady);
+                yield return null;
+            }
+
+            if (_heavyReleaseRequested == false)
+            {
+                _heavyChargeProgress = 1f;
+                _activePhaseProgress = 1f;
+                NotifyHeavyChargeReadyIfReached(ref hasFiredChargeReady);
+
+                float peakFlashElapsed = 0f;
+                while (peakFlashElapsed < HeavyPeakFlashHoldDuration && _heavyReleaseRequested == false)
+                {
+                    peakFlashElapsed = peakFlashElapsed + Time.deltaTime;
+                    yield return null;
+                }
+            }
+
+            StopHeavyChargeIfActive();
+        }
+
+        float finalStaminaCost;
+        float finalDamage;
+        float finalPoise;
+        float slamHitStopDuration;
+        ComputeHeavyCommitStats(out finalStaminaCost, out finalDamage, out finalPoise, out slamHitStopDuration);
+        _resources.SpendStamina(finalStaminaCost);
+
+        _activeMeleePhase = PlayerMeleePhase.Active;
+        _activePhaseProgress = 0f;
+        _activeSwingBlend = 0f;
+        SetBladeActive(true);
+
+        if (OnMeleeSwingStarted != null)
+        {
+            OnMeleeSwingStarted.Invoke(PlayerAttackKind.OverheadHeavy);
+        }
+
+        float activeElapsed = 0f;
+        float hitStopRemaining = 0f;
+        bool hasTriggeredHitStop = false;
+        bool hasFiredGroundImpact = false;
+
+        while (activeElapsed < heavyActive || hitStopRemaining > 0f)
+        {
+            StepActiveSwingFrame(
+                Time.deltaTime,
+                heavyActive,
+                finalDamage,
+                finalPoise,
+                PlayerAttackKind.OverheadHeavy,
+                slamHitStopDuration,
+                startRotation,
+                endRotation,
+                true,
+                ref activeElapsed,
+                ref hitStopRemaining,
+                ref hasTriggeredHitStop,
+                ref hasFiredGroundImpact
+            );
+
+            yield return null;
+        }
+
+        if (hasFiredGroundImpact == false)
+        {
+            hasFiredGroundImpact = true;
+            InvokeHeavySlamGroundImpact();
+        }
+
+        SetBladeActive(false);
+        _activeMeleePhase = PlayerMeleePhase.Recovery;
+        _activePhaseProgress = 0f;
+        _activeSwingBlend = 1f;
+
+        float recoveryElapsed = 0f;
+        while (recoveryElapsed < heavyRecovery)
+        {
+            recoveryElapsed = recoveryElapsed + Time.deltaTime;
+            _activePhaseProgress = ComputeNormalizedProgress(recoveryElapsed, heavyRecovery);
+            yield return null;
+        }
+
+        ResetMeleeTelemetry();
+        ReturnToLocomotionState();
+    }
+
+    private void BeginHeavyChargePhase()
+    {
+        _activeMeleePhase = PlayerMeleePhase.Charging;
+        _activePhaseProgress = 0f;
+        _activeSwingBlend = 0f;
+        _heavyChargeProgress = 0f;
+        _isHeavyCharging = true;
+
+        if (OnHeavyChargeStarted != null)
+        {
+            OnHeavyChargeStarted.Invoke();
+        }
+    }
+
+    private void NotifyHeavyChargeReadyIfReached(ref bool hasFiredChargeReady)
+    {
+        if (hasFiredChargeReady == true)
+        {
+            return;
+        }
+
+        if (_heavyChargeProgress < HeavyFullChargeThreshold)
+        {
+            return;
+        }
+
+        hasFiredChargeReady = true;
+        if (OnHeavyChargeReady != null)
+        {
+            OnHeavyChargeReady.Invoke();
+        }
+    }
+
+    private float ComputeHeavyLiftDuration()
+    {
+        float liftDuration = heavyWindup * HeavyLiftWindupFraction;
+        if (heavyMinHoldForCharge > liftDuration)
+        {
+            liftDuration = heavyMinHoldForCharge;
+        }
+        if (liftDuration > heavyWindup)
+        {
+            liftDuration = heavyWindup;
+        }
+        if (liftDuration < 0.05f)
+        {
+            liftDuration = 0.05f;
+        }
+
+        return liftDuration;
+    }
+
+    private void ComputeHeavyCommitStats(
+        out float finalStaminaCost,
+        out float finalDamage,
+        out float finalPoise,
+        out float slamHitStopDuration)
+    {
+        finalStaminaCost = heavyStaminaCost + (chargedHeavyExtraStamina * _heavyChargeProgress);
+
+        float damageMultiplier = Mathf.Lerp(1f, chargedHeavyDamageMultiplier, _heavyChargeProgress);
+        float poiseMultiplier = Mathf.Lerp(1f, chargedHeavyPoiseMultiplier, _heavyChargeProgress);
+        finalDamage = heavyDamage * damageMultiplier;
+        finalPoise = heavyPoiseDamage * poiseMultiplier;
+        slamHitStopDuration = Mathf.Lerp(heavyHitStopDuration, chargedHeavyHitStopDuration, _heavyChargeProgress);
+    }
+
+    private void StepActiveSwingFrame(
+        float dt,
+        float activeDuration,
+        float attackDamage,
+        float attackPoiseDamage,
+        PlayerAttackKind attackKind,
+        float hitStopDuration,
+        Quaternion startRotation,
+        Quaternion endRotation,
+        bool useHeavySlamEase,
+        ref float activeElapsed,
+        ref float hitStopRemaining,
+        ref bool hasTriggeredHitStop,
+        ref bool hasFiredGroundImpact)
+    {
+        if (hitStopRemaining > 0f)
+        {
+            hitStopRemaining = hitStopRemaining - dt;
+            if (hitStopRemaining < 0f)
+            {
+                hitStopRemaining = 0f;
+            }
+
+            return;
+        }
+
+        activeElapsed = activeElapsed + dt;
+        float rawProgress = ComputeNormalizedProgress(activeElapsed, activeDuration);
+
+        float eased;
+        if (useHeavySlamEase == true)
+        {
+            eased = EvaluateHeavySlamEase(rawProgress);
+        }
+        else
+        {
+            eased = EvaluateEaseInOutCubic(rawProgress);
+        }
+
+        _activePhaseProgress = rawProgress;
+        _activeSwingBlend = eased;
+
+        if (weaponPivot != null)
+        {
+            weaponPivot.localRotation = Quaternion.Slerp(startRotation, endRotation, eased);
+        }
+
+        if (useHeavySlamEase == true && hasFiredGroundImpact == false && eased >= HeavyGroundImpactBlendThreshold)
+        {
+            hasFiredGroundImpact = true;
+            InvokeHeavySlamGroundImpact();
+        }
+
+        bool landedHit = CheckHitbox(attackDamage, attackPoiseDamage, attackKind);
+        if (landedHit == true && hasTriggeredHitStop == false && hitStopDuration > 0f)
+        {
+            hasTriggeredHitStop = true;
+            hitStopRemaining = hitStopDuration;
+        }
+    }
+
+    private float ComputeNormalizedProgress(float elapsed, float duration)
+    {
+        if (duration <= 0f)
+        {
+            return 1f;
+        }
+
+        return Mathf.Clamp01(elapsed / duration);
+    }
+
+    private void SetBladeActive(bool isActive)
+    {
+        if (blade != null)
+        {
+            blade.gameObject.SetActive(isActive);
+        }
+    }
+
+    private void InvokeHeavySlamGroundImpact()
+    {
+        if (OnHeavySlamGroundImpact == null)
+        {
+            return;
+        }
+
+        Vector3 impactPos = GetHeavySlamImpactPosition();
+        OnHeavySlamGroundImpact.Invoke(impactPos, _heavyChargeProgress);
+    }
+
+    private Vector3 GetHeavySlamImpactPosition()
+    {
+        Vector3 forward = transform.forward;
+        forward.y = 0f;
+        if (forward.sqrMagnitude > 0.001f)
+        {
+            forward.Normalize();
+        }
+        else
+        {
+            forward = Vector3.forward;
+        }
+
+        float feetY = transform.position.y - 1.0f;
+        if (_controller != null)
+        {
+            float halfHeightOffset = (_controller.center.y - (_controller.height * 0.5f)) * transform.lossyScale.y;
+            feetY = transform.position.y + halfHeightOffset;
+        }
+
+        Vector3 impactPosition = transform.position + (forward * HeavyGroundImpactForwardDistance);
+        impactPosition.y = feetY;
+        return impactPosition;
+    }
+
+    private float EvaluateEaseInOutCubic(float t)
+    {
+        float clamped = Mathf.Clamp01(t);
+        if (clamped < 0.5f)
+        {
+            return 4f * clamped * clamped * clamped;
+        }
+
+        float inv = (-2f * clamped) + 2f;
+        return 1f - ((inv * inv * inv) * 0.5f);
+    }
+
+    private float EvaluateHeavySlamEase(float t)
+    {
+        float clamped = Mathf.Clamp01(t);
+        float inv = 1f - clamped;
+        return 1f - (inv * inv * inv);
     }
 
     private void HandleShootPressed()
@@ -465,8 +965,14 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
-    private void CheckHitbox(float attackDamage, float attackPoiseDamage, PlayerAttackKind attackKind)
+    private bool CheckHitbox(float attackDamage, float attackPoiseDamage, PlayerAttackKind attackKind)
     {
+        if (blade == null)
+        {
+            return false;
+        }
+
+        bool landedNewHit = false;
         Vector3 halfExtents = blade.lossyScale * 0.5f;
 
         // Reuses _hitboxResults instead of creating a new array every frame; hitCount tells us how many slots are valid this frame
@@ -495,6 +1001,7 @@ public class PlayerCombat : MonoBehaviour
                         if (applied == true)
                         {
                             _hitTargets.Add(bossTarget);
+                            landedNewHit = true;
                             if (OnMeleeHitLanded != null)
                             {
                                 OnMeleeHitLanded.Invoke(blade.position);
@@ -515,6 +1022,7 @@ public class PlayerCombat : MonoBehaviour
                     {
                         _hitTargets.Add(target);
                         target.TakeDamage(attackDamage);
+                        landedNewHit = true;
 
                         if (OnMeleeHitLanded != null)
                         {
@@ -530,6 +1038,8 @@ public class PlayerCombat : MonoBehaviour
                 }
             }
         }
+
+        return landedNewHit;
     }
 
     private void OnGUI()

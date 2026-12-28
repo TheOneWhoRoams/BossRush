@@ -12,6 +12,7 @@ public class ReadInput : MonoBehaviour
     private bool _isRollHeld;
     private bool _isSprintHeld;
     private float _rollHoldTimer;
+    private bool _isHeavyAttackHeld;
 
     public Vector2 MoveInput
     {
@@ -28,10 +29,16 @@ public class ReadInput : MonoBehaviour
         get { return _isSprintHeld; }
     }
 
+    public bool IsHeavyAttackHeld
+    {
+        get { return _isHeavyAttackHeld; }
+    }
+
     public event Action OnJumpPressed;
     public event Action OnRollPressed;
     public event Action OnLightAttackPressed;
     public event Action OnHeavyAttackPressed;
+    public event Action OnHeavyAttackReleased;
     public event Action OnShootPressed;
     public event Action OnShootReleased;
     public event Action OnDrinkPotionPressed;
@@ -54,6 +61,7 @@ public class ReadInput : MonoBehaviour
         _isRollHeld = false;
         _isSprintHeld = false;
         _rollHoldTimer = 0f;
+        _isHeavyAttackHeld = false;
     }
 
     private void OnGroundMove(InputValue value)
@@ -124,16 +132,25 @@ public class ReadInput : MonoBehaviour
 
     private void OnHAttack(InputValue value)
     {
-        if (value.isPressed == false)
+        if (value.isPressed == true)
         {
-            return;
+            _isHeavyAttackHeld = true;
+            LogInput("Heavy Attack Pressed");
+
+            if (OnHeavyAttackPressed != null)
+            {
+                OnHeavyAttackPressed.Invoke();
+            }
         }
-
-        LogInput("Heavy Attack");
-
-        if (OnHeavyAttackPressed != null)
+        else
         {
-            OnHeavyAttackPressed.Invoke();
+            _isHeavyAttackHeld = false;
+            LogInput("Heavy Attack Released");
+
+            if (OnHeavyAttackReleased != null)
+            {
+                OnHeavyAttackReleased.Invoke();
+            }
         }
     }
 

@@ -125,7 +125,7 @@
                     "name": "",
                     "id": "c08d96ba-249b-4cd9-aa7b-aee9eb5fe4df",
                     "path": "<Mouse>/rightButton",
-                    "interactions": "",
+                    "interactions": "Press(behavior=2)",
                     "processors": "",
                     "groups": "",
                     "action": "HAttack",

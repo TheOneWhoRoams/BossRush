@@ -52,6 +52,9 @@ public class CombatAudioEventBridge : MonoBehaviour
         {
             playerCombat.OnMeleeSwingStarted += HandlePlayerMeleeSwingStarted;
             playerCombat.OnMeleeHitLanded += HandlePlayerMeleeHitLanded;
+            playerCombat.OnHeavyChargeStarted += HandlePlayerHeavyChargeStarted;
+            playerCombat.OnHeavyChargeReady += HandlePlayerHeavyChargeReady;
+            playerCombat.OnHeavyChargeStopped += HandlePlayerHeavyChargeStopped;
             playerCombat.OnRangedChargeStarted += HandlePlayerRangedChargeStarted;
             playerCombat.OnRangedChargeReady += HandlePlayerRangedChargeReady;
             playerCombat.OnRangedChargeStopped += HandlePlayerRangedChargeStopped;
@@ -104,6 +107,9 @@ public class CombatAudioEventBridge : MonoBehaviour
         {
             playerCombat.OnMeleeSwingStarted -= HandlePlayerMeleeSwingStarted;
             playerCombat.OnMeleeHitLanded -= HandlePlayerMeleeHitLanded;
+            playerCombat.OnHeavyChargeStarted -= HandlePlayerHeavyChargeStarted;
+            playerCombat.OnHeavyChargeReady -= HandlePlayerHeavyChargeReady;
+            playerCombat.OnHeavyChargeStopped -= HandlePlayerHeavyChargeStopped;
             playerCombat.OnRangedChargeStarted -= HandlePlayerRangedChargeStarted;
             playerCombat.OnRangedChargeReady -= HandlePlayerRangedChargeReady;
             playerCombat.OnRangedChargeStopped -= HandlePlayerRangedChargeStopped;
@@ -200,6 +206,30 @@ public class CombatAudioEventBridge : MonoBehaviour
         if (audioController != null)
         {
             audioController.PlayCueAt(CombatAudioCueId.PlayerMeleeHit, hitPosition);
+        }
+    }
+
+    private void HandlePlayerHeavyChargeStarted()
+    {
+        if (audioController != null)
+        {
+            audioController.StartPlayerLoop(CombatAudioCueId.PlayerRangedChargeLoop);
+        }
+    }
+
+    private void HandlePlayerHeavyChargeReady()
+    {
+        if (audioController != null)
+        {
+            audioController.PlayCue(CombatAudioCueId.PlayerRangedChargeReady);
+        }
+    }
+
+    private void HandlePlayerHeavyChargeStopped()
+    {
+        if (audioController != null)
+        {
+            audioController.StopPlayerLoop();
         }
     }
 

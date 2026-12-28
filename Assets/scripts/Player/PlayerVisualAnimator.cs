@@ -81,6 +81,8 @@ public class PlayerVisualAnimator : MonoBehaviour
 
     private PlayerRangedVisuals _rangedVisuals;
     private PlayerRollVisuals _rollVisuals;
+    private PlayerMeleeVisuals _meleeVisuals;
+    private PlayerMeleeRig _meleeRig;
 
     private void Awake()
     {
@@ -113,6 +115,9 @@ public class PlayerVisualAnimator : MonoBehaviour
 
         _rollVisuals = new PlayerRollVisuals();
         _rollVisuals.Initialize(gameObject.name);
+
+        _meleeVisuals = new PlayerMeleeVisuals();
+        _meleeVisuals.Initialize(gameObject.name);
     }
 
     private void OnEnable()
@@ -125,6 +130,7 @@ public class PlayerVisualAnimator : MonoBehaviour
         if (_combat != null)
         {
             _combat.OnRangedShotFired += HandleRangedShotFired;
+            _combat.OnHeavySlamGroundImpact += HandleHeavySlamGroundImpact;
         }
     }
 
@@ -138,6 +144,7 @@ public class PlayerVisualAnimator : MonoBehaviour
         if (_combat != null)
         {
             _combat.OnRangedShotFired -= HandleRangedShotFired;
+            _combat.OnHeavySlamGroundImpact -= HandleHeavySlamGroundImpact;
         }
 
         if (_rangedVisuals != null)
@@ -149,6 +156,11 @@ public class PlayerVisualAnimator : MonoBehaviour
         {
             _rollVisuals.HideDust();
             _rollVisuals.EnsureResetFromRoll(visualRoot);
+        }
+
+        if (_meleeVisuals != null)
+        {
+            _meleeVisuals.HideAll();
         }
     }
 
@@ -165,6 +177,12 @@ public class PlayerVisualAnimator : MonoBehaviour
             _rollVisuals.Dispose();
             _rollVisuals = null;
         }
+
+        if (_meleeVisuals != null)
+        {
+            _meleeVisuals.Dispose();
+            _meleeVisuals = null;
+        }
     }
 
     private void LateUpdate()
@@ -180,6 +198,11 @@ public class PlayerVisualAnimator : MonoBehaviour
             _rollVisuals.TickDust(dt);
         }
 
+        if (_meleeVisuals != null)
+        {
+            _meleeVisuals.TickVfx(dt);
+        }
+
         if (_stateMachine == null)
         {
             return;
@@ -190,6 +213,11 @@ public class PlayerVisualAnimator : MonoBehaviour
             if (_rollVisuals != null)
             {
                 _rollVisuals.EnsureResetFromRoll(visualRoot);
+            }
+
+            if (_meleeVisuals != null)
+            {
+                _meleeVisuals.NotifyAttackInactive();
             }
             return;
         }
@@ -202,6 +230,11 @@ public class PlayerVisualAnimator : MonoBehaviour
         if (state != PlayerState.Rolling && _rollVisuals != null)
         {
             _rollVisuals.EnsureResetFromRoll(visualRoot);
+        }
+
+        if (state != PlayerState.Attacking && _meleeVisuals != null)
+        {
+            _meleeVisuals.NotifyAttackInactive();
         }
 
         if (state == PlayerState.Rolling)
@@ -224,14 +257,13 @@ public class PlayerVisualAnimator : MonoBehaviour
         {
             AnimateShootingPose(dt);
         }
+        else if (state == PlayerState.Attacking)
+        {
+            AnimateAttackPose(dt);
+        }
         else
         {
             AnimateLocomotionPose(dt);
-        }
-
-        if (state == PlayerState.Attacking)
-        {
-            AnimateAttackRightHand(dt);
         }
 
         UpdateChargeVisuals(dt, state == PlayerState.Shooting);
@@ -277,6 +309,26 @@ public class PlayerVisualAnimator : MonoBehaviour
         {
             _scarfRestRot = scarfTailPivot.localRotation;
         }
+
+        _meleeRig.PlayerTransform = transform;
+        _meleeRig.TorsoPivot = torsoPivot;
+        _meleeRig.HeadPivot = headPivot;
+        _meleeRig.ScarfTailPivot = scarfTailPivot;
+        _meleeRig.LeftHandPivot = leftHandPivot;
+        _meleeRig.RightHandPivot = rightHandPivot;
+        _meleeRig.LeftFootPivot = leftFootPivot;
+        _meleeRig.RightFootPivot = rightFootPivot;
+        _meleeRig.WeaponPivot = weaponPivot;
+        _meleeRig.TorsoRestPos = _torsoRestPos;
+        _meleeRig.HeadRestPos = _headRestPos;
+        _meleeRig.LeftHandRestPos = _leftHandRestPos;
+        _meleeRig.RightHandRestPos = _rightHandRestPos;
+        _meleeRig.LeftFootRestPos = _leftFootRestPos;
+        _meleeRig.RightFootRestPos = _rightFootRestPos;
+        _meleeRig.ScarfRestRot = _scarfRestRot;
+        _meleeRig.SwordIdleEuler = swordIdleEuler;
+        _meleeRig.AttackHandOffset = attackHandLocalOffset;
+        _meleeRig.AttackSnapSpeed = attackSnapSpeed;
     }
 
     private void HandleStateChanged(PlayerState previousState, PlayerState newState)
@@ -302,6 +354,14 @@ public class PlayerVisualAnimator : MonoBehaviour
         if (_rangedVisuals != null)
         {
             _rangedVisuals.HandleRangedShotFired(startPoint, endPoint, shotBeamDuration, shotBeamThickness);
+        }
+    }
+
+    private void HandleHeavySlamGroundImpact(Vector3 worldImpactPos, float chargeRatio)
+    {
+        if (_meleeVisuals != null)
+        {
+            _meleeVisuals.SpawnGroundImpact(worldImpactPos, chargeRatio);
         }
     }
 
@@ -620,31 +680,17 @@ public class PlayerVisualAnimator : MonoBehaviour
         );
     }
 
-    private void AnimateAttackRightHand(float dt)
+    private void AnimateAttackPose(float dt)
     {
-        if (rightHandPivot == null || weaponPivot == null)
+        if (_meleeVisuals == null)
         {
             return;
         }
 
-        Quaternion pivotRot = weaponPivot.localRotation;
-        Vector3 swingPos = weaponPivot.localPosition + (pivotRot * attackHandLocalOffset);
-
-        Vector3 pivotForward = pivotRot * Vector3.forward;
-        float verticalComponent = Mathf.Abs(pivotForward.y);
-        float edgeRoll = Mathf.Lerp(0f, 90f, Mathf.Clamp01(verticalComponent * 2f));
-        Quaternion swingRot = pivotRot * Quaternion.Euler(0f, 0f, edgeRoll);
-
-        float snap = Mathf.Clamp01(attackSnapSpeed * dt);
-        rightHandPivot.localPosition = Vector3.Lerp(rightHandPivot.localPosition, swingPos, snap);
-        rightHandPivot.localRotation = Quaternion.Slerp(rightHandPivot.localRotation, swingRot, snap);
-
-        if (torsoPivot != null)
-        {
-            float swingYaw = Mathf.Clamp(pivotForward.x * 26f, -26f, 26f);
-            Quaternion attackTorsoRot = Quaternion.Euler(8f, swingYaw, 0f);
-            torsoPivot.localRotation = Quaternion.Slerp(torsoPivot.localRotation, attackTorsoRot, snap * 0.5f);
-        }
+        _meleeRig.SwordIdleEuler = swordIdleEuler;
+        _meleeRig.AttackHandOffset = attackHandLocalOffset;
+        _meleeRig.AttackSnapSpeed = attackSnapSpeed;
+        _meleeVisuals.AnimateAttack(dt, _combat, ref _meleeRig);
     }
 
     private void AnimateScarf(float dt, float intensity)
