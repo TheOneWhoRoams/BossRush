@@ -276,17 +276,17 @@ public class BossTreeGlowController
         Color p1ExposedCol = Color.Lerp(coreExposedColor, new Color(0.72f, 0.98f, 1.0f, 1f), 0.30f);
         Color p1Color = Color.Lerp(coreShieldedColor, p1ExposedCol, _exposureBlend);
 
-        // Keep green channel low in Phase 2 so ACES tonemapping preserves rich hot magenta-rose instead of flat chalk-white
-        Color p2DeepMagenta = Color.Lerp(phase2CoreAccentColor, new Color(1.0f, 0.10f, 0.44f, 1f), 0.55f);
-        Color p2HotRose = new Color(1.0f, 0.22f, 0.56f, 1f);
-        Color p2ShieldedCol = Color.Lerp(p2DeepMagenta, p2HotRose, pulse * 0.55f);
-        Color p2ExposedCol = Color.Lerp(p2HotRose, new Color(1.0f, 0.34f, 0.66f, 1f), 0.45f + (0.35f * pulse));
+        // Keep green and blue low in Phase 2 so ACES tonemapping renders rich corrupted crimson/scarlet instead of neon pink
+        Color p2DeepCrimson = new Color(0.96f, 0.04f, 0.07f, 1f);
+        Color p2HotScarlet = new Color(1.00f, 0.12f, 0.09f, 1f);
+        Color p2ShieldedCol = Color.Lerp(p2DeepCrimson, p2HotScarlet, pulse * 0.55f);
+        Color p2ExposedCol = Color.Lerp(p2HotScarlet, new Color(1.00f, 0.22f, 0.12f, 1f), 0.45f + (0.35f * pulse));
         Color p2Color = Color.Lerp(p2ShieldedCol, p2ExposedCol, _exposureBlend);
 
         Color finalCoreColor = Color.Lerp(p1Color, p2Color, phase2Blend);
         if (critFlashFactor > 0f)
         {
-            finalCoreColor = Color.Lerp(finalCoreColor, new Color(1.0f, 0.72f, 0.84f, 1f), critFlashFactor * 0.75f);
+            finalCoreColor = Color.Lerp(finalCoreColor, new Color(1.00f, 0.78f, 0.58f, 1f), critFlashFactor * 0.75f);
         }
 
         float p1ShieldedEmit = (coreShieldedEmission * 1.55f) * Mathf.Lerp(0.86f, 1.15f, pulse);
@@ -316,15 +316,15 @@ public class BossTreeGlowController
             return;
         }
 
-        Color p1HaloTint = new Color(0.76f, 0.12f, 0.42f, 1f);
-        Color p2HaloTint = Color.Lerp(new Color(1.0f, 0.08f, 0.38f, 1f), new Color(1.0f, 0.22f, 0.54f, 1f), (_exposureBlend * 0.45f) + (pulse * 0.25f));
+        Color p1HaloTint = new Color(0.66f, 0.05f, 0.08f, 1f);
+        Color p2HaloTint = Color.Lerp(new Color(0.98f, 0.04f, 0.06f, 1f), new Color(1.00f, 0.14f, 0.10f, 1f), (_exposureBlend * 0.45f) + (pulse * 0.25f));
         Color finalTint = Color.Lerp(p1HaloTint, p2HaloTint, phase2Blend);
 
         float p1Emission = Mathf.Lerp(0.60f, 1.00f, pulse) + (_exposureBlend * 0.45f);
         float p2Emission = (Mathf.Lerp(5.50f, 8.00f, pulse) * safeP2Mult) + (_exposureBlend * 1.80f);
         float finalEmission = Mathf.Lerp(p1Emission, p2Emission, phase2Blend) + (pulseArc * 2.2f) + (critFlashFactor * 3.5f);
 
-        Color finalBase = Color.Lerp(new Color(0.42f, 0.08f, 0.22f, 1f), new Color(0.95f, 0.12f, 0.42f, 1f), phase2Blend);
+        Color finalBase = Color.Lerp(new Color(0.32f, 0.03f, 0.04f, 1f), new Color(0.86f, 0.05f, 0.07f, 1f), phase2Blend);
         ApplyMaterialColors(_coreHaloRuntimeMat, finalBase, finalTint * finalEmission);
     }
 
@@ -341,7 +341,7 @@ public class BossTreeGlowController
             return;
         }
 
-        Color p2Ember = Color.Lerp(phase2BarkGlowColor, new Color(1.0f, 0.12f, 0.38f, 1f), 0.45f);
+        Color p2Ember = new Color(0.96f, 0.06f, 0.08f, 1f);
         Color barkGlowColor = Color.Lerp(phase1BarkGlowColor, p2Ember, phase2Blend);
 
         float p1Emission = Mathf.Lerp(1.60f, 2.20f, pulse) + (_exposureBlend * 0.65f);
@@ -364,16 +364,16 @@ public class BossTreeGlowController
             return;
         }
 
-        Color dayTint = new Color(0.58f, 0.08f, 0.28f, 1f);
-        Color eclipseTint = new Color(1.00f, 0.10f, 0.40f, 1f);
+        Color dayTint = new Color(0.48f, 0.03f, 0.05f, 1f);
+        Color eclipseTint = new Color(0.96f, 0.04f, 0.06f, 1f);
         Color finalTint = Color.Lerp(dayTint, eclipseTint, phase2Blend);
 
         float dayEmission = Mathf.Lerp(0.20f, 0.34f, pulse);
         float eclipseEmission = Mathf.Lerp(2.50f, 3.70f, pulse) + (pulseArc * 1.8f);
         float finalEmission = Mathf.Lerp(dayEmission, eclipseEmission, phase2Blend);
 
-        Color dayBase = new Color(0.34f, 0.07f, 0.18f, 1f);
-        Color eclipseBase = new Color(0.72f, 0.12f, 0.32f, 1f);
+        Color dayBase = new Color(0.24f, 0.03f, 0.04f, 1f);
+        Color eclipseBase = new Color(0.56f, 0.04f, 0.05f, 1f);
         Color finalBase = Color.Lerp(dayBase, eclipseBase, phase2Blend);
 
         ApplyMaterialColors(_veinRuntimeMat, finalBase, finalTint * finalEmission);
@@ -412,11 +412,11 @@ public class BossTreeGlowController
         float finalRange = Mathf.Lerp(dayRange, safeRange, phase2Blend) + (critFlashFactor * 2.0f);
 
         Color dayColor = Color.Lerp(new Color(0.24f, 0.86f, 1.0f, 1f), new Color(0.62f, 0.96f, 1.0f, 1f), _exposureBlend);
-        Color eclipseColor = Color.Lerp(new Color(1.0f, 0.12f, 0.46f, 1f), new Color(1.0f, 0.28f, 0.62f, 1f), _exposureBlend * 0.55f);
+        Color eclipseColor = Color.Lerp(new Color(1.00f, 0.06f, 0.09f, 1f), new Color(1.00f, 0.16f, 0.12f, 1f), _exposureBlend * 0.55f);
         Color finalColor = Color.Lerp(dayColor, eclipseColor, phase2Blend);
         if (critFlashFactor > 0f)
         {
-            finalColor = Color.Lerp(finalColor, new Color(1.0f, 0.78f, 0.86f, 1f), critFlashFactor * 0.50f);
+            finalColor = Color.Lerp(finalColor, new Color(1.00f, 0.72f, 0.55f, 1f), critFlashFactor * 0.50f);
         }
 
         _coreAuraLight.color = finalColor;
@@ -440,7 +440,7 @@ public class BossTreeGlowController
             _innerAuraObj.transform.localScale = new Vector3(innerScale, innerScale, innerScale);
 
             Color p1InnerCol = new Color(0.18f, 0.82f, 1.0f, 1f) * (Mathf.Lerp(0.32f, 0.72f, _exposureBlend) * Mathf.Lerp(0.90f, 1.12f, pulse));
-            Color p2InnerTint = Color.Lerp(new Color(1.0f, 0.14f, 0.48f, 1f), new Color(1.0f, 0.24f, 0.56f, 1f), (_exposureBlend * 0.45f) + (critFlashFactor * 0.45f));
+            Color p2InnerTint = Color.Lerp(new Color(0.98f, 0.05f, 0.08f, 1f), new Color(1.00f, 0.16f, 0.10f, 1f), (_exposureBlend * 0.45f) + (critFlashFactor * 0.45f));
             float p2InnerInt = Mathf.Lerp(Mathf.Lerp(1.45f, 2.35f, beatWave), Mathf.Lerp(2.45f, 3.40f, beatWave), _exposureBlend) * safeP2Mult;
             p2InnerInt = p2InnerInt + (pulseArc * 1.10f) + (critFlashFactor * 2.20f);
             Color finalInnerCol = Color.Lerp(p1InnerCol, p2InnerTint * p2InnerInt, phase2Blend);
@@ -456,7 +456,7 @@ public class BossTreeGlowController
             _outerAuraObj.transform.localScale = new Vector3(outerScale, outerScale, outerScale);
 
             Color p1OuterCol = new Color(0.16f, 0.78f, 1.0f, 1f) * Mathf.Lerp(0.16f, 0.32f, _exposureBlend);
-            Color p2OuterTint = new Color(0.95f, 0.08f, 0.38f, 1f);
+            Color p2OuterTint = new Color(0.88f, 0.03f, 0.06f, 1f);
             float p2OuterInt = Mathf.Lerp(Mathf.Lerp(0.95f, 1.45f, beatWave), Mathf.Lerp(1.35f, 1.95f, beatWave), _exposureBlend) * safeP2Mult;
             p2OuterInt = p2OuterInt + (pulseArc * 0.65f) + (critFlashFactor * 1.15f);
             Color finalOuterCol = Color.Lerp(p1OuterCol, p2OuterTint * p2OuterInt, phase2Blend);

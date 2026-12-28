@@ -468,11 +468,11 @@ public class BossArenaAtmosphereController : MonoBehaviour
         }
         if (_coronaMat != null)
         {
-            SetUnlitColor(_coronaMat, new Color(0.95f, 0.14f, 0.50f, 1f) * Mathf.Lerp(0.05f, 4.5f, eased));
+            SetUnlitColor(_coronaMat, new Color(0.95f, 0.05f, 0.08f, 1f) * Mathf.Lerp(0.05f, 4.5f, eased));
         }
         if (_shaftMat != null)
         {
-            Color shaftCol = Color.Lerp(new Color(1.00f, 0.94f, 0.78f, 0.14f), new Color(0.62f, 0.10f, 0.34f, 0.085f), eased);
+            Color shaftCol = Color.Lerp(new Color(1.00f, 0.94f, 0.78f, 0.14f), new Color(0.56f, 0.05f, 0.08f, 0.085f), eased);
             if (_shaftMat.HasProperty(PropColor) == true)
             {
                 _shaftMat.SetColor(PropColor, shaftCol);
@@ -525,7 +525,7 @@ public class BossArenaAtmosphereController : MonoBehaviour
         }
         float eased = SmoothStep01(_eclipseProgress);
         float shimmer = 1.0f + (0.09f * Mathf.Sin(Time.time * 3.4f));
-        SetUnlitColor(_coronaMat, new Color(0.95f, 0.14f, 0.50f, 1f) * (Mathf.Lerp(0.05f, 4.5f, eased) * shimmer));
+        SetUnlitColor(_coronaMat, new Color(0.95f, 0.05f, 0.08f, 1f) * (Mathf.Lerp(0.05f, 4.5f, eased) * shimmer));
     }
 
     private void TickArenaSurfacePulses(float dt)
@@ -565,12 +565,12 @@ public class BossArenaAtmosphereController : MonoBehaviour
         }
         float wave = 0.5f + (0.5f * Mathf.Sin(_veinPulsePhase));
         float baseInt = Mathf.Lerp(Mathf.Lerp(0.22f, 0.38f, wave), Mathf.Lerp(3.40f, 4.90f, wave), eased);
-        Color tint = Color.Lerp(new Color(0.58f, 0.08f, 0.28f, 1f), new Color(1.00f, 0.10f, 0.40f, 1f), eased);
+        Color tint = Color.Lerp(new Color(0.48f, 0.03f, 0.05f, 1f), new Color(0.96f, 0.04f, 0.06f, 1f), eased);
 
         float finalInt = baseInt;
         if (flare > 0.001f)
         {
-            tint = Color.Lerp(tint, new Color(1.00f, 0.14f, 0.46f, 1f), flare);
+            tint = Color.Lerp(tint, new Color(1.00f, 0.08f, 0.09f, 1f), flare);
             finalInt = Mathf.Lerp(baseInt, Mathf.Lerp(4.20f, 5.80f, eased), flare);
         }
 
@@ -581,7 +581,7 @@ public class BossArenaAtmosphereController : MonoBehaviour
         if (_wallVeinMat.HasProperty(PropBaseColor) == true)
         {
             float baseShift = Mathf.Clamp01((eased * 0.65f) + (flare * 0.75f));
-            _wallVeinMat.SetColor(PropBaseColor, Color.Lerp(new Color(0.34f, 0.07f, 0.18f, 1f), new Color(0.72f, 0.12f, 0.32f, 1f), baseShift));
+            _wallVeinMat.SetColor(PropBaseColor, Color.Lerp(new Color(0.24f, 0.03f, 0.04f, 1f), new Color(0.56f, 0.04f, 0.05f, 1f), baseShift));
         }
     }
 

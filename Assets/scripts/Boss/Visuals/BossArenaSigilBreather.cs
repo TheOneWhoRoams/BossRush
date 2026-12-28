@@ -133,9 +133,9 @@ public class BossArenaSigilBreather
         Color dayMid = new Color(0.16f, 0.13f, 0.25f, 1f);
         Color dayOuter = new Color(0.22f, 0.11f, 0.15f, 1f);
 
-        Color eclipseInner = new Color(0.26f, 0.09f, 0.24f, 1f);
-        Color eclipseMid = new Color(0.36f, 0.07f, 0.26f, 1f);
-        Color eclipseOuter = new Color(0.44f, 0.06f, 0.16f, 1f);
+        Color eclipseInner = new Color(0.28f, 0.04f, 0.08f, 1f);
+        Color eclipseMid = new Color(0.38f, 0.03f, 0.06f, 1f);
+        Color eclipseOuter = new Color(0.48f, 0.03f, 0.04f, 1f);
 
         Color innerCol = Color.Lerp(dayInner, eclipseInner, eased);
         Color midCol = Color.Lerp(dayMid, eclipseMid, eased);
@@ -143,7 +143,7 @@ public class BossArenaSigilBreather
 
         if (safeFlare > 0.001f)
         {
-            Color flareAccent = new Color(0.56f, 0.09f, 0.28f, 1f);
+            Color flareAccent = new Color(0.58f, 0.05f, 0.07f, 1f);
             float flareShift = safeFlare * 0.42f;
             innerCol = Color.Lerp(innerCol, flareAccent, flareShift);
             midCol = Color.Lerp(midCol, flareAccent, flareShift);
