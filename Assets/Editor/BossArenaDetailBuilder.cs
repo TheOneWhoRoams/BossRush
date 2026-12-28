@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -11,16 +12,19 @@ public static class BossArenaDetailBuilder
     public static void BuildPermanentSigilDecal(
         Transform parent,
         Mesh quadMesh,
+        Texture2D stoneMaskTex,
+        Vector3 arenaCenterWorld,
         float slabRadius,
         int layer)
     {
         Texture2D sigilTex = EnsurePermanentSigilTexture();
-        Material sigilMat = CreateOrUpdatePermanentSigilMaterial(sigilTex);
+        Material sigilMat = CreateOrUpdatePermanentSigilMaterial(sigilTex, stoneMaskTex, arenaCenterWorld, slabRadius);
 
         GameObject decalObj = new GameObject("PermanentCarvedSigil");
         decalObj.layer = layer;
         decalObj.transform.SetParent(parent, false);
-        decalObj.transform.localPosition = new Vector3(0f, 0.024f, 0f);
+        // Sit razor-flush above the monolithic slab surface (~0.054m) so runes never clip or hover
+        decalObj.transform.localPosition = new Vector3(0f, BossArenaSlabMeshBuilder.SlabTopHeight + 0.012f, 0f);
         decalObj.transform.localRotation = Quaternion.identity;
 
         float quadRadius = slabRadius / BossFloorRuneTextureGenerator.OuterSealNormalizedRadius;
@@ -32,7 +36,7 @@ public static class BossArenaDetailBuilder
         MeshRenderer mr = decalObj.AddComponent<MeshRenderer>();
         mr.sharedMaterial = sigilMat;
         mr.shadowCastingMode = ShadowCastingMode.Off;
-        mr.receiveShadows = true;
+        mr.receiveShadows = false;
     }
 
     public static void BuildTrunkBreakoutShards(
@@ -46,8 +50,8 @@ public static class BossArenaDetailBuilder
         shardsRoot.layer = layer;
         shardsRoot.transform.SetParent(parent, false);
 
-        // Low upturned broken-seal stone shards hugging the trunk base (r = 1.65..2.25m, clear of 3.2m stagger Core landing!)
-        int shardCount = 10;
+        // Steep upturned shattered seal slabs hugging right against the trunk flare (r = 1.65..2.26m, clear of 3.2m Core landing!)
+        int shardCount = 12;
         for (int i = 0; i < shardCount; i++)
         {
             float baseAngle = ((float)i / shardCount) * Mathf.PI * 2f;
@@ -56,20 +60,20 @@ public static class BossArenaDetailBuilder
                 baseAngle = rootAnglesRad[i] + (BossArenaMeshFactory.HashSigned(i * 19 + 7) * 0.25f);
             }
 
-            float radius = 1.72f + (BossArenaMeshFactory.Hash01(i * 31 + 5) * 0.45f);
-            float width = 0.48f + (BossArenaMeshFactory.Hash01(i * 17 + 9) * 0.34f);
-            float height = 0.28f + (BossArenaMeshFactory.Hash01(i * 23 + 3) * 0.32f);
-            float depth = 0.35f + (BossArenaMeshFactory.Hash01(i * 13 + 11) * 0.28f);
+            float radius = 1.68f + (BossArenaMeshFactory.Hash01(i * 31 + 5) * 0.58f);
+            float width = 0.55f + (BossArenaMeshFactory.Hash01(i * 17 + 9) * 0.45f);
+            float height = 0.36f + (BossArenaMeshFactory.Hash01(i * 23 + 3) * 0.46f);
+            float depth = 0.32f + (BossArenaMeshFactory.Hash01(i * 13 + 11) * 0.32f);
 
             Vector3 dir = new Vector3(Mathf.Cos(baseAngle), 0f, Mathf.Sin(baseAngle));
-            float tiltOut = 28f + (BossArenaMeshFactory.Hash01(i * 41 + 2) * 24f);
+            float tiltOut = 32f + (BossArenaMeshFactory.Hash01(i * 41 + 2) * 26f);
 
             GameObject shard = GameObject.CreatePrimitive(PrimitiveType.Cube);
             shard.name = "SealShard_" + i.ToString();
             shard.layer = layer;
             shard.transform.SetParent(shardsRoot.transform, false);
-            shard.transform.localPosition = new Vector3(dir.x * radius, height * 0.30f, dir.z * radius);
-            shard.transform.localRotation = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(-tiltOut, BossArenaMeshFactory.HashSigned(i * 7) * 18f, BossArenaMeshFactory.HashSigned(i * 11) * 10f);
+            shard.transform.localPosition = new Vector3(dir.x * radius, height * 0.34f, dir.z * radius);
+            shard.transform.localRotation = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(-tiltOut, BossArenaMeshFactory.HashSigned(i * 7) * 18f, BossArenaMeshFactory.HashSigned(i * 11) * 12f);
             shard.transform.localScale = new Vector3(width, height, depth);
 
             RemoveCollider(shard);
@@ -447,7 +451,11 @@ public static class BossArenaDetailBuilder
         return AssetDatabase.LoadAssetAtPath<Texture2D>(PermanentSigilTexPath);
     }
 
-    private static Material CreateOrUpdatePermanentSigilMaterial(Texture2D sigilTex)
+    private static Material CreateOrUpdatePermanentSigilMaterial(
+        Texture2D sigilTex,
+        Texture2D stoneMaskTex,
+        Vector3 arenaCenterWorld,
+        float slabRadius)
     {
         string matPath = MaterialFolder + "/Arena_PermanentSigilMat.mat";
         Shader runeShader = Shader.Find("BossRush/BossFloorRuneShockwave");
@@ -468,13 +476,18 @@ public static class BossArenaDetailBuilder
         }
 
         mat.SetTexture("_MainTex", sigilTex);
-        // Dormant carved ancient stone runes: dark recessed stone with ultra-faint cyan/crimson residual magic
+        mat.SetTexture("_SlabMaskTex", stoneMaskTex);
+        mat.SetVector("_SlabCenterXZ", new Vector4(arenaCenterWorld.x, arenaCenterWorld.z, 0f, 0f));
+        mat.SetFloat("_SlabWorldRadius", slabRadius);
+        mat.SetFloat("_UseSlabMask", 1.0f);
+
+        // Dormant carved ancient stone runes: dark recessed stone with ultra-faint residual magic
         mat.SetColor("_InnerColor", new Color(0.10f, 0.17f, 0.22f, 1f));
         mat.SetColor("_MidColor", new Color(0.11f, 0.10f, 0.17f, 1f));
         mat.SetColor("_OuterColor", new Color(0.16f, 0.09f, 0.11f, 1f));
         mat.SetColor("_GrooveColor", new Color(0.04f, 0.045f, 0.06f, 1f));
         mat.SetFloat("_RevealProgress", 1.15f);
-        mat.SetFloat("_FadeAlpha", 0.88f);
+        mat.SetFloat("_FadeAlpha", 0.90f);
         mat.SetFloat("_FlashAmount", 0.0f);
         mat.SetFloat("_EmissionBoost", 0.55f);
         mat.SetFloat("_UnlitGroovePreview", 0.35f);

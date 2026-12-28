@@ -12,6 +12,10 @@ Shader "BossRush/BossFloorRuneShockwave"
         _FlashAmount ("Detonation Flash", Range(0.0, 1.0)) = 0.0
         _EmissionBoost ("Emission Boost", Range(0.5, 4.0)) = 2.0
         _UnlitGroovePreview ("Ahead-of-Wave Carved Preview", Range(0.0, 0.6)) = 0.22
+        _SlabMaskTex ("World Slab Stone Mask (R=Stone, G=FractureEdge)", 2D) = "white" {}
+        _SlabCenterXZ ("World Slab Center XZ", Vector) = (3.05, -16.50, 0.0, 0.0)
+        _SlabWorldRadius ("World Slab Radius", Float) = 22.5
+        _UseSlabMask ("Use World Slab Fragment Mask", Range(0.0, 1.0)) = 0.0
     }
 
     SubShader
@@ -49,10 +53,13 @@ Shader "BossRush/BossFloorRuneShockwave"
             {
                 float4 positionHCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                float3 positionWS : TEXCOORD1;
             };
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
+            TEXTURE2D(_SlabMaskTex);
+            SAMPLER(sampler_SlabMaskTex);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_ST;
@@ -65,12 +72,16 @@ Shader "BossRush/BossFloorRuneShockwave"
                 float _FlashAmount;
                 float _EmissionBoost;
                 float _UnlitGroovePreview;
+                float4 _SlabCenterXZ;
+                float _SlabWorldRadius;
+                float _UseSlabMask;
             CBUFFER_END
 
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
-                OUT.positionHCS = TransformObjectToHClip(IN.positionOS.xyz);
+                OUT.positionWS = TransformObjectToWorld(IN.positionOS.xyz);
+                OUT.positionHCS = TransformWorldToHClip(OUT.positionWS);
                 OUT.uv = TRANSFORM_TEX(IN.uv, _MainTex);
                 return OUT;
             }
@@ -110,6 +121,23 @@ Shader "BossRush/BossFloorRuneShockwave"
                 float impactBoost = _FlashAmount * (1.25 + (outerSealBand * 1.15));
 
                 float strokePresence = runeStroke * litMask;
+
+                // World-space shattered stone slab mask: runes break cleanly across cracks & central crater at ANY blast radius
+                float stonePresence = 1.0;
+                float fractureEdgeEnergy = 0.0;
+                if (_UseSlabMask > 0.5)
+                {
+                    float invDiam = 1.0 / max(1.0, _SlabWorldRadius * 2.0);
+                    float2 slabUv = ((IN.positionWS.xz - _SlabCenterXZ.xy) * invDiam) + 0.5;
+                    half2 slabSample = SAMPLE_TEXTURE2D(_SlabMaskTex, sampler_SlabMaskTex, slabUv).rg;
+                    stonePresence = slabSample.r;
+                    // Subtle arcane fissure edge glint along shattered stone edges when actively lit
+                    fractureEdgeEnergy = slabSample.g * litMask * saturate((_EmissionBoost - 0.65) * 0.45) * 0.35;
+                }
+
+                groovePresence = groovePresence * stonePresence;
+                strokePresence = saturate((strokePresence * stonePresence) + fractureEdgeEnergy);
+
                 half3 glowingColor = lerp(spatialColor, half3(1.0, 0.82, 0.75), (_FlashAmount * 0.38) + (frontierSpark * 0.22));
                 half3 emissiveRgb = glowingColor * (_EmissionBoost + impactBoost + (frontierSpark * 1.15));
 

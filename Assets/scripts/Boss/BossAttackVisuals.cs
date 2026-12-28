@@ -4,11 +4,15 @@ using UnityEngine.Rendering;
 public class BossAttackVisuals
 {
     private const int RuneTextureResolution = 1024;
-    private const float RuneFloorHeightOffset = 0.032f;
+    private const float RuneFloorHeightOffset = 0.078f;
 
     private static readonly int RevealProgressId = Shader.PropertyToID("_RevealProgress");
     private static readonly int FadeAlphaId = Shader.PropertyToID("_FadeAlpha");
     private static readonly int FlashAmountId = Shader.PropertyToID("_FlashAmount");
+    private static readonly int SlabMaskTexId = Shader.PropertyToID("_SlabMaskTex");
+    private static readonly int SlabCenterXZId = Shader.PropertyToID("_SlabCenterXZ");
+    private static readonly int SlabWorldRadiusId = Shader.PropertyToID("_SlabWorldRadius");
+    private static readonly int UseSlabMaskId = Shader.PropertyToID("_UseSlabMask");
 
     private GameObject _shockwaveRuneObject;
     private Mesh _shockwaveRuneMesh;
@@ -232,6 +236,7 @@ public class BossAttackVisuals
             mat.SetFloat(RevealProgressId, 0f);
             mat.SetFloat(FadeAlphaId, 0f);
             mat.SetFloat(FlashAmountId, 0f);
+            CopyPermanentArenaSlabMaskToMaterial(mat);
             return mat;
         }
 
@@ -253,6 +258,44 @@ public class BossAttackVisuals
         }
 
         return null;
+    }
+
+    private void CopyPermanentArenaSlabMaskToMaterial(Material targetMat)
+    {
+        if (targetMat == null)
+        {
+            return;
+        }
+
+        GameObject permanentSigilObj = GameObject.Find("World/CavernArena/PermanentCarvedSigil");
+        if (permanentSigilObj == null)
+        {
+            targetMat.SetFloat(UseSlabMaskId, 0f);
+            return;
+        }
+
+        MeshRenderer permanentRenderer = permanentSigilObj.GetComponent<MeshRenderer>();
+        if (permanentRenderer == null || permanentRenderer.sharedMaterial == null)
+        {
+            targetMat.SetFloat(UseSlabMaskId, 0f);
+            return;
+        }
+
+        Material sourceMat = permanentRenderer.sharedMaterial;
+        if (sourceMat.HasProperty(SlabMaskTexId) == true)
+        {
+            Texture maskTex = sourceMat.GetTexture(SlabMaskTexId);
+            if (maskTex != null)
+            {
+                targetMat.SetTexture(SlabMaskTexId, maskTex);
+                targetMat.SetVector(SlabCenterXZId, sourceMat.GetVector(SlabCenterXZId));
+                targetMat.SetFloat(SlabWorldRadiusId, sourceMat.GetFloat(SlabWorldRadiusId));
+                targetMat.SetFloat(UseSlabMaskId, 1.0f);
+                return;
+            }
+        }
+
+        targetMat.SetFloat(UseSlabMaskId, 0f);
     }
 
     private Mesh CreateFloorQuadMesh()

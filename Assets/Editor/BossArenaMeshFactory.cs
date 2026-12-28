@@ -15,6 +15,8 @@ public static class BossArenaMeshFactory
         int heightRings = 11;
 
         Vector3[,] ringGrid = new Vector3[heightRings + 1, radialSegments];
+        Vector3[,] outerGrid = new Vector3[heightRings + 1, radialSegments];
+        float rockThickness = 3.2f;
 
         for (int r = 0; r <= heightRings; r++)
         {
@@ -42,6 +44,7 @@ public static class BossArenaMeshFactory
             float skylightShiftFactor = Mathf.Clamp01((v - 0.25f) / 0.75f);
             float centerX = skylightOffsetXZ.x * skylightShiftFactor;
             float centerZ = skylightOffsetXZ.y * skylightShiftFactor;
+            float roofUpwardLift = Mathf.Clamp01((v - 0.30f) / 0.70f) * rockThickness;
 
             for (int s = 0; s < radialSegments; s++)
             {
@@ -76,10 +79,23 @@ public static class BossArenaMeshFactory
                     finalY,
                     centerZ + (sinA * finalR)
                 );
+
+                // Thick solid outer rock casing (+3.2m radial + upward roof thickness) so zero light ever leaks through seams!
+                float outerR = finalR + rockThickness;
+                float outerY = finalY + roofUpwardLift;
+                if (r == 0)
+                {
+                    outerY = finalY;
+                }
+                outerGrid[r, s] = new Vector3(
+                    centerX + (cosA * outerR),
+                    outerY,
+                    centerZ + (sinA * outerR)
+                );
             }
         }
 
-        // Build inward-facing flat-shaded triangles (with thick skylight collar lip at top)
+        // Build watertight solid manifold: inward cavern surface + outward exterior rock shell + skylight rim cap
         List<Vector3> verts = new List<Vector3>();
         List<Vector3> normals = new List<Vector3>();
         List<Vector2> uvs = new List<Vector2>();
@@ -101,23 +117,39 @@ public static class BossArenaMeshFactory
                 Vector3 p01 = ringGrid[r + 1, s];
                 Vector3 p11 = ringGrid[r + 1, nextS];
 
-                // Winding faces inward toward the arena center (Cross(p10-p00, p11-p00) = inward)
+                // Inner surface faces INWARD toward arena
                 AddFlatTriangle(verts, normals, uvs, tris, p00, p10, p11, new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v1));
                 AddFlatTriangle(verts, normals, uvs, tris, p00, p11, p01, new Vector2(u0, v0), new Vector2(u1, v1), new Vector2(u0, v1));
+
+                // Outer shell faces OUTWARD (opposite winding) to create a light-tight 3.2m solid rock volume!
+                Vector3 o00 = outerGrid[r, s];
+                Vector3 o10 = outerGrid[r, nextS];
+                Vector3 o01 = outerGrid[r + 1, s];
+                Vector3 o11 = outerGrid[r + 1, nextS];
+
+                AddFlatTriangle(verts, normals, uvs, tris, o00, o01, o11, new Vector2(u0, v0), new Vector2(u0, v1), new Vector2(u1, v1));
+                AddFlatTriangle(verts, normals, uvs, tris, o00, o11, o10, new Vector2(u0, v0), new Vector2(u1, v1), new Vector2(u1, v0));
             }
         }
 
-        // Thick rocky skylight rim collar rising up ~4.8m so looking through the oculus shows solid cliff depth
+        // Solid jagged skylight opening collar bridging inner rim up and out to outer roof shell
         for (int s = 0; s < radialSegments; s++)
         {
             int nextS = (s + 1) % radialSegments;
-            Vector3 b0 = ringGrid[heightRings, s];
-            Vector3 b1 = ringGrid[heightRings, nextS];
-            Vector3 t0 = b0 + new Vector3(0f, 4.8f, 0f);
-            Vector3 t1 = b1 + new Vector3(0f, 4.8f, 0f);
+            Vector3 in0 = ringGrid[heightRings, s];
+            Vector3 in1 = ringGrid[heightRings, nextS];
+            Vector3 rimTop0 = in0 + new Vector3(0f, rockThickness, 0f);
+            Vector3 rimTop1 = in1 + new Vector3(0f, rockThickness, 0f);
+            Vector3 out0 = outerGrid[heightRings, s];
+            Vector3 out1 = outerGrid[heightRings, nextS];
 
-            AddFlatTriangle(verts, normals, uvs, tris, b0, b1, t1, Vector2.zero, Vector2.right, Vector2.one);
-            AddFlatTriangle(verts, normals, uvs, tris, b0, t1, t0, Vector2.zero, Vector2.one, Vector2.up);
+            // Vertical inner skylight cliff face (facing inward)
+            AddFlatTriangle(verts, normals, uvs, tris, in0, in1, rimTop1, Vector2.zero, Vector2.right, Vector2.one);
+            AddFlatTriangle(verts, normals, uvs, tris, in0, rimTop1, rimTop0, Vector2.zero, Vector2.one, Vector2.up);
+
+            // Top cap connecting vertical skylight cliff out to exterior roof shell (facing upward)
+            AddFlatTriangle(verts, normals, uvs, tris, rimTop0, rimTop1, out1, Vector2.zero, Vector2.right, Vector2.one);
+            AddFlatTriangle(verts, normals, uvs, tris, rimTop0, out1, out0, Vector2.zero, Vector2.one, Vector2.up);
         }
 
         Mesh mesh = new Mesh();

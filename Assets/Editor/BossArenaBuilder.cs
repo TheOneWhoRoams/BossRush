@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -41,18 +42,25 @@ public static class BossArenaBuilder
 
         // Create / update shared GPU-instanced materials
         Material cavernRockMat = CreateOrUpdateLitMat("Arena_CavernRockMat.mat", new Color(0.22f, 0.24f, 0.29f, 1f), 0.05f, 0.14f, false, Color.black);
-        Material cavernSoilMat = CreateOrUpdateLitMat("Arena_CavernSoilMat.mat", new Color(0.14f, 0.15f, 0.18f, 1f), 0.02f, 0.08f, false, Color.black);
-        Material ritualSlabMat = CreateOrUpdateLitMat("Arena_RitualSlabMat.mat", new Color(0.32f, 0.35f, 0.41f, 1f), 0.06f, 0.22f, false, Color.black);
-        Material slabBorderMat = CreateOrUpdateLitMat("Arena_SlabBorderMat.mat", new Color(0.41f, 0.44f, 0.50f, 1f), 0.08f, 0.24f, false, Color.black);
+        Material cavernSoilMat = CreateOrUpdateLitMat("Arena_CavernSoilMat.mat", new Color(0.09f, 0.095f, 0.115f, 1f), 0.02f, 0.06f, false, Color.black);
+        // Ritual slab uses neutral white tint because weathered stone color & dark cracks live directly in Arena_RitualSlabAlbedo.png
+        Material ritualSlabMat = CreateOrUpdateLitMat("Arena_RitualSlabMat.mat", new Color(0.96f, 0.97f, 1.00f, 1f), 0.05f, 0.24f, false, Color.black);
+        Material slabBorderMat = CreateOrUpdateLitMat("Arena_SlabBorderMat.mat", new Color(0.38f, 0.41f, 0.47f, 1f), 0.08f, 0.22f, false, Color.black);
         Material wallBarkMat = CreateOrUpdateLitMat("Arena_CorruptedWallBarkMat.mat", new Color(0.11f, 0.09f, 0.12f, 1f), 0.04f, 0.12f, false, Color.black);
         // Very subtle daytime corruption baseline (escalates dramatically in Batch 2 Eclipse + Bloom flare!)
         Material wallVeinMat = CreateOrUpdateLitMat("Arena_CorruptedWallVeinMat.mat", new Color(0.34f, 0.07f, 0.18f, 1f), 0.05f, 0.35f, true, new Color(0.50f, 0.08f, 0.24f, 1f) * 0.32f);
 
+        // Build brittle fracture crater + branching lightning cracks once and bake matched 1024x1024 Albedo/Normal/SigilMask textures!
+        SlabFractureData fractureData = ArenaSlabFractureLayout.BuildFractureData(RitualSlabRadius, rootAnglesRad);
+        BakedSlabTextures bakedSlab = BossArenaSlabTextureBaker.BakeAllSlabTextures(fractureData, 1024);
+        ApplySlabSurfaceTextures(ritualSlabMat, bakedSlab.AlbedoMap, bakedSlab.NormalMap, 1.40f);
+
         // Save procedural meshes as persistent assets so SampleScene stays lean
         Mesh domeMesh = SaveOrUpdateMesh("CavernArenaDome.asset", BossArenaMeshFactory.BuildCavernDomeMesh(ArenaWallRadius, ArenaDomeHeight, SkylightRadius, skylightOffsetXZ));
         Mesh floorMesh = SaveOrUpdateMesh("CavernFloorDisc.asset", BossArenaMeshFactory.BuildCircularFloorMesh(ArenaWallRadius + 4.5f, 48));
-        Mesh slabMesh = SaveOrUpdateMesh("CrackedRitualSlab.asset", BossArenaMeshFactory.BuildCrackedRitualSlabMesh(RitualSlabRadius, rootAnglesRad));
-        Mesh borderMesh = SaveOrUpdateMesh("RitualSlabBorder.asset", BossArenaMeshFactory.BuildSlabBorderRingMesh(RitualSlabRadius - 0.52f, RitualSlabRadius + 0.12f, 0.026f, 48));
+        Mesh slabMesh = SaveOrUpdateMesh("CrackedRitualSlab.asset", BossArenaSlabMeshBuilder.BuildMonolithicCrackedSlabMesh(fractureData));
+        Mesh borderMesh = SaveOrUpdateMesh("RitualSlabBorder.asset", BossArenaSlabMeshBuilder.BuildBrokenSlabBorderRingMesh(RitualSlabRadius - 0.54f, RitualSlabRadius + 0.14f, BossArenaSlabMeshBuilder.SlabTopHeight + 0.014f, 64, fractureData));
+        Mesh brokenChunksMesh = SaveOrUpdateMesh("CraterBrokenChunks.asset", BossArenaSlabMeshBuilder.BuildCraterBrokenChunksMesh(fractureData));
         Mesh sigilQuadMesh = SaveOrUpdateMesh("ArenaPermanentSigilQuad.asset", BossArenaMeshFactory.BuildFloorQuadMesh());
 
         Mesh[] boulderMeshes = new Mesh[3];
@@ -96,18 +104,18 @@ public static class BossArenaBuilder
         floorCol.sharedMesh = floorMesh;
         floorObj.isStatic = true;
 
-        // 2. Enclosed stylized cavern dome + overhead skylight oculus
+        // 2. Solid double-walled stylized cavern dome + overhead skylight oculus (light-tight shadows!)
         GameObject domeObj = new GameObject("CavernDome");
         domeObj.layer = layer;
         domeObj.transform.SetParent(arenaRoot.transform, false);
         domeObj.AddComponent<MeshFilter>().sharedMesh = domeMesh;
         MeshRenderer domeMr = domeObj.AddComponent<MeshRenderer>();
         domeMr.sharedMaterial = cavernRockMat;
-        domeMr.shadowCastingMode = ShadowCastingMode.TwoSided;
+        domeMr.shadowCastingMode = ShadowCastingMode.On;
         domeMr.receiveShadows = true;
         domeObj.isStatic = true;
 
-        // 3. Cracked 22.5m Ancient Ritual Sealing Slab + Outer Border Rim (purely visual, flush over floor)
+        // 3. Heavily Shattered 22.5m Ancient Ritual Sealing Slab + Broken Outer Curb (purely visual, flush over floor)
         GameObject slabObj = new GameObject("CrackedRitualSlab");
         slabObj.layer = layer;
         slabObj.transform.SetParent(arenaRoot.transform, false);
@@ -128,8 +136,18 @@ public static class BossArenaBuilder
         borderMr.receiveShadows = true;
         borderObj.isStatic = true;
 
-        // 4. Permanent Dormant Carved Sigil embedded on the 22.5m stone slab
-        BossArenaDetailBuilder.BuildPermanentSigilDecal(arenaRoot.transform, sigilQuadMesh, RitualSlabRadius, layer);
+        GameObject chunksObj = new GameObject("CraterBrokenChunks");
+        chunksObj.layer = layer;
+        chunksObj.transform.SetParent(arenaRoot.transform, false);
+        chunksObj.AddComponent<MeshFilter>().sharedMesh = brokenChunksMesh;
+        MeshRenderer chunksMr = chunksObj.AddComponent<MeshRenderer>();
+        chunksMr.sharedMaterial = ritualSlabMat;
+        chunksMr.shadowCastingMode = ShadowCastingMode.On;
+        chunksMr.receiveShadows = true;
+        chunksObj.isStatic = true;
+
+        // 4. Permanent Dormant Carved Sigil masked 1:1 to the torn crater & branching lightning cracks
+        BossArenaDetailBuilder.BuildPermanentSigilDecal(arenaRoot.transform, sigilQuadMesh, bakedSlab.StoneMaskMap, arenaCenter, RitualSlabRadius, layer);
 
         // 5. Broken seal shards right around lower trunk flare (clear of 3.2m Core bounce)
         BossArenaDetailBuilder.BuildTrunkBreakoutShards(arenaRoot.transform, rootAnglesRad, ritualSlabMat, slabBorderMat, layer);
@@ -204,6 +222,8 @@ public static class BossArenaBuilder
                 l.color = new Color(1.00f, 0.97f, 0.90f, 1f);
                 l.intensity = 2.65f;
                 l.shadows = LightShadows.Soft;
+                l.shadowBias = 0.02f;
+                l.shadowNormalBias = 0.15f;
                 EditorUtility.SetDirty(l);
                 break;
             }
@@ -280,10 +300,12 @@ public static class BossArenaBuilder
         if (existing != null)
         {
             existing.Clear();
+            existing.indexFormat = newMesh.indexFormat;
             existing.vertices = newMesh.vertices;
             existing.normals = newMesh.normals;
             existing.uv = newMesh.uv;
             existing.triangles = newMesh.triangles;
+            existing.tangents = newMesh.tangents;
             existing.RecalculateBounds();
             Object.DestroyImmediate(newMesh);
             EditorUtility.SetDirty(existing);
@@ -293,6 +315,33 @@ public static class BossArenaBuilder
         AssetDatabase.CreateAsset(newMesh, path);
         EditorUtility.SetDirty(newMesh);
         return newMesh;
+    }
+
+    private static void ApplySlabSurfaceTextures(Material mat, Texture2D albedoMap, Texture2D normalMap, float bumpScale)
+    {
+        if (mat == null)
+        {
+            return;
+        }
+
+        if (mat.HasProperty("_BaseMap") == true)
+        {
+            mat.SetTexture("_BaseMap", albedoMap);
+        }
+        if (mat.HasProperty("_MainTex") == true)
+        {
+            mat.SetTexture("_MainTex", albedoMap);
+        }
+        if (normalMap != null && mat.HasProperty("_BumpMap") == true)
+        {
+            mat.SetTexture("_BumpMap", normalMap);
+            mat.EnableKeyword("_NORMALMAP");
+            if (mat.HasProperty("_BumpScale") == true)
+            {
+                mat.SetFloat("_BumpScale", bumpScale);
+            }
+        }
+        EditorUtility.SetDirty(mat);
     }
 
     private static Material CreateOrUpdateLitMat(
