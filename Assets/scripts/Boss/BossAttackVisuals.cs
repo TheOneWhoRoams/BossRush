@@ -4,7 +4,8 @@ using UnityEngine.Rendering;
 public class BossAttackVisuals
 {
     private const int RuneTextureResolution = 1024;
-    private const float RuneFloorHeightOffset = 0.078f;
+    // Sit 4mm above PermanentCarvedSigil (0.064m) with higher renderQueue (2990 > 2985) for zero parallax drift & zero z-fighting
+    private const float RuneFloorHeightOffset = 0.068f;
 
     private static readonly int RevealProgressId = Shader.PropertyToID("_RevealProgress");
     private static readonly int FadeAlphaId = Shader.PropertyToID("_FadeAlpha");
@@ -13,12 +14,18 @@ public class BossAttackVisuals
     private static readonly int SlabCenterXZId = Shader.PropertyToID("_SlabCenterXZ");
     private static readonly int SlabWorldRadiusId = Shader.PropertyToID("_SlabWorldRadius");
     private static readonly int UseSlabMaskId = Shader.PropertyToID("_UseSlabMask");
+    private static readonly int ActiveBlastFractionId = Shader.PropertyToID("_ActiveBlastFraction");
+    private static readonly int UnlitGroovePreviewId = Shader.PropertyToID("_UnlitGroovePreview");
 
     private GameObject _shockwaveRuneObject;
     private Mesh _shockwaveRuneMesh;
     private MeshRenderer _shockwaveRuneRenderer;
     private Material _shockwaveRuneMaterial;
     private Texture2D _shockwaveRuneTexture;
+    private bool _ownsShockwaveRuneTexture;
+    private bool _hasPermanentArenaSigil;
+    private Vector3 _permanentSigilCenterXZ;
+    private float _permanentSlabRadius;
     private BossOuterRuptureRingVisual _outerRingVisual;
     private BossCoreShockwaveVfx _coreShockwaveVfx;
 
@@ -60,8 +67,7 @@ public class BossAttackVisuals
         _shockwaveRuneMesh = CreateFloorQuadMesh();
         meshFilter.sharedMesh = _shockwaveRuneMesh;
 
-        _shockwaveRuneTexture = BossFloorRuneTextureGenerator.Generate(RuneTextureResolution);
-        _shockwaveRuneMaterial = CreateFloorRuneMaterial(_shockwaveRuneTexture, shockwaveMaterial, telegraphRenderers);
+        _shockwaveRuneMaterial = CreateFloorRuneMaterial(shockwaveMaterial, telegraphRenderers);
 
         if (_shockwaveRuneMaterial != null)
         {
@@ -110,15 +116,32 @@ public class BossAttackVisuals
             safeRadius = 0.5f;
         }
 
-        // Outer crimson seal lives at normalized radius 0.96 -> scale quad so seal lands at exact targetRadius
-        float quadRadius = safeRadius / BossFloorRuneTextureGenerator.OuterSealNormalizedRadius;
+        float quadWorldRadius;
+        float activeBlastFraction;
+        Vector3 quadPos;
 
-        _shockwaveRuneObject.transform.position = new Vector3(origin.x, floorY + RuneFloorHeightOffset, origin.z);
+        if (_hasPermanentArenaSigil == true && _permanentSlabRadius > 0.5f && safeRadius <= (_permanentSlabRadius + 0.05f))
+        {
+            // Lock 1:1 to the permanent carved sigil so every glowing rune sits pixel-for-pixel inside its carved stone groove
+            quadWorldRadius = _permanentSlabRadius / BossFloorRuneTextureGenerator.OuterSealNormalizedRadius;
+            activeBlastFraction = Mathf.Clamp(safeRadius / _permanentSlabRadius, 0.05f, 1.0f);
+            quadPos = new Vector3(_permanentSigilCenterXZ.x, floorY + RuneFloorHeightOffset, _permanentSigilCenterXZ.z);
+        }
+        else
+        {
+            // Fallback for arenas without a permanent carved sigil or custom blasts wider than the ritual slab
+            quadWorldRadius = safeRadius / BossFloorRuneTextureGenerator.OuterSealNormalizedRadius;
+            activeBlastFraction = 1.0f;
+            quadPos = new Vector3(origin.x, floorY + RuneFloorHeightOffset, origin.z);
+        }
+
+        _shockwaveRuneObject.transform.position = quadPos;
         _shockwaveRuneObject.transform.rotation = Quaternion.identity;
-        _shockwaveRuneObject.transform.localScale = new Vector3(quadRadius, 1f, quadRadius);
+        _shockwaveRuneObject.transform.localScale = new Vector3(quadWorldRadius, 1f, quadWorldRadius);
 
         if (_shockwaveRuneMaterial != null)
         {
+            _shockwaveRuneMaterial.SetFloat(ActiveBlastFractionId, activeBlastFraction);
             _shockwaveRuneMaterial.SetFloat(RevealProgressId, Mathf.Clamp(revealProgress, 0f, 1.25f));
             _shockwaveRuneMaterial.SetFloat(FadeAlphaId, Mathf.Clamp01(fadeAlpha));
             _shockwaveRuneMaterial.SetFloat(FlashAmountId, Mathf.Clamp01(flashAmount));
@@ -200,9 +223,16 @@ public class BossAttackVisuals
 
         if (_shockwaveRuneTexture != null)
         {
-            Object.Destroy(_shockwaveRuneTexture);
+            if (_ownsShockwaveRuneTexture == true)
+            {
+                Object.Destroy(_shockwaveRuneTexture);
+            }
             _shockwaveRuneTexture = null;
+            _ownsShockwaveRuneTexture = false;
         }
+
+        _hasPermanentArenaSigil = false;
+        _permanentSlabRadius = 0f;
 
         if (_shockwaveRuneObject != null)
         {
@@ -225,18 +255,27 @@ public class BossAttackVisuals
         _shockwaveRuneRenderer = null;
     }
 
-    private Material CreateFloorRuneMaterial(Texture2D maskTexture, Material fallbackMaterial, Renderer[] telegraphRenderers)
+    private Material CreateFloorRuneMaterial(Material fallbackMaterial, Renderer[] telegraphRenderers)
     {
         Shader runeShader = Shader.Find("BossRush/BossFloorRuneShockwave");
         if (runeShader != null)
         {
             Material mat = new Material(runeShader);
             mat.name = "BossFloorRuneShockwaveMat";
-            mat.SetTexture("_MainTex", maskTexture);
+            mat.renderQueue = 2990;
             mat.SetFloat(RevealProgressId, 0f);
             mat.SetFloat(FadeAlphaId, 0f);
             mat.SetFloat(FlashAmountId, 0f);
-            CopyPermanentArenaSlabMaskToMaterial(mat);
+            mat.SetFloat(ActiveBlastFractionId, 1.0f);
+
+            bool syncedWithArena = TrySyncWithPermanentArenaSigil(mat);
+            if (syncedWithArena == false)
+            {
+                _shockwaveRuneTexture = BossFloorRuneTextureGenerator.Generate(RuneTextureResolution);
+                _ownsShockwaveRuneTexture = true;
+                mat.SetTexture("_MainTex", _shockwaveRuneTexture);
+            }
+
             return mat;
         }
 
@@ -260,42 +299,70 @@ public class BossAttackVisuals
         return null;
     }
 
-    private void CopyPermanentArenaSlabMaskToMaterial(Material targetMat)
+    private bool TrySyncWithPermanentArenaSigil(Material targetMat)
     {
+        _hasPermanentArenaSigil = false;
+        _permanentSlabRadius = 0f;
+        _permanentSigilCenterXZ = Vector3.zero;
+
         if (targetMat == null)
         {
-            return;
+            return false;
         }
 
         GameObject permanentSigilObj = GameObject.Find("World/CavernArena/PermanentCarvedSigil");
         if (permanentSigilObj == null)
         {
             targetMat.SetFloat(UseSlabMaskId, 0f);
-            return;
+            return false;
         }
 
         MeshRenderer permanentRenderer = permanentSigilObj.GetComponent<MeshRenderer>();
         if (permanentRenderer == null || permanentRenderer.sharedMaterial == null)
         {
             targetMat.SetFloat(UseSlabMaskId, 0f);
-            return;
+            return false;
         }
 
         Material sourceMat = permanentRenderer.sharedMaterial;
+        Texture sharedRuneTex = sourceMat.GetTexture("_MainTex");
+        if (sharedRuneTex != null)
+        {
+            _shockwaveRuneTexture = sharedRuneTex as Texture2D;
+            _ownsShockwaveRuneTexture = false;
+            targetMat.SetTexture("_MainTex", sharedRuneTex);
+        }
+
         if (sourceMat.HasProperty(SlabMaskTexId) == true)
         {
             Texture maskTex = sourceMat.GetTexture(SlabMaskTexId);
             if (maskTex != null)
             {
+                Vector4 slabCenter = sourceMat.GetVector(SlabCenterXZId);
+                float slabRadius = sourceMat.GetFloat(SlabWorldRadiusId);
+
                 targetMat.SetTexture(SlabMaskTexId, maskTex);
-                targetMat.SetVector(SlabCenterXZId, sourceMat.GetVector(SlabCenterXZId));
-                targetMat.SetFloat(SlabWorldRadiusId, sourceMat.GetFloat(SlabWorldRadiusId));
+                targetMat.SetVector(SlabCenterXZId, slabCenter);
+                targetMat.SetFloat(SlabWorldRadiusId, slabRadius);
                 targetMat.SetFloat(UseSlabMaskId, 1.0f);
-                return;
+                // Permanent carved decal already shows dormant stone grooves; avoid double-darkening ahead of the wave
+                targetMat.SetFloat(UnlitGroovePreviewId, 0.0f);
+
+                _hasPermanentArenaSigil = true;
+                _permanentSigilCenterXZ = new Vector3(slabCenter.x, 0f, slabCenter.y);
+                _permanentSlabRadius = slabRadius;
+            }
+            else
+            {
+                targetMat.SetFloat(UseSlabMaskId, 0f);
             }
         }
+        else
+        {
+            targetMat.SetFloat(UseSlabMaskId, 0f);
+        }
 
-        targetMat.SetFloat(UseSlabMaskId, 0f);
+        return sharedRuneTex != null;
     }
 
     private Mesh CreateFloorQuadMesh()

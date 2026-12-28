@@ -8,9 +8,11 @@ public class RootSweepCommand : IBossCommand
     private const float LowHitboxCenterHeight = 0.28f;
     private const float LowHitboxHalfHeight = 0.26f;
 
-    private const float HighArmCenterHeight = 1.25f;
-    private const float HighHitboxCenterHeight = 1.25f;
-    private const float HighHitboxHalfHeight = 0.36f;
+    // High Sweep keeps roots grounded while twin Core anti-air beams sweep at jump height (catches up to 3.60m apex)
+    private const float HighBeamCenterHeight = 1.95f;
+    private const float HighCombinedHitboxCenterHeight = 1.81f;
+    private const float HighCombinedHitboxHalfHeight = 1.79f;
+    private const float HighBeamActiveWidth = 0.54f;
 
     private const float StowedArmDepth = -0.48f;
     private const float HitboxHalfWidth = 0.34f;
@@ -75,16 +77,15 @@ public class RootSweepCommand : IBossCommand
         Color activeColor = new Color(0.88f, 0.04f, 0.05f, 1f);
         float activeEmission = 2.0f;
 
-        // High Sweep pairs elevated torso height with unmistakable bright cyan-violet emissive shift
+        // High Sweep keeps roots on the ground and channels twin Core beams overhead to catch all jumps
         if (isHighSweep == true)
         {
-            targetArmHeight = HighArmCenterHeight;
-            hitboxCenterHeight = HighHitboxCenterHeight;
-            hitboxHalfHeight = HighHitboxHalfHeight;
-            warnColorA = new Color(0.14f, 0.72f, 1.0f, 1f);
-            warnColorB = new Color(0.62f, 0.22f, 1.0f, 1f);
-            activeColor = new Color(0.24f, 0.78f, 1.0f, 1f);
-            activeEmission = 2.5f;
+            hitboxCenterHeight = HighCombinedHitboxCenterHeight;
+            hitboxHalfHeight = HighCombinedHitboxHalfHeight;
+            warnColorA = new Color(0.58f, 0.10f, 0.65f, 1f);
+            warnColorB = new Color(0.22f, 0.78f, 1.0f, 1f);
+            activeColor = new Color(0.32f, 0.72f, 1.0f, 1f);
+            activeEmission = 2.2f;
         }
 
         Vector3 trunkCenterXZ = context.TrunkCenterXZ;
@@ -95,12 +96,18 @@ public class RootSweepCommand : IBossCommand
         BossCombatAttackRigs rigs = context.AttackRigs;
         if (rigs != null)
         {
-            rigs.SetRootSweepHighAccent(isHighSweep);
+            rigs.SetRootSweepHighAccent(false);
             rigs.SetRootSweepVisible(true);
+            rigs.SetRootSweepHighBeamsVisible(isHighSweep);
         }
 
-        // 1. Windup: roots rise from underground to low (jumpable) or torso (must roll) height
+        // 1. Windup: roots rise to floor level; High Sweep also charges twin Core anti-air telegraph beams
         context.PlayAudioAt(CombatAudioCueId.BossRootSweepWindup, context.CoreWorldPosition);
+        if (isHighSweep == true)
+        {
+            context.StartBossAudioLoop(CombatAudioCueId.BossFocusChargeLoop, context.CoreWorldPosition);
+        }
+
         float effectiveWindup = Mathf.Max(MinWindupDuration, _windupDuration * context.ActiveWindupMultiplier);
         float windupElapsed = 0f;
         while (windupElapsed < effectiveWindup)
@@ -116,15 +123,25 @@ public class RootSweepCommand : IBossCommand
 
             if (rigs != null)
             {
-                rigs.UpdateRootSweepVisual(
-                    trunkCenterXZ,
-                    currentY,
-                    startYaw,
-                    InnerDeadzoneRadius,
-                    armReach,
-                    warnColor,
-                    emission
-                );
+                rigs.UpdateRootSweepVisual(trunkCenterXZ, currentY, startYaw, InnerDeadzoneRadius, armReach, warnColor, emission);
+                if (isHighSweep == true)
+                {
+                    float telegraphWidth = Mathf.Lerp(0.05f, 0.14f, progress);
+                    Color beamOuter = Color.Lerp(new Color(0.14f, 0.80f, 1.0f, 1f), new Color(0.68f, 0.24f, 1.0f, 1f), flash);
+                    Color beamCore = new Color(0.86f, 0.97f, 1.0f, 1f);
+                    rigs.UpdateRootSweepHighBeams(
+                        context.CoreWorldPosition,
+                        trunkCenterXZ,
+                        floorY + HighBeamCenterHeight,
+                        startYaw,
+                        InnerDeadzoneRadius,
+                        armReach,
+                        telegraphWidth,
+                        Mathf.Lerp(0.22f, 0.95f, smooth),
+                        beamOuter,
+                        beamCore
+                    );
+                }
             }
 
             yield return null;
@@ -142,7 +159,8 @@ public class RootSweepCommand : IBossCommand
             startYaw,
             armReach,
             activeColor,
-            activeEmission
+            activeEmission,
+            isHighSweep
         );
         while (sweep1.MoveNext() == true)
         {
@@ -170,15 +188,7 @@ public class RootSweepCommand : IBossCommand
 
                 if (rigs != null)
                 {
-                    rigs.UpdateRootSweepVisual(
-                        trunkCenterXZ,
-                        floorY + targetArmHeight,
-                        finalYaw,
-                        InnerDeadzoneRadius,
-                        armReach,
-                        echoWarnColor,
-                        Mathf.Lerp(1.4f, 2.8f, flash)
-                    );
+                    rigs.UpdateRootSweepVisual(trunkCenterXZ, floorY + targetArmHeight, finalYaw, InnerDeadzoneRadius, armReach, echoWarnColor, Mathf.Lerp(1.4f, 2.8f, flash));
                 }
 
                 yield return null;
@@ -195,7 +205,8 @@ public class RootSweepCommand : IBossCommand
                 finalYaw,
                 armReach,
                 activeColor,
-                activeEmission + 0.35f
+                activeEmission + 0.35f,
+                false
             );
             while (sweep2.MoveNext() == true)
             {
@@ -205,7 +216,12 @@ public class RootSweepCommand : IBossCommand
             finalYaw = finalYaw + 360f;
         }
 
-        // 3. Recovery: roots sink back underground
+        // 3. Recovery: stop beam hum and retract roots + fade beams out
+        if (isHighSweep == true)
+        {
+            context.StopBossAudioLoop();
+        }
+
         float retractElapsed = 0f;
         while (retractElapsed < RetractDuration)
         {
@@ -215,15 +231,23 @@ public class RootSweepCommand : IBossCommand
 
             if (rigs != null)
             {
-                rigs.UpdateRootSweepVisual(
-                    trunkCenterXZ,
-                    currentY,
-                    finalYaw,
-                    InnerDeadzoneRadius,
-                    armReach,
-                    activeColor,
-                    Mathf.Lerp(activeEmission, 0.35f, progress)
-                );
+                rigs.UpdateRootSweepVisual(trunkCenterXZ, currentY, finalYaw, InnerDeadzoneRadius, armReach, activeColor, Mathf.Lerp(activeEmission, 0.35f, progress));
+                if (isHighSweep == true)
+                {
+                    float fadeScale = 1.0f - progress;
+                    rigs.UpdateRootSweepHighBeams(
+                        context.CoreWorldPosition,
+                        trunkCenterXZ,
+                        floorY + HighBeamCenterHeight,
+                        finalYaw,
+                        InnerDeadzoneRadius,
+                        armReach,
+                        Mathf.Lerp(HighBeamActiveWidth, 0.02f, progress),
+                        Mathf.Max(0.10f, fadeScale),
+                        Color.Lerp(new Color(0.24f, 0.78f, 1.0f, 1f), new Color(0.22f, 0.14f, 0.45f, 1f), progress),
+                        new Color(0.85f, 0.97f, 1.0f, 1f)
+                    );
+                }
             }
 
             yield return null;
@@ -231,6 +255,7 @@ public class RootSweepCommand : IBossCommand
 
         if (rigs != null)
         {
+            rigs.SetRootSweepHighBeamsVisible(false);
             rigs.SetRootSweepVisible(false);
         }
 
@@ -250,8 +275,15 @@ public class RootSweepCommand : IBossCommand
 
     public void Cleanup(BossContext context)
     {
-        if (context != null && context.AttackRigs != null)
+        if (context == null)
         {
+            return;
+        }
+
+        context.StopBossAudioLoop();
+        if (context.AttackRigs != null)
+        {
+            context.AttackRigs.SetRootSweepHighBeamsVisible(false);
             context.AttackRigs.SetRootSweepHighAccent(false);
             context.AttackRigs.SetRootSweepVisible(false);
         }
@@ -268,13 +300,20 @@ public class RootSweepCommand : IBossCommand
         float startYaw,
         float armReach,
         Color activeColor,
-        float activeEmission)
+        float activeEmission,
+        bool emitHighBeams)
     {
         bool armPositiveHit = false;
         bool armNegativeHit = false;
         float sweepElapsed = 0f;
 
         context.PlayAudioAt(CombatAudioCueId.BossRootSweepWhoosh, context.CoreWorldPosition);
+        if (emitHighBeams == true)
+        {
+            context.StopBossAudioLoop();
+            context.PlayAudioAt(CombatAudioCueId.BossFocusBeamFire, context.CoreWorldPosition);
+            context.StartBossAudioLoop(CombatAudioCueId.BossFocusChasingLoop, context.CoreWorldPosition);
+        }
 
         while (sweepElapsed < SweepDuration)
         {
@@ -284,15 +323,26 @@ public class RootSweepCommand : IBossCommand
 
             if (rigs != null)
             {
-                rigs.UpdateRootSweepVisual(
-                    trunkCenterXZ,
-                    floorY + armCenterHeight,
-                    currentYaw,
-                    InnerDeadzoneRadius,
-                    armReach,
-                    activeColor,
-                    activeEmission
-                );
+                rigs.UpdateRootSweepVisual(trunkCenterXZ, floorY + armCenterHeight, currentYaw, InnerDeadzoneRadius, armReach, activeColor, activeEmission);
+                if (emitHighBeams == true)
+                {
+                    float pulse = 0.5f + (0.5f * Mathf.Sin(sweepElapsed * 32f));
+                    float beamWidth = HighBeamActiveWidth + (pulse * 0.08f);
+                    Color outerBeamCol = Color.Lerp(new Color(0.18f, 0.78f, 1.0f, 1f), new Color(0.60f, 0.24f, 1.0f, 1f), pulse * 0.55f);
+                    Color coreBeamCol = new Color(0.90f, 0.98f, 1.0f, 1f);
+                    rigs.UpdateRootSweepHighBeams(
+                        context.CoreWorldPosition,
+                        trunkCenterXZ,
+                        floorY + HighBeamCenterHeight,
+                        currentYaw,
+                        InnerDeadzoneRadius,
+                        armReach,
+                        beamWidth,
+                        1.15f,
+                        outerBeamCol,
+                        coreBeamCol
+                    );
+                }
             }
 
             if (armPositiveHit == false)

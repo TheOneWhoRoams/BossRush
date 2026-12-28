@@ -77,6 +77,43 @@ public class BossCombatAttackRigs
         }
     }
 
+    public void SetRootSweepHighBeamsVisible(bool isVisible)
+    {
+        if (_rootSweepRig != null)
+        {
+            _rootSweepRig.SetHighSweepBeamsVisible(isVisible);
+        }
+    }
+
+    public void UpdateRootSweepHighBeams(
+        Vector3 coreWorldPosition,
+        Vector3 trunkCenterXZ,
+        float beamWorldY,
+        float yawDegrees,
+        float innerRadius,
+        float outerRadius,
+        float beamOuterWidth,
+        float prismScaleFactor,
+        Color outerColor,
+        Color coreColor)
+    {
+        if (_rootSweepRig != null)
+        {
+            _rootSweepRig.UpdateHighSweepBeams(
+                coreWorldPosition,
+                trunkCenterXZ,
+                beamWorldY,
+                yawDegrees,
+                innerRadius,
+                outerRadius,
+                beamOuterWidth,
+                prismScaleFactor,
+                outerColor,
+                coreColor
+            );
+        }
+    }
+
     public void UpdateRootSweepVisual(
         Vector3 trunkCenterXZ,
         float armY,
@@ -245,6 +282,11 @@ public class BossCombatAttackRigs
 
     public void Dispose()
     {
+        if (_rootSweepRig != null)
+        {
+            _rootSweepRig.Dispose();
+        }
+
         if (_rigsRoot != null)
         {
             Object.Destroy(_rigsRoot);

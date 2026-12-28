@@ -190,7 +190,7 @@ public class BossAttackModifierCatalog
 
         // Root Sweep
         Register(BossCommandType.RootSweep, BossAttackModifier.RootSweep_EchoingStrike, "Echoing Strike (+8)", 8, "Fires a delayed 2nd sweep along same path");
-        Register(BossCommandType.RootSweep, BossAttackModifier.RootSweep_HighSweep, "High Sweep (+6)", 6, "Raised cyan-violet sweep (cannot jump; must roll)");
+        Register(BossCommandType.RootSweep, BossAttackModifier.RootSweep_HighSweep, "High Sweep (+6)", 6, "Ground roots + twin Core anti-air beams (cannot jump; must roll)");
 
         // Focus Lens
         Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_ChargeMixUp, "Charge Mix-Up (+5)", 5, "Delayed charge hold to punish early rolls");

@@ -15,6 +15,7 @@ public class BossRootSweepRig
     private Material _barkRidgeMat;
     private Material _warningGlowMat;
     private bool _isHighSweepAccent;
+    private BossRootSweepBeamRig _beamRig;
     private readonly Transform[] _armPosSegments = new Transform[SegmentsPerArm];
     private readonly Transform[] _armNegSegments = new Transform[SegmentsPerArm];
     private readonly Transform[] _armPosKnuckles = new Transform[SegmentsPerArm];
@@ -71,6 +72,9 @@ public class BossRootSweepRig
             warningGlowMat
         );
 
+        _beamRig = new BossRootSweepBeamRig();
+        _beamRig.Build(parent);
+
         SetVisible(false);
     }
 
@@ -118,6 +122,57 @@ public class BossRootSweepRig
         if (_pivot != null && _pivot.gameObject.activeSelf != isVisible)
         {
             _pivot.gameObject.SetActive(isVisible);
+        }
+
+        if (isVisible == false && _beamRig != null)
+        {
+            _beamRig.SetVisible(false);
+        }
+    }
+
+    public void SetHighSweepBeamsVisible(bool isVisible)
+    {
+        if (_beamRig != null)
+        {
+            _beamRig.SetVisible(isVisible);
+        }
+    }
+
+    public void UpdateHighSweepBeams(
+        Vector3 coreWorldPosition,
+        Vector3 trunkCenterXZ,
+        float beamWorldY,
+        float yawDegrees,
+        float innerRadius,
+        float outerRadius,
+        float beamOuterWidth,
+        float prismScaleFactor,
+        Color outerColor,
+        Color coreColor)
+    {
+        if (_beamRig != null)
+        {
+            _beamRig.UpdateBeams(
+                coreWorldPosition,
+                trunkCenterXZ,
+                beamWorldY,
+                yawDegrees,
+                innerRadius,
+                outerRadius,
+                beamOuterWidth,
+                prismScaleFactor,
+                outerColor,
+                coreColor
+            );
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_beamRig != null)
+        {
+            _beamRig.Dispose();
+            _beamRig = null;
         }
     }
 

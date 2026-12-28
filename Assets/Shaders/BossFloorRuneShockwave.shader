@@ -16,6 +16,7 @@ Shader "BossRush/BossFloorRuneShockwave"
         _SlabCenterXZ ("World Slab Center XZ", Vector) = (3.05, -16.50, 0.0, 0.0)
         _SlabWorldRadius ("World Slab Radius", Float) = 22.5
         _UseSlabMask ("Use World Slab Fragment Mask", Range(0.0, 1.0)) = 0.0
+        _ActiveBlastFraction ("Active Blast Fraction (Target / Slab)", Range(0.05, 1.0)) = 1.0
     }
 
     SubShader
@@ -75,6 +76,7 @@ Shader "BossRush/BossFloorRuneShockwave"
                 float4 _SlabCenterXZ;
                 float _SlabWorldRadius;
                 float _UseSlabMask;
+                float _ActiveBlastFraction;
             CBUFFER_END
 
             Varyings vert(Attributes IN)
@@ -92,37 +94,52 @@ Shader "BossRush/BossFloorRuneShockwave"
                 float radialDist = length(centered) / 0.96;
                 clip(1.04 - radialDist);
 
+                float blastFrac = max(0.05, _ActiveBlastFraction);
+                float blastDist = radialDist / blastFrac;
+                clip(1.04 - blastDist);
+
                 half4 mask = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, IN.uv);
                 half runeStroke = mask.r;
                 half carveGroove = mask.g;
                 float jitter = (mask.b - 0.5) * 0.055;
 
-                float localRadius = radialDist + jitter;
+                float localBlast = blastDist + jitter;
 
-                // Spatial color strictly by proximity to the tree (blue near trunk -> violet -> crimson at blast edge)
-                float innerToMid = smoothstep(0.14, 0.56, radialDist);
-                float midToOuter = smoothstep(0.48, 0.92, radialDist);
+                // Spatial color strictly by proximity to the tree relative to the intended blast radius
+                float innerToMid = smoothstep(0.14, 0.56, blastDist);
+                float midToOuter = smoothstep(0.48, 0.92, blastDist);
                 half3 spatialColor = lerp(_InnerColor.rgb, _MidColor.rgb, innerToMid);
                 spatialColor = lerp(spatialColor, _OuterColor.rgb, midToOuter);
 
-                // Progressive outward formation mask
-                float litMask = 1.0 - smoothstep(_RevealProgress - 0.065, _RevealProgress + 0.015, localRadius);
+                // Progressive outward formation mask within the intended blast radius
+                float litMask = 1.0 - smoothstep(_RevealProgress - 0.065, _RevealProgress + 0.015, localBlast);
 
                 // Bright advancing inscription spark right at the moving frontier while forming
-                float frontierDist = (localRadius - _RevealProgress) * 18.0;
+                float frontierDist = (localBlast - _RevealProgress) * 18.0;
                 float frontierSpark = exp(-(frontierDist * frontierDist)) * saturate((1.06 - _RevealProgress) * 5.0);
 
+                // Crisp crimson boundary ring at blastDist == 1.0 whenever targetRadius < full 22.5m carved slab
+                float isSubSlab = 1.0 - smoothstep(0.95, 0.995, blastFrac);
+                float ringHalfWidth = 0.011 / blastFrac;
+                float outerBoundRing = (1.0 - smoothstep(ringHalfWidth * 0.45, ringHalfWidth * 1.45, abs(blastDist - 0.992))) * isSubSlab;
+                float innerBoundRing = (1.0 - smoothstep(ringHalfWidth * 0.25, ringHalfWidth * 0.85, abs(blastDist - 0.956))) * isSubSlab * 0.72;
+                float boundRingMask = max(outerBoundRing, innerBoundRing);
+
+                // Keep all strokes & grooves cleanly confined inside the intended blast boundary
+                float withinBlast = 1.0 - smoothstep(0.998, 1.028, blastDist);
+
                 // Subtle preplaced carved groove slightly ahead of the expanding glow
-                float grooveLead = 1.0 - smoothstep(_RevealProgress + 0.04, _RevealProgress + 0.24, localRadius);
-                float groovePresence = carveGroove * max(litMask * 0.78, grooveLead * _UnlitGroovePreview);
+                float grooveLead = 1.0 - smoothstep(_RevealProgress + 0.04, _RevealProgress + 0.24, localBlast);
+                float groovePresence = carveGroove * max(litMask * 0.78, grooveLead * _UnlitGroovePreview) * withinBlast;
 
                 // Outer crimson containment seal surge on detonation
-                float outerSealBand = smoothstep(0.88, 0.96, radialDist);
+                float outerSealBand = smoothstep(0.88, 0.96, blastDist);
                 float impactBoost = _FlashAmount * (1.25 + (outerSealBand * 1.15));
 
-                float strokePresence = runeStroke * litMask;
+                float boundRingLit = boundRingMask * max(litMask, saturate(_RevealProgress * 0.32) * 0.28);
+                float strokePresence = max(runeStroke * litMask * withinBlast, boundRingLit);
 
-                // World-space shattered stone slab mask: runes break cleanly across cracks & central crater at ANY blast radius
+                // World-space shattered stone slab mask: runes & containment ring break cleanly across cracks & central crater
                 float stonePresence = 1.0;
                 float fractureEdgeEnergy = 0.0;
                 if (_UseSlabMask > 0.5)
@@ -131,8 +148,8 @@ Shader "BossRush/BossFloorRuneShockwave"
                     float2 slabUv = ((IN.positionWS.xz - _SlabCenterXZ.xy) * invDiam) + 0.5;
                     half2 slabSample = SAMPLE_TEXTURE2D(_SlabMaskTex, sampler_SlabMaskTex, slabUv).rg;
                     stonePresence = slabSample.r;
-                    // Subtle arcane fissure edge glint along shattered stone edges when actively lit
-                    fractureEdgeEnergy = slabSample.g * litMask * saturate((_EmissionBoost - 0.65) * 0.45) * 0.35;
+                    // Subtle arcane fissure edge glint along shattered stone edges when actively lit inside the blast zone
+                    fractureEdgeEnergy = slabSample.g * litMask * withinBlast * saturate((_EmissionBoost - 0.65) * 0.45) * 0.35;
                 }
 
                 groovePresence = groovePresence * stonePresence;
