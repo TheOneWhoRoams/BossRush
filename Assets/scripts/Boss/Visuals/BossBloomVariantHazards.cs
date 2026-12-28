@@ -381,6 +381,7 @@ public class BossBloomVariantHazards
                     {
                         _mineStates[i] = 2;
                         _mineTimers[i] = 0f;
+                        context.PlayAudioAt(CombatAudioCueId.BossVolatileArmBeep, _minePositions[i]);
                     }
                 }
             }
@@ -420,6 +421,7 @@ public class BossBloomVariantHazards
     private void DetonateMine(int index, BossContext context)
     {
         Vector3 blastCenter = _minePositions[index] + (Vector3.up * 0.75f);
+        context.PlayAudioAt(CombatAudioCueId.BossVolatileExplode, blastCenter);
         BossCombatHitHelper.ClearHitTargets(context);
         BossCombatHitHelper.ApplyOverlapSphereHit(
             context,

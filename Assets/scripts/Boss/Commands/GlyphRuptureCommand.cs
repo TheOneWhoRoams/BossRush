@@ -234,6 +234,7 @@ public class GlyphRuptureCommand : IBossCommand
             return;
         }
 
+        context.StopBossAudioLoop();
         context.SetTelegraphVisualEnabled(false);
         context.SetShockwaveVisualEnabled(false);
         context.SetOuterRingVisualEnabled(false);

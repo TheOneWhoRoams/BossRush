@@ -57,6 +57,8 @@ public static class VineLashFinisherHelper
         Vector3 heavePos = restPos + new Vector3(0f, 0.95f, 0f);
         Quaternion heaveRot = restRot;
 
+        context.PlayAudioAt(CombatAudioCueId.BossVineCoilTelegraph, context.CoreWorldPosition);
+
         while (heaveElapsed < heaveDuration)
         {
             heaveElapsed = heaveElapsed + Time.deltaTime;
@@ -131,6 +133,7 @@ public static class VineLashFinisherHelper
             upperPivot.rotation = slammedRot;
         }
 
+        context.PlayAudioAt(CombatAudioCueId.BossTrunkSlamImpact, slammedPos);
         ApplySlamHitCheck(context, trunkCenterXZ, floorY, slamDirXZ, pivotOutwardOffset, damage, poiseDamage, knockbackForce, knockbackUpwardForce);
 
         if (treeVisuals != null)
@@ -227,6 +230,7 @@ public static class VineLashFinisherHelper
         Quaternion pitchReadyRot = ComputeSidewaysTrunkRotation(startDirXZ, restRot);
 
         // 1. Pitch upper trunk 90 degrees sideways down to torso height
+        context.PlayAudioAt(CombatAudioCueId.BossVineCoilTelegraph, context.CoreWorldPosition);
         float windupDuration = Mathf.Max(0.35f, SpinWindupBase * speedScale);
         float windupElapsed = 0f;
         while (windupElapsed < windupDuration)
@@ -267,6 +271,7 @@ public static class VineLashFinisherHelper
 
         // 2. Fast 360-degree torso-height horizontal trunk sweep (forces timed i-frame roll)
         BossCombatHitHelper.ClearHitTargets(context);
+        context.PlayAudioAt(CombatAudioCueId.BossRootSweepWhoosh, context.CoreWorldPosition);
         float spinElapsed = 0f;
         float currentYaw = startYaw - 12f;
         float endYaw = currentYaw + 360f;

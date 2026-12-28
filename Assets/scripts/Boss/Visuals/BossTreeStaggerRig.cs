@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public enum BossTreeVisualState
@@ -32,8 +33,12 @@ public class BossTreeStaggerRig
 
     private float _coreRollAngle;
     private int _lastBounceImpactIndex;
+    private bool _hasTriggeredTrunkImpact;
     private float _squashTimer;
     private float _squashStrength;
+
+    public event Action<Vector3> OnTrunkCollapseImpact;
+    public event Action<int, float, Vector3> OnCoreBounceImpact;
 
     public BossTreeVisualState State
     {
@@ -79,6 +84,7 @@ public class BossTreeStaggerRig
         _staggerElapsed = 0f;
         _coreRollAngle = 0f;
         _lastBounceImpactIndex = 0;
+        _hasTriggeredTrunkImpact = false;
         _squashTimer = 0f;
         _squashStrength = 0f;
 
@@ -350,6 +356,15 @@ public class BossTreeStaggerRig
         }
         else if (elapsed < reboundEnd)
         {
+            if (_hasTriggeredTrunkImpact == false)
+            {
+                _hasTriggeredTrunkImpact = true;
+                if (OnTrunkCollapseImpact != null)
+                {
+                    OnTrunkCollapseImpact.Invoke(finalPos);
+                }
+            }
+
             float u = Mathf.Clamp01((elapsed - tipEnd) / Mathf.Max(0.01f, upperReboundDuration));
             float thudArc = Mathf.Sin(u * Mathf.PI);
             float reboundAngle = 90f - (thudArc * 5.5f);
@@ -398,27 +413,42 @@ public class BossTreeStaggerRig
         }
         else if (elapsed < CoreBounce1End)
         {
-            TriggerBounceSquashOnce(1, 1.0f);
             float u = Mathf.Clamp01((elapsed - CoreDropEnd) / (CoreBounce1End - CoreDropEnd));
             horizDistance = Mathf.Lerp(0.60f, 0.86f, u) * coreDropRadius;
             posY = groundY + (4f * bounce1Height * u * (1f - u));
             rollSpeed = 320f;
+            Vector3 impactPos = new Vector3(
+                coreRestWorldPos.x + (_bounceDirXZ.x * (0.60f * coreDropRadius)),
+                groundY,
+                coreRestWorldPos.z + (_bounceDirXZ.z * (0.60f * coreDropRadius))
+            );
+            TriggerBounceSquashOnce(1, 1.0f, impactPos);
         }
         else if (elapsed < CoreBounce2End)
         {
-            TriggerBounceSquashOnce(2, 0.62f);
             float u = Mathf.Clamp01((elapsed - CoreBounce1End) / (CoreBounce2End - CoreBounce1End));
             horizDistance = Mathf.Lerp(0.86f, 0.96f, u) * coreDropRadius;
             posY = groundY + (4f * bounce2Height * u * (1f - u));
             rollSpeed = 190f;
+            Vector3 impactPos = new Vector3(
+                coreRestWorldPos.x + (_bounceDirXZ.x * (0.86f * coreDropRadius)),
+                groundY,
+                coreRestWorldPos.z + (_bounceDirXZ.z * (0.86f * coreDropRadius))
+            );
+            TriggerBounceSquashOnce(2, 0.62f, impactPos);
         }
         else if (elapsed < CoreBounce3End)
         {
-            TriggerBounceSquashOnce(3, 0.30f);
             float u = Mathf.Clamp01((elapsed - CoreBounce2End) / (CoreBounce3End - CoreBounce2End));
             horizDistance = Mathf.Lerp(0.96f, 1.0f, u) * coreDropRadius;
             posY = groundY + (4f * bounce3Height * u * (1f - u));
             rollSpeed = 75f;
+            Vector3 impactPos = new Vector3(
+                coreRestWorldPos.x + (_bounceDirXZ.x * (0.96f * coreDropRadius)),
+                groundY,
+                coreRestWorldPos.z + (_bounceDirXZ.z * (0.96f * coreDropRadius))
+            );
+            TriggerBounceSquashOnce(3, 0.30f, impactPos);
         }
         else
         {
@@ -444,7 +474,7 @@ public class BossTreeStaggerRig
         UpdateCoreSquash(dt, corePivot, coreRestScale);
     }
 
-    private void TriggerBounceSquashOnce(int bounceIndex, float strength)
+    private void TriggerBounceSquashOnce(int bounceIndex, float strength, Vector3 impactWorldPos)
     {
         if (_lastBounceImpactIndex >= bounceIndex)
         {
@@ -454,6 +484,11 @@ public class BossTreeStaggerRig
         _lastBounceImpactIndex = bounceIndex;
         _squashTimer = SquashDecayDuration;
         _squashStrength = strength;
+
+        if (OnCoreBounceImpact != null)
+        {
+            OnCoreBounceImpact.Invoke(bounceIndex, strength, impactWorldPos);
+        }
     }
 
     private void UpdateCoreSquash(float dt, Transform corePivot, Vector3 coreRestScale)

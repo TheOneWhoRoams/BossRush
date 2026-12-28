@@ -20,6 +20,9 @@ public class CombatHudController : MonoBehaviour
     [SerializeField] private Resources bossResources;
     [SerializeField] private BossTreeVisualController bossTreeVisuals;
 
+    [Header("Audio")]
+    [SerializeField] private CombatAudioController audioController;
+
     [Header("HUD Options")]
     [SerializeField] private bool showBossPoiseBar = true;
     [SerializeField] private bool startInDebugUiMode = false;
@@ -111,6 +114,10 @@ public class CombatHudController : MonoBehaviour
         {
             Time.timeScale = 1f;
             _isPaused = false;
+            if (audioController != null)
+            {
+                audioController.SetCombatAudioPaused(false);
+            }
         }
     }
 
@@ -185,6 +192,10 @@ public class CombatHudController : MonoBehaviour
         {
             Time.timeScale = 0f;
             SetCursorUnlockedForUi(true);
+            if (audioController != null)
+            {
+                audioController.SetCombatAudioPaused(true);
+            }
             if (_layout != null)
             {
                 _layout.ConfigureOverlay(
@@ -202,6 +213,10 @@ public class CombatHudController : MonoBehaviour
         {
             Time.timeScale = 1f;
             SetCursorUnlockedForUi(false);
+            if (audioController != null)
+            {
+                audioController.SetCombatAudioPaused(false);
+            }
             if (_layout != null)
             {
                 _layout.SetOverlayVisible(false);
@@ -644,12 +659,20 @@ public class CombatHudController : MonoBehaviour
             title = "VICTORY";
             subtitle = _resolvedBossDisplayName + " Felled";
             accent = CombatHudTheme.VictoryAccent;
+            if (audioController != null && _isPreviewOverrideActive == false)
+            {
+                audioController.PlayCue(CombatAudioCueId.UiVictory);
+            }
         }
         else
         {
             title = "YOU DIED";
             subtitle = "Slain by " + _resolvedBossDisplayName;
             accent = CombatHudTheme.DefeatAccent;
+            if (audioController != null && _isPreviewOverrideActive == false)
+            {
+                audioController.PlayCue(CombatAudioCueId.UiDefeat);
+            }
         }
 
         _layout.ConfigureOverlay(title, subtitle, BuildFightStatsLine(), accent, false);
@@ -845,6 +868,11 @@ public class CombatHudController : MonoBehaviour
             {
                 bossTreeVisuals = bossBrain.GetComponent<BossTreeVisualController>();
             }
+        }
+
+        if (audioController == null)
+        {
+            audioController = FindAnyObjectByType<CombatAudioController>();
         }
     }
 

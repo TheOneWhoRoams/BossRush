@@ -100,6 +100,7 @@ public class RootSweepCommand : IBossCommand
         }
 
         // 1. Windup: roots rise from underground to low (jumpable) or torso (must roll) height
+        context.PlayAudioAt(CombatAudioCueId.BossRootSweepWindup, context.CoreWorldPosition);
         float effectiveWindup = Mathf.Max(MinWindupDuration, _windupDuration * context.ActiveWindupMultiplier);
         float windupElapsed = 0f;
         while (windupElapsed < effectiveWindup)
@@ -153,6 +154,7 @@ public class RootSweepCommand : IBossCommand
         // Modifier: Echoing Strike pauses briefly with a warning pulse, then sweeps 360 degrees again
         if (isEchoingStrike == true)
         {
+            context.PlayAudioAt(CombatAudioCueId.BossRootSweepWindup, context.CoreWorldPosition);
             float echoDelay = EchoDelayDuration * context.ActiveWindupMultiplier;
             if (echoDelay < MinEchoDelayDuration)
             {
@@ -271,6 +273,8 @@ public class RootSweepCommand : IBossCommand
         bool armPositiveHit = false;
         bool armNegativeHit = false;
         float sweepElapsed = 0f;
+
+        context.PlayAudioAt(CombatAudioCueId.BossRootSweepWhoosh, context.CoreWorldPosition);
 
         while (sweepElapsed < SweepDuration)
         {

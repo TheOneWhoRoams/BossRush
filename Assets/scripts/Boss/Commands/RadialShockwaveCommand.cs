@@ -66,6 +66,7 @@ public class RadialShockwaveCommand : IBossCommand
         float effectiveWindup = _windupDuration * context.ActiveWindupMultiplier;
         if (effectiveWindup > 0f)
         {
+            context.StartBossAudioLoop(CombatAudioCueId.BossRuneChargeLoop, shockwaveOrigin);
             float windupElapsed = 0f;
             while (windupElapsed < effectiveWindup)
             {
@@ -86,6 +87,8 @@ public class RadialShockwaveCommand : IBossCommand
             }
         }
 
+        context.StopBossAudioLoop();
+        context.PlayAudioAt(CombatAudioCueId.BossCoreShockwaveBoom, context.CoreWorldPosition);
         ApplyShockwaveHitCheck(context, context.BossTransform.position);
         context.SetTelegraphVisualEnabled(false);
 
@@ -180,6 +183,7 @@ public class RadialShockwaveCommand : IBossCommand
             return;
         }
 
+        context.StopBossAudioLoop();
         context.SetShockwaveVisualEnabled(false);
         context.SetTelegraphVisualEnabled(false);
 

@@ -1,0 +1,392 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00574d6212ed4bf4e9863a859745a27a, type: 3}
+  m_Name: DefaultCombatAudioBank
+  m_EditorClassIdentifier: Assembly-CSharp::CombatAudioBank
+  playerLightSwing:
+    clips:
+    - {fileID: 8300000, guid: 59b8af47e23d13a40b92cdd93031a41e, type: 3}
+    - {fileID: 8300000, guid: 000aff2b6ceebdb429460bafd1df9c90, type: 3}
+    - {fileID: 8300000, guid: c2e390b853b490b40b08bfe8be0c70a6, type: 3}
+    volume: 0.8
+    minPitch: 0.94
+    maxPitch: 1.08
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.04
+  playerHeavySwing:
+    clips:
+    - {fileID: 8300000, guid: 91457a268beb3d54997c20ae7753714c, type: 3}
+    - {fileID: 8300000, guid: 895edb82a1bf2974899be1685d63dc7e, type: 3}
+    volume: 0.9
+    minPitch: 0.92
+    maxPitch: 1.04
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.06
+  playerMeleeHit:
+    clips:
+    - {fileID: 8300000, guid: 10129faf3c726d24b88337c8ed5983d8, type: 3}
+    - {fileID: 8300000, guid: 90c6d5d38b0994b49b2bd3dbe934cfb9, type: 3}
+    - {fileID: 8300000, guid: 8a8719eb24f84124689ee6e1360196a5, type: 3}
+    volume: 0.9
+    minPitch: 0.92
+    maxPitch: 1.08
+    is3D: 1
+    minDistance: 6
+    maxDistance: 45
+    minCooldown: 0.04
+  playerRangedChargeLoop:
+    clips:
+    - {fileID: 8300000, guid: 7d66e43b324c4be47ba086b324623229, type: 3}
+    volume: 0.65
+    minPitch: 1
+    maxPitch: 1
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0
+  playerRangedChargeReady:
+    clips:
+    - {fileID: 8300000, guid: b437c93137d981d4fb47c894f52102d4, type: 3}
+    volume: 0.8
+    minPitch: 0.98
+    maxPitch: 1.03
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.05
+  playerRangedShot:
+    clips:
+    - {fileID: 8300000, guid: 9c14ad250a4edcf4080d41667e9178b8, type: 3}
+    - {fileID: 8300000, guid: d6ae9dba93283454e9310184d22434cd, type: 3}
+    volume: 0.92
+    minPitch: 0.95
+    maxPitch: 1.05
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.05
+  playerRollLeap:
+    clips:
+    - {fileID: 8300000, guid: e94dc1fac2af82a41b8c3d1edda47baa, type: 3}
+    volume: 0.72
+    minPitch: 0.95
+    maxPitch: 1.06
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.05
+  playerRollSkid:
+    clips:
+    - {fileID: 8300000, guid: 4dfdb6f62a1b18246b5f9233bed3b654, type: 3}
+    volume: 0.68
+    minPitch: 0.94
+    maxPitch: 1.06
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.05
+  playerJump:
+    clips:
+    - {fileID: 8300000, guid: 0393e743dcbcf7642b2daf97897f9e4e, type: 3}
+    volume: 0.65
+    minPitch: 0.95
+    maxPitch: 1.06
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.05
+  playerFlaskDrink:
+    clips:
+    - {fileID: 8300000, guid: 0d47238753d4a3a4ea20fcaf458ce19d, type: 3}
+    volume: 0.85
+    minPitch: 0.97
+    maxPitch: 1.03
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.1
+  playerHurt:
+    clips:
+    - {fileID: 8300000, guid: ac47ca9ce65fc8f4691bef14acfe04c5, type: 3}
+    - {fileID: 8300000, guid: f41b090dc8645e14b883bcdb0081ee70, type: 3}
+    volume: 0.92
+    minPitch: 0.92
+    maxPitch: 1.08
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.12
+  playerDeath:
+    clips:
+    - {fileID: 8300000, guid: a963cfd464b29344194feba1065b4a69, type: 3}
+    volume: 0.95
+    minPitch: 0.96
+    maxPitch: 1.02
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.25
+  bossCoreCrit:
+    clips:
+    - {fileID: 8300000, guid: ffa3b0d68c3965e4fb154f98c0f211e4, type: 3}
+    - {fileID: 8300000, guid: e5115cb00cb59414c98781cfc38cb097, type: 3}
+    volume: 0.95
+    minPitch: 0.97
+    maxPitch: 1.05
+    is3D: 0
+    minDistance: 6
+    maxDistance: 60
+    minCooldown: 0.05
+  bossBarkRetract:
+    clips:
+    - {fileID: 8300000, guid: 6cbde2f5b2ab56243968ff8f985af9a8, type: 3}
+    volume: 0.88
+    minPitch: 0.94
+    maxPitch: 1.06
+    is3D: 1
+    minDistance: 8
+    maxDistance: 55
+    minCooldown: 0.1
+  bossStaggerCollapse:
+    clips:
+    - {fileID: 8300000, guid: c2cba9e11f57069458577e6a3671a0bc, type: 3}
+    volume: 1
+    minPitch: 0.95
+    maxPitch: 1.03
+    is3D: 1
+    minDistance: 12
+    maxDistance: 65
+    minCooldown: 0.2
+  bossCoreBounce:
+    clips:
+    - {fileID: 8300000, guid: 2f73b9ee07211e943ad34a21f746a9d5, type: 3}
+    - {fileID: 8300000, guid: 230bb27eb7d9ebc42ade71ab85e45578, type: 3}
+    - {fileID: 8300000, guid: b02a81969dcd42045a1343c1c7a054dd, type: 3}
+    volume: 0.92
+    minPitch: 0.95
+    maxPitch: 1.08
+    is3D: 1
+    minDistance: 8
+    maxDistance: 55
+    minCooldown: 0.05
+  bossPhase2Roar:
+    clips:
+    - {fileID: 8300000, guid: aa0c219e72d699b46a2d60168b9e4054, type: 3}
+    volume: 1
+    minPitch: 0.96
+    maxPitch: 1.02
+    is3D: 0
+    minDistance: 12
+    maxDistance: 70
+    minCooldown: 0.5
+  bossDeath:
+    clips:
+    - {fileID: 8300000, guid: f22db8caf9c2a224ea863fd588345282, type: 3}
+    volume: 1
+    minPitch: 0.96
+    maxPitch: 1.02
+    is3D: 0
+    minDistance: 12
+    maxDistance: 70
+    minCooldown: 0.5
+  bossVineCoilTelegraph:
+    clips:
+    - {fileID: 8300000, guid: e4ba9c5355d01224c86b1d0d89f8d014, type: 3}
+    - {fileID: 8300000, guid: 026ef5643fd092e4ca40b3d976671701, type: 3}
+    volume: 0.88
+    minPitch: 0.95
+    maxPitch: 1.05
+    is3D: 1
+    minDistance: 10
+    maxDistance: 55
+    minCooldown: 0.06
+  bossVineWhip:
+    clips:
+    - {fileID: 8300000, guid: ee4b9f90400745844b18d5be398e569b, type: 3}
+    - {fileID: 8300000, guid: c0380646c2890d8449e4abf0d2185483, type: 3}
+    - {fileID: 8300000, guid: 3b92a13283378434bb711d14bfb89178, type: 3}
+    volume: 0.95
+    minPitch: 0.92
+    maxPitch: 1.08
+    is3D: 1
+    minDistance: 10
+    maxDistance: 55
+    minCooldown: 0.05
+  bossTrunkSlamImpact:
+    clips:
+    - {fileID: 8300000, guid: 524dfe22f6facb84cadcbd72f2a9f523, type: 3}
+    volume: 1
+    minPitch: 0.94
+    maxPitch: 1.04
+    is3D: 1
+    minDistance: 12
+    maxDistance: 65
+    minCooldown: 0.1
+  bossRootSweepWindup:
+    clips:
+    - {fileID: 8300000, guid: ad1368f92e2ba7741bde1bc4b8e639ed, type: 3}
+    volume: 0.85
+    minPitch: 0.95
+    maxPitch: 1.05
+    is3D: 1
+    minDistance: 12
+    maxDistance: 60
+    minCooldown: 0.1
+  bossRootSweepWhoosh:
+    clips:
+    - {fileID: 8300000, guid: 0017131c33c274c4d989bfffdb3cb4b4, type: 3}
+    volume: 0.92
+    minPitch: 0.94
+    maxPitch: 1.06
+    is3D: 1
+    minDistance: 12
+    maxDistance: 60
+    minCooldown: 0.1
+  bossFocusChargeLoop:
+    clips:
+    - {fileID: 8300000, guid: f836b09e19d11384fa45ee53a939ba92, type: 3}
+    volume: 0.75
+    minPitch: 1
+    maxPitch: 1
+    is3D: 1
+    minDistance: 12
+    maxDistance: 65
+    minCooldown: 0
+  bossFocusLockSnap:
+    clips:
+    - {fileID: 8300000, guid: 65775dfa3a22e824abc4601ed6f85080, type: 3}
+    volume: 0.95
+    minPitch: 0.98
+    maxPitch: 1.03
+    is3D: 0
+    minDistance: 10
+    maxDistance: 65
+    minCooldown: 0.05
+  bossFocusBeamFire:
+    clips:
+    - {fileID: 8300000, guid: 138c0021d0bcd4741b5f9e871d2f422a, type: 3}
+    - {fileID: 8300000, guid: 5af65c3eb675a8e458f4c16ae97154ce, type: 3}
+    volume: 1
+    minPitch: 0.95
+    maxPitch: 1.05
+    is3D: 1
+    minDistance: 14
+    maxDistance: 70
+    minCooldown: 0.06
+  bossFocusChasingLoop:
+    clips:
+    - {fileID: 8300000, guid: 811b7910ff16030458a497c26d1c04d3, type: 3}
+    volume: 0.85
+    minPitch: 1
+    maxPitch: 1
+    is3D: 1
+    minDistance: 14
+    maxDistance: 70
+    minCooldown: 0
+  bossBloomCastAlert:
+    clips:
+    - {fileID: 8300000, guid: 5b104cc8f85e2db4aa1e82c8305a1b12, type: 3}
+    volume: 0.95
+    minPitch: 0.96
+    maxPitch: 1.04
+    is3D: 0
+    minDistance: 12
+    maxDistance: 70
+    minCooldown: 0.2
+  bossBloomEmerge:
+    clips:
+    - {fileID: 8300000, guid: 2b390a65ab1072c4ba1c5da9d9d59113, type: 3}
+    - {fileID: 8300000, guid: 504712c7a9e51ac488463cf234734d6f, type: 3}
+    volume: 0.82
+    minPitch: 0.92
+    maxPitch: 1.08
+    is3D: 1
+    minDistance: 10
+    maxDistance: 55
+    minCooldown: 0.08
+  bossVolatileArmBeep:
+    clips:
+    - {fileID: 8300000, guid: b79c570bf5d452c47960f47d131cd569, type: 3}
+    - {fileID: 8300000, guid: 7b229e37208c44d4ba4fe1d13e38c5df, type: 3}
+    volume: 0.9
+    minPitch: 0.96
+    maxPitch: 1.08
+    is3D: 1
+    minDistance: 8
+    maxDistance: 45
+    minCooldown: 0.06
+  bossVolatileExplode:
+    clips:
+    - {fileID: 8300000, guid: d0fb90276ac6d17489534e0764a1f86b, type: 3}
+    - {fileID: 8300000, guid: 918c931bad47b4047a6951b16b67018d, type: 3}
+    - {fileID: 8300000, guid: 1983454294d92094598f9c1a4355298c, type: 3}
+    volume: 0.92
+    minPitch: 0.92
+    maxPitch: 1.08
+    is3D: 1
+    minDistance: 10
+    maxDistance: 50
+    minCooldown: 0.06
+  bossRuneChargeLoop:
+    clips:
+    - {fileID: 8300000, guid: 683b254a53dd9ec4ea930f29f426da46, type: 3}
+    volume: 0.8
+    minPitch: 1
+    maxPitch: 1
+    is3D: 1
+    minDistance: 14
+    maxDistance: 65
+    minCooldown: 0
+  bossCoreShockwaveBoom:
+    clips:
+    - {fileID: 8300000, guid: 0e24c73fd944e8f408d568c16987b206, type: 3}
+    volume: 1
+    minPitch: 0.95
+    maxPitch: 1.04
+    is3D: 0
+    minDistance: 14
+    maxDistance: 70
+    minCooldown: 0.15
+  bossOuterRingBurst:
+    clips:
+    - {fileID: 8300000, guid: 0c99a1a6b074de7419fe009c7ffc7022, type: 3}
+    volume: 0.95
+    minPitch: 0.94
+    maxPitch: 1.05
+    is3D: 1
+    minDistance: 16
+    maxDistance: 70
+    minCooldown: 0.12
+  uiVictory:
+    clips:
+    - {fileID: 8300000, guid: ea7046ed4cdaba74b8f7cb7f32ce3c6e, type: 3}
+    volume: 0.9
+    minPitch: 1
+    maxPitch: 1
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.25
+  uiDefeat:
+    clips:
+    - {fileID: 8300000, guid: 452803e747deacc4ea6f02493ca77a1e, type: 3}
+    volume: 0.9
+    minPitch: 1
+    maxPitch: 1
+    is3D: 0
+    minDistance: 4
+    maxDistance: 45
+    minCooldown: 0.25

@@ -142717,6 +142717,7 @@ MonoBehaviour:
   telegraphVisualRoot: {fileID: 711369467}
   shockwaveMaterial: {fileID: 2100000, guid: 90dfe65c329bc15439127bac390a979c, type: 2}
   treeVisuals: {fileID: 1089499632}
+  audioController: {fileID: 1336828329}
   damageableLayers:
     serializedVersion: 2
     m_Bits: 8
@@ -220685,6 +220686,78 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1336669068}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1336828327
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1336828330}
+  - component: {fileID: 1336828329}
+  - component: {fileID: 1336828328}
+  m_Layer: 0
+  m_Name: CombatAudio
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1336828328
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1336828327}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e681207c9505a8b4b873e67100d85de4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CombatAudioEventBridge
+  audioController: {fileID: 1336828329}
+  playerStateMachine: {fileID: 88313466}
+  playerMotor: {fileID: 88313464}
+  playerCombat: {fileID: 88313463}
+  playerHealing: {fileID: 88313469}
+  playerResources: {fileID: 88313467}
+  bossBrain: {fileID: 1089499631}
+  bossTreeVisuals: {fileID: 1089499632}
+  bossResources: {fileID: 283820280}
+--- !u!114 &1336828329
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1336828327}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0a32c72bd3740740aa02ddc5db27add, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CombatAudioController
+  audioBank: {fileID: 11400000, guid: 743b99cf95b425642bbf93394b0314cb, type: 2}
+  masterVolume: 1
+  playerVolume: 1
+  bossVolume: 1
+  uiVolume: 1
+  oneShotPoolSize: 16
+--- !u!4 &1336828330
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1336828327}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1339822323
 GameObject:
   m_ObjectHideFlags: 0
@@ -274562,6 +274635,7 @@ MonoBehaviour:
   bossBrain: {fileID: 1089499631}
   bossResources: {fileID: 283820280}
   bossTreeVisuals: {fileID: 1089499632}
+  audioController: {fileID: 1336828329}
   showBossPoiseBar: 1
   startInDebugUiMode: 0
   outcomeDelaySeconds: 0.85
@@ -289107,3 +289181,4 @@ SceneRoots:
   - {fileID: 1374717223}
   - {fileID: 1415919071}
   - {fileID: 1816254342}
+  - {fileID: 1336828330}

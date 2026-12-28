@@ -22,6 +22,7 @@ public class BossContext
     private readonly BossVolatilePool _volatilePool;
     private readonly BossBloomVariantHazards _bloomVariantHazards;
     private readonly Transform[] _bloomSpawnPoints;
+    private readonly CombatAudioController _audioController;
     private bool _isPhase2;
     private bool _isInInterruptibleRecovery;
     private float _activeCooldownMultiplier = 1f;
@@ -105,6 +106,11 @@ public class BossContext
     public Transform[] BloomSpawnPoints
     {
         get { return _bloomSpawnPoints; }
+    }
+
+    public CombatAudioController AudioController
+    {
+        get { return _audioController; }
     }
 
     public float ArenaFloorY
@@ -218,7 +224,8 @@ public class BossContext
         BossBloomFlowerPool bloomFlowers,
         BossVolatilePool volatilePool,
         BossBloomVariantHazards bloomVariantHazards,
-        Transform[] bloomSpawnPoints)
+        Transform[] bloomSpawnPoints,
+        CombatAudioController audioController = null)
     {
         _bossTransform = bossTransform;
         _bossRootTransform = bossRootTransform;
@@ -239,6 +246,7 @@ public class BossContext
         _volatilePool = volatilePool;
         _bloomVariantHazards = bloomVariantHazards;
         _bloomSpawnPoints = bloomSpawnPoints;
+        _audioController = audioController;
     }
 
     public void SetTelegraphVisualEnabled(bool isEnabled)
@@ -342,6 +350,46 @@ public class BossContext
         }
 
         _attackVisuals.TriggerCoreShockwaveBurst(coreWorldPosition, blastRadius, ArenaFloorY);
+    }
+
+    public void PlayAudio(CombatAudioCueId cueId)
+    {
+        if (_audioController != null)
+        {
+            _audioController.PlayCue(cueId);
+        }
+    }
+
+    public void PlayAudioAt(CombatAudioCueId cueId, Vector3 worldPosition)
+    {
+        if (_audioController != null)
+        {
+            _audioController.PlayCueAt(cueId, worldPosition);
+        }
+    }
+
+    public void StartBossAudioLoop(CombatAudioCueId cueId, Vector3 worldPosition)
+    {
+        if (_audioController != null)
+        {
+            _audioController.StartBossLoop(cueId, worldPosition);
+        }
+    }
+
+    public void UpdateBossAudioLoopPosition(Vector3 worldPosition)
+    {
+        if (_audioController != null)
+        {
+            _audioController.UpdateBossLoopPosition(worldPosition);
+        }
+    }
+
+    public void StopBossAudioLoop()
+    {
+        if (_audioController != null)
+        {
+            _audioController.StopBossLoop();
+        }
     }
 
     public bool IsBossCollider(Collider candidateCollider, IDamageable candidateDamageable)

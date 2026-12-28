@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -16,6 +17,7 @@ public class BossBrain : MonoBehaviour
     [SerializeField] private GameObject telegraphVisualRoot;
     [SerializeField] private Material shockwaveMaterial;
     [SerializeField] private BossTreeVisualController treeVisuals;
+    [SerializeField] private CombatAudioController audioController;
 
     [Header("Combat Settings")]
     [SerializeField] private LayerMask damageableLayers = ~0;
@@ -98,6 +100,8 @@ public class BossBrain : MonoBehaviour
     {
         get { return _activeBlueprint; }
     }
+
+    public event Action OnPhase2Triggered;
 
     public BossSelectionWeights SelectionWeights
     {
@@ -476,6 +480,7 @@ public class BossBrain : MonoBehaviour
 
         if (_context != null)
         {
+            _context.StopBossAudioLoop();
             _context.SetInterruptibleRecovery(false);
             _context.SetTelegraphVisualEnabled(false);
             _context.SetShockwaveVisualEnabled(false);
@@ -611,7 +616,8 @@ public class BossBrain : MonoBehaviour
             _bloomFlowerPool,
             _volatilePool,
             _bloomVariantHazards,
-            bloomSpawnPoints
+            bloomSpawnPoints,
+            audioController
         );
 
         _context.SetTelegraphVisualEnabled(false);
@@ -680,6 +686,11 @@ public class BossBrain : MonoBehaviour
         if (_playerHealing == null && playerTransform != null)
         {
             _playerHealing = playerTransform.GetComponent<PlayerHealing>();
+        }
+
+        if (audioController == null)
+        {
+            audioController = FindAnyObjectByType<CombatAudioController>();
         }
     }
 
@@ -1133,6 +1144,11 @@ public class BossBrain : MonoBehaviour
             if (treeVisuals != null)
             {
                 treeVisuals.SetPhase2(true);
+            }
+
+            if (OnPhase2Triggered != null)
+            {
+                OnPhase2Triggered.Invoke();
             }
         }
     }

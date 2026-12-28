@@ -181,6 +181,8 @@ public class FocusLensCommand : IBossCommand
             return;
         }
 
+        context.StopBossAudioLoop();
+
         if (context.AttackRigs != null)
         {
             context.AttackRigs.SetFocusTelegraphVisible(false);
@@ -270,6 +272,8 @@ public class FocusLensCommand : IBossCommand
         Vector3 lockedOrigin = context.CoreWorldPosition;
         Vector3 lockedEnd = ComputeBeamEndPoint(lockedOrigin, context.PlayerTransform, floorY, beamRange);
 
+        context.StartBossAudioLoop(CombatAudioCueId.BossFocusChargeLoop, lockedOrigin);
+
         float trackElapsed = 0f;
         while (trackElapsed < trackingDuration)
         {
@@ -311,6 +315,9 @@ public class FocusLensCommand : IBossCommand
             yield return null;
         }
 
+        context.StopBossAudioLoop();
+        context.PlayAudioAt(CombatAudioCueId.BossFocusLockSnap, lockedOrigin);
+
         float lockElapsed = 0f;
         while (lockElapsed < AimLockDuration)
         {
@@ -334,6 +341,7 @@ public class FocusLensCommand : IBossCommand
         }
 
         BossCombatHitHelper.ClearHitTargets(context);
+        context.PlayAudioAt(CombatAudioCueId.BossFocusBeamFire, lockedOrigin);
         float beamElapsed = 0f;
         Color outerBeamColor = new Color(0.98f, 0.20f, 0.78f, 1f);
         Color coreBeamColor = new Color(0.88f, 0.98f, 1.0f, 1f);
@@ -405,6 +413,7 @@ public class FocusLensCommand : IBossCommand
         }
 
         // 1. Long readable tell: big circular arcane sigil fades in, forms outward, and spins in front of the Core
+        context.StartBossAudioLoop(CombatAudioCueId.BossFocusChargeLoop, coreOrigin);
         float tellDuration = Mathf.Max(MinChasingTellDuration, ChasingTellDuration * context.ActiveWindupMultiplier);
         float tellElapsed = 0f;
 
@@ -450,6 +459,10 @@ public class FocusLensCommand : IBossCommand
         }
 
         // 2. Continuous full-arena laser with fixed angular turn rate (34 deg/sec) while circular sigil stays lit & spinning
+        context.StopBossAudioLoop();
+        context.PlayAudioAt(CombatAudioCueId.BossFocusBeamFire, coreOrigin);
+        context.StartBossAudioLoop(CombatAudioCueId.BossFocusChasingLoop, coreOrigin);
+
         if (rigs != null)
         {
             rigs.SetFocusTelegraphVisible(false);
@@ -519,6 +532,8 @@ public class FocusLensCommand : IBossCommand
 
             yield return null;
         }
+
+        context.StopBossAudioLoop();
 
         if (rigs != null)
         {

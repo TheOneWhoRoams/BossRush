@@ -101,6 +101,11 @@ public class PlayerCombat : MonoBehaviour
         get { return chargeCube; }
     }
 
+    public event Action<PlayerAttackKind> OnMeleeSwingStarted;
+    public event Action<Vector3> OnMeleeHitLanded;
+    public event Action OnRangedChargeStarted;
+    public event Action OnRangedChargeReady;
+    public event Action OnRangedChargeStopped;
     public event Action<Vector3, Vector3> OnRangedShotFired;
 
     private void Awake()
@@ -166,6 +171,11 @@ public class PlayerCombat : MonoBehaviour
         _hitTargets.Clear();
         _chargeTimer = 0f;
         _isCharged = false;
+
+        if (OnRangedChargeStopped != null)
+        {
+            OnRangedChargeStopped.Invoke();
+        }
 
         if (blade != null)
         {
@@ -275,6 +285,11 @@ public class PlayerCombat : MonoBehaviour
 
         yield return new WaitForSeconds(windupDuration);
 
+        if (OnMeleeSwingStarted != null)
+        {
+            OnMeleeSwingStarted.Invoke(attackKind);
+        }
+
         float elapsed = 0f;
         while (elapsed < activeDuration)
         {
@@ -309,6 +324,11 @@ public class PlayerCombat : MonoBehaviour
             chargeCube.localScale = _cubeBaseScale;
             chargeCube.gameObject.SetActive(true);
         }
+
+        if (OnRangedChargeStarted != null)
+        {
+            OnRangedChargeStarted.Invoke();
+        }
     }
 
     private void UpdateRangedCharge()
@@ -339,6 +359,11 @@ public class PlayerCombat : MonoBehaviour
             {
                 chargeCube.localScale = _cubeBaseScale * ChargedCubeScaleMultiplier;
             }
+
+            if (OnRangedChargeReady != null)
+            {
+                OnRangedChargeReady.Invoke();
+            }
         }
     }
 
@@ -352,6 +377,11 @@ public class PlayerCombat : MonoBehaviour
         if (chargeCube != null)
         {
             chargeCube.gameObject.SetActive(false);
+        }
+
+        if (OnRangedChargeStopped != null)
+        {
+            OnRangedChargeStopped.Invoke();
         }
 
         if (_isCharged == true)
@@ -465,6 +495,10 @@ public class PlayerCombat : MonoBehaviour
                         if (applied == true)
                         {
                             _hitTargets.Add(bossTarget);
+                            if (OnMeleeHitLanded != null)
+                            {
+                                OnMeleeHitLanded.Invoke(blade.position);
+                            }
                         }
                     }
 
@@ -481,6 +515,11 @@ public class PlayerCombat : MonoBehaviour
                     {
                         _hitTargets.Add(target);
                         target.TakeDamage(attackDamage);
+
+                        if (OnMeleeHitLanded != null)
+                        {
+                            OnMeleeHitLanded.Invoke(blade.position);
+                        }
 
                         Resources targetResources = col.GetComponentInParent<Resources>();
                         if (targetResources != null && attackPoiseDamage > 0f)

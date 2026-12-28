@@ -103,6 +103,7 @@ public static class GlyphRuptureHelpers
         context.SetOuterRingVisualEnabled(false);
         context.UpdateShockwaveRuneVisual(origin, innerRadius, InitialRuneReveal, 1.0f, 0.0f);
         context.SetShockwaveVisualEnabled(true);
+        context.StartBossAudioLoop(CombatAudioCueId.BossRuneChargeLoop, origin);
 
         float elapsed = 0f;
         while (elapsed < effectiveWindup)
@@ -148,6 +149,8 @@ public static class GlyphRuptureHelpers
             }
         }
 
+        context.StopBossAudioLoop();
+        context.PlayAudioAt(CombatAudioCueId.BossCoreShockwaveBoom, context.CoreWorldPosition);
         context.TriggerCoreShockwaveBurst(context.CoreWorldPosition, innerRadius);
 
         BossCombatHitHelper.ClearHitTargets(context);
@@ -200,6 +203,8 @@ public static class GlyphRuptureHelpers
         {
             telegraphDuration = 0.42f;
         }
+
+        context.StartBossAudioLoop(CombatAudioCueId.BossRuneChargeLoop, origin);
 
         float elapsed = 0f;
         while (elapsed < telegraphDuration)
@@ -254,6 +259,7 @@ public static class GlyphRuptureHelpers
     {
         BossBloomFlowerPool flowerPool = context.BloomFlowers;
         context.SetOuterRingVisualEnabled(true);
+        context.PlayAudioAt(CombatAudioCueId.BossBloomEmerge, origin);
 
         float startEmerge = 0f;
         if (flowersAlreadyEmerging == true)
@@ -293,6 +299,7 @@ public static class GlyphRuptureHelpers
             context.SetShockwaveVisualEnabled(false);
         }
 
+        context.PlayAudioAt(CombatAudioCueId.BossOuterRingBurst, origin);
         BossCombatHitHelper.ClearHitTargets(context);
         BossCombatHitHelper.ApplyAnnularRingHit(
             context,

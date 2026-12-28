@@ -243,6 +243,10 @@ public class BossTreeVisualController : MonoBehaviour
 
     public event Action<bool> OnCoreExposureChanged;
     public event Action OnStaggerRecovered;
+    public event Action<Vector3> OnCoreCritTriggered;
+    public event Action<Vector3> OnBarkRetractedByRanged;
+    public event Action<Vector3> OnTrunkCollapseImpact;
+    public event Action<int, float, Vector3> OnCoreBounceImpact;
 
     private void Awake()
     {
@@ -317,6 +321,17 @@ public class BossTreeVisualController : MonoBehaviour
 
         _isCorePunishWindow = false;
         SetCoreExposed(false);
+
+        if (OnBarkRetractedByRanged != null)
+        {
+            Vector3 corePos = _coreRestWorldPos;
+            if (corePivot != null)
+            {
+                corePos = corePivot.position;
+            }
+            OnBarkRetractedByRanged.Invoke(corePos);
+        }
+
         return true;
     }
 
@@ -382,6 +397,16 @@ public class BossTreeVisualController : MonoBehaviour
         if (_glowController != null)
         {
             _glowController.TriggerCoreCritFlash();
+        }
+
+        if (OnCoreCritTriggered != null)
+        {
+            Vector3 corePos = _coreRestWorldPos;
+            if (corePivot != null)
+            {
+                corePos = corePivot.position;
+            }
+            OnCoreCritTriggered.Invoke(corePos);
         }
     }
 
@@ -510,6 +535,8 @@ public class BossTreeVisualController : MonoBehaviour
         );
 
         _staggerRig = new BossTreeStaggerRig();
+        _staggerRig.OnTrunkCollapseImpact += HandleStaggerTrunkImpact;
+        _staggerRig.OnCoreBounceImpact += HandleStaggerCoreBounceImpact;
 
         _glowController = new BossTreeGlowController();
         _glowController.Initialize();
@@ -819,6 +846,22 @@ public class BossTreeVisualController : MonoBehaviour
         if (_debugOverlay != null)
         {
             _debugOverlay.Draw(this, _bossBrain, playerTransform);
+        }
+    }
+
+    private void HandleStaggerTrunkImpact(Vector3 impactPosition)
+    {
+        if (OnTrunkCollapseImpact != null)
+        {
+            OnTrunkCollapseImpact.Invoke(impactPosition);
+        }
+    }
+
+    private void HandleStaggerCoreBounceImpact(int bounceIndex, float strength, Vector3 impactPosition)
+    {
+        if (OnCoreBounceImpact != null)
+        {
+            OnCoreBounceImpact.Invoke(bounceIndex, strength, impactPosition);
         }
     }
 }

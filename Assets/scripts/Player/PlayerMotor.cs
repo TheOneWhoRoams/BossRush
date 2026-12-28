@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
@@ -76,6 +77,8 @@ public class PlayerMotor : MonoBehaviour
     {
         get { return _rollRecoveryProgress; }
     }
+
+    public event Action OnRollSkidStarted;
 
     private Renderer[] _visualRenderers;
     private MaterialPropertyBlock _staggerPropertyBlock;
@@ -568,6 +571,11 @@ public class PlayerMotor : MonoBehaviour
         {
             _isInRollRecovery = true;
             _rollRecoveryProgress = 0f;
+
+            if (OnRollSkidStarted != null)
+            {
+                OnRollSkidStarted.Invoke();
+            }
 
             float recoveryElapsed = 0f;
             while (recoveryElapsed < recoveryDuration)

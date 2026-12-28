@@ -224,6 +224,8 @@ public class VineLashComboCommand : IBossCommand
             context.SetTelegraphVisualEnabled(true);
         }
 
+        context.PlayAudioAt(CombatAudioCueId.BossVineCoilTelegraph, context.CoreWorldPosition);
+
         float swingDirectionSign = 1f;
         if (endYaw < startYaw)
         {
@@ -262,6 +264,7 @@ public class VineLashComboCommand : IBossCommand
         }
 
         BossCombatHitHelper.ClearHitTargets(context);
+        context.PlayAudioAt(CombatAudioCueId.BossVineWhip, context.CoreWorldPosition);
         float swingElapsed = 0f;
         Color activeColor = new Color(0.88f, 0.03f, 0.04f, 1f);
         while (swingElapsed < LashSwingDuration)

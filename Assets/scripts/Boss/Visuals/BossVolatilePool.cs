@@ -183,7 +183,7 @@ public class BossVolatilePool
             }
             else if (state == VolatileState.Pursuing)
             {
-                StepPursuing(i, dt, player, floorY);
+                StepPursuing(i, dt, player, floorY, context);
             }
             else if (state == VolatileState.Arming)
             {
@@ -248,7 +248,7 @@ public class BossVolatilePool
         }
     }
 
-    private void StepPursuing(int i, float dt, Transform player, float floorY)
+    private void StepPursuing(int i, float dt, Transform player, float floorY, BossContext context)
     {
         if (player == null)
         {
@@ -264,6 +264,10 @@ public class BossVolatilePool
         {
             _states[i] = VolatileState.Arming;
             _timers[i] = 0f;
+            if (context != null)
+            {
+                context.PlayAudioAt(CombatAudioCueId.BossVolatileArmBeep, _positions[i]);
+            }
             return;
         }
 
@@ -321,6 +325,11 @@ public class BossVolatilePool
     private void DetonateVolatile(int i, BossContext context)
     {
         Vector3 blastCenter = _positions[i];
+
+        if (context != null)
+        {
+            context.PlayAudioAt(CombatAudioCueId.BossVolatileExplode, blastCenter);
+        }
 
         if (_orbRoots[i] != null)
         {
