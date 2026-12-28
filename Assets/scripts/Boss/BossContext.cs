@@ -23,6 +23,7 @@ public class BossContext
     private readonly BossBloomVariantHazards _bloomVariantHazards;
     private readonly Transform[] _bloomSpawnPoints;
     private readonly CombatAudioController _audioController;
+    private readonly BossArenaAtmosphereController _atmosphereController;
     private bool _isPhase2;
     private bool _isInInterruptibleRecovery;
     private float _activeCooldownMultiplier = 1f;
@@ -111,6 +112,11 @@ public class BossContext
     public CombatAudioController AudioController
     {
         get { return _audioController; }
+    }
+
+    public BossArenaAtmosphereController AtmosphereController
+    {
+        get { return _atmosphereController; }
     }
 
     public float ArenaFloorY
@@ -225,7 +231,8 @@ public class BossContext
         BossVolatilePool volatilePool,
         BossBloomVariantHazards bloomVariantHazards,
         Transform[] bloomSpawnPoints,
-        CombatAudioController audioController = null)
+        CombatAudioController audioController = null,
+        BossArenaAtmosphereController atmosphereController = null)
     {
         _bossTransform = bossTransform;
         _bossRootTransform = bossRootTransform;
@@ -247,6 +254,7 @@ public class BossContext
         _bloomVariantHazards = bloomVariantHazards;
         _bloomSpawnPoints = bloomSpawnPoints;
         _audioController = audioController;
+        _atmosphereController = atmosphereController;
     }
 
     public void SetTelegraphVisualEnabled(bool isEnabled)
@@ -350,6 +358,14 @@ public class BossContext
         }
 
         _attackVisuals.TriggerCoreShockwaveBurst(coreWorldPosition, blastRadius, ArenaFloorY);
+    }
+
+    public void TriggerArenaBloomFlare(float duration)
+    {
+        if (_atmosphereController != null)
+        {
+            _atmosphereController.TriggerBloomWallFlare(duration);
+        }
     }
 
     public void PlayAudio(CombatAudioCueId cueId)

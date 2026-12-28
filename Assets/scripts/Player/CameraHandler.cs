@@ -34,7 +34,23 @@ public class CameraHandler : MonoBehaviour
     private bool _isAltHeld;
     private bool _isForceCursorUnlocked;
     private bool _isCursorUnlocked;
+    private bool _isCutsceneOverride;
     private readonly RaycastHit[] _wallHitBuffer = new RaycastHit[8];
+
+    public Transform Target
+    {
+        get { return target; }
+    }
+
+    public Vector3 DefaultOffset
+    {
+        get { return cameraOffset; }
+    }
+
+    public float DefaultDistance
+    {
+        get { return distance; }
+    }
 
     private void Awake()
     {
@@ -65,6 +81,7 @@ public class CameraHandler : MonoBehaviour
         _isAltHeld = false;
         _isForceCursorUnlocked = false;
         _isCursorUnlocked = false;
+        _isCutsceneOverride = false;
     }
 
     private void OnDestroy()
@@ -92,6 +109,11 @@ public class CameraHandler : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (_isCutsceneOverride == true)
+        {
+            return;
+        }
+
         if (target == null || _input == null)
         {
             return;
@@ -104,6 +126,31 @@ public class CameraHandler : MonoBehaviour
 
         UpdateAimZoom();
         UpdateCameraPosition();
+    }
+
+    public void SetCutsceneOverride(bool active)
+    {
+        _isCutsceneOverride = active;
+    }
+
+    public void SnapAnglesToTransform(Transform camTransform)
+    {
+        if (camTransform == null)
+        {
+            return;
+        }
+
+        Vector3 euler = camTransform.eulerAngles;
+        float normalizedPitch = euler.x;
+        if (normalizedPitch > 180f)
+        {
+            normalizedPitch = normalizedPitch - 360f;
+        }
+
+        _yaw = euler.y;
+        _pitch = Mathf.Clamp(normalizedPitch, MinPitch, MaxPitch);
+        _currentDistance = distance;
+        _currentOffset = cameraOffset;
     }
 
     public void SetForceCursorUnlocked(bool forceUnlocked)

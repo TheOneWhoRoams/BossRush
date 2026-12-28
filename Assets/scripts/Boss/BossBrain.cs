@@ -18,6 +18,7 @@ public class BossBrain : MonoBehaviour
     [SerializeField] private Material shockwaveMaterial;
     [SerializeField] private BossTreeVisualController treeVisuals;
     [SerializeField] private CombatAudioController audioController;
+    [SerializeField] private BossArenaAtmosphereController atmosphereController;
 
     [Header("Combat Settings")]
     [SerializeField] private LayerMask damageableLayers = ~0;
@@ -617,7 +618,8 @@ public class BossBrain : MonoBehaviour
             _volatilePool,
             _bloomVariantHazards,
             bloomSpawnPoints,
-            audioController
+            audioController,
+            atmosphereController
         );
 
         _context.SetTelegraphVisualEnabled(false);
@@ -691,6 +693,11 @@ public class BossBrain : MonoBehaviour
         if (audioController == null)
         {
             audioController = FindAnyObjectByType<CombatAudioController>();
+        }
+
+        if (atmosphereController == null)
+        {
+            atmosphereController = FindAnyObjectByType<BossArenaAtmosphereController>();
         }
     }
 

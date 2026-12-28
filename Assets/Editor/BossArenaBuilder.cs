@@ -184,6 +184,14 @@ public static class BossArenaBuilder
         // 9. Calibrate Phase 1 Cavern Skylight daylight baseline (Batch 2 adds animated Eclipse transition on top)
         ConfigureBaselineCavernLighting();
 
+        // 10. Build celestial skylight rig (Sun, Moon, Corona), volumetric light shaft, and wire atmosphere + entrance cutscene
+        BossArenaAtmosphereBuilder.BuildSkylightAndAtmosphere(
+            arenaRoot.transform,
+            ArenaDomeHeight,
+            skylightOffsetXZ,
+            layer
+        );
+
         EditorUtility.SetDirty(worldObj);
         EditorSceneManager.MarkSceneDirty(activeScene);
         EditorSceneManager.SaveScene(activeScene);

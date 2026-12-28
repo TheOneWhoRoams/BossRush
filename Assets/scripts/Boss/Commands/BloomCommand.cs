@@ -118,6 +118,7 @@ public class BloomCommand : IBossCommand
 
         // Base Bloom: simultaneous emergence -> volatile spawn -> stow -> recovery
         context.PlayAudioAt(CombatAudioCueId.BossBloomCastAlert, context.CoreWorldPosition);
+        context.TriggerArenaBloomFlare(0.95f);
         context.PlayAudioAt(CombatAudioCueId.BossBloomEmerge, _selectedSockets[0]);
 
         float effectiveWindup = Mathf.Max(MinWindupDuration, _windupDuration * context.ActiveWindupMultiplier);
@@ -177,6 +178,7 @@ public class BloomCommand : IBossCommand
         }
 
         context.PlayAudioAt(CombatAudioCueId.BossBloomCastAlert, context.CoreWorldPosition);
+        context.TriggerArenaBloomFlare(0.95f);
 
         float staggerStep = StaggerDelayBetweenFlowers * context.ActiveWindupMultiplier;
         if (staggerStep < 0.26f)
@@ -264,6 +266,7 @@ public class BloomCommand : IBossCommand
         }
 
         context.PlayAudioAt(CombatAudioCueId.BossBloomCastAlert, context.CoreWorldPosition);
+        context.TriggerArenaBloomFlare(0.95f);
         context.PlayAudioAt(CombatAudioCueId.BossBloomEmerge, _selectedSockets[0]);
 
         float effectiveWindup = Mathf.Max(MinWindupDuration, _windupDuration * context.ActiveWindupMultiplier);
@@ -337,6 +340,7 @@ public class BloomCommand : IBossCommand
 
         // Emerge amber-glowing flowers across inner + outer sockets, then root them as armed proximity mines
         context.PlayAudioAt(CombatAudioCueId.BossBloomCastAlert, context.CoreWorldPosition);
+        context.TriggerArenaBloomFlare(0.95f);
         context.PlayAudioAt(CombatAudioCueId.BossBloomEmerge, _selectedSockets[0]);
 
         float effectiveWindup = Mathf.Max(MinWindupDuration, _windupDuration * context.ActiveWindupMultiplier);

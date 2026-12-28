@@ -39,6 +39,7 @@ public class CombatHudController : MonoBehaviour
 
     private bool _isDebugUiMode;
     private bool _isPaused;
+    private bool _isCutsceneHudHidden;
     private bool _isEncounterEnded;
     private bool _isVictoryOutcome;
     private bool _lastBossPhase2;
@@ -67,6 +68,11 @@ public class CombatHudController : MonoBehaviour
     public bool IsPaused
     {
         get { return _isPaused; }
+    }
+
+    public bool IsCutsceneHudHidden
+    {
+        get { return _isCutsceneHudHidden; }
     }
 
     public bool IsEncounterEnded
@@ -109,6 +115,7 @@ public class CombatHudController : MonoBehaviour
     private void OnDisable()
     {
         UnsubscribeCombatEvents();
+        _isCutsceneHudHidden = false;
 
         if (_isPaused == true)
         {
@@ -134,7 +141,7 @@ public class CombatHudController : MonoBehaviour
 
         HandleHotkeys();
 
-        if (_isEncounterEnded == false && _isPaused == false)
+        if (_isEncounterEnded == false && _isPaused == false && _isCutsceneHudHidden == false)
         {
             _encounterElapsedSeconds = _encounterElapsedSeconds + Time.deltaTime;
         }
@@ -158,6 +165,23 @@ public class CombatHudController : MonoBehaviour
         }
     }
 
+    public void SetCutsceneHudHidden(bool hidden)
+    {
+        _isCutsceneHudHidden = hidden;
+
+        if (_layout != null)
+        {
+            if (_isCutsceneHudHidden == true)
+            {
+                _layout.SetGameplayHudVisible(false);
+            }
+            else
+            {
+                _layout.SetGameplayHudVisible(_isDebugUiMode == false);
+            }
+        }
+    }
+
     public void SetDebugUiMode(bool debugActive)
     {
         _isPreviewOverrideActive = false;
@@ -165,7 +189,8 @@ public class CombatHudController : MonoBehaviour
 
         if (_layout != null)
         {
-            _layout.SetGameplayHudVisible(_isDebugUiMode == false);
+            bool shouldShowHud = _isDebugUiMode == false && _isCutsceneHudHidden == false;
+            _layout.SetGameplayHudVisible(shouldShowHud);
         }
 
         if (legacyDebugMenu != null)
@@ -182,6 +207,11 @@ public class CombatHudController : MonoBehaviour
     public void SetPauseOpen(bool isOpen)
     {
         if (_isEncounterEnded == true)
+        {
+            return;
+        }
+
+        if (isOpen == true && _isCutsceneHudHidden == true)
         {
             return;
         }
@@ -360,6 +390,11 @@ public class CombatHudController : MonoBehaviour
 
     private void HandleHotkeys()
     {
+        if (_isCutsceneHudHidden == true)
+        {
+            return;
+        }
+
         Keyboard keyboard = Keyboard.current;
         if (keyboard == null)
         {
@@ -736,7 +771,7 @@ public class CombatHudController : MonoBehaviour
             return;
         }
 
-        bool isAiming = playerStateMachine.IsShooting == true && _isPaused == false && _isEncounterEnded == false;
+        bool isAiming = playerStateMachine.IsShooting == true && _isPaused == false && _isEncounterEnded == false && _isCutsceneHudHidden == false;
         if (isAiming != _lastAimingVisible)
         {
             _lastAimingVisible = isAiming;
