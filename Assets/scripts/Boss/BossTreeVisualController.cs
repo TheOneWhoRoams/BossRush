@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class BossTreeVisualController : MonoBehaviour
@@ -33,7 +34,7 @@ public class BossTreeVisualController : MonoBehaviour
     [SerializeField] private float phase2BarkBurstRadius = 1.25f;
     [SerializeField] private float phase2UpperHeaveHeight = 0.55f;
     [SerializeField] private float phase2BarkWaveAmplitude = 0.24f;
-    [SerializeField] private float phase2BarkRadiusBonus = 0.24f;
+    [SerializeField] private float phase2BarkRadiusBonus = 0.40f;
     [SerializeField] private Color phase2CoreAccentColor = new Color(0.98f, 0.18f, 0.72f, 1f);
     [SerializeField] private Color phase2BarkGlowColor = new Color(1.0f, 0.20f, 0.62f, 1f);
     [SerializeField] private Color phase1BarkGlowColor = new Color(0.16f, 0.88f, 1.0f, 1f);
@@ -60,6 +61,12 @@ public class BossTreeVisualController : MonoBehaviour
     [SerializeField] private Color coreExposedColor = new Color(0.45f, 0.96f, 1.0f, 1f);
     [SerializeField] private float coreShieldedEmission = 1.8f;
     [SerializeField] private float coreExposedEmission = 4.2f;
+
+    [Header("Core Beacon & Aura Light")]
+    [SerializeField] private float phase2CoreEmissionMultiplier = 1.0f;
+    [SerializeField] private float coreLightDayIntensity = 1.8f;
+    [SerializeField] private float coreLightEclipseIntensity = 15.0f;
+    [SerializeField] private float coreLightRange = 20.0f;
 
     [Header("Stagger Fall & Constrained Ping-Pong Bounce")]
     [SerializeField] private float floorY = 0f;
@@ -89,6 +96,8 @@ public class BossTreeVisualController : MonoBehaviour
     private BossBarkBlastController _barkBlastController;
     private BossDebugOverlay _debugOverlay;
     private BossBrain _bossBrain;
+    private Renderer[] _coreHaloRenderers;
+    private Renderer[] _allCorruptionVeinRenderers;
 
     private bool _isCoreExposed;
     private bool _isCorePunishWindow;
@@ -242,6 +251,7 @@ public class BossTreeVisualController : MonoBehaviour
     }
 
     public event Action<bool> OnCoreExposureChanged;
+    public event Action<bool> OnPhase2StateChanged;
     public event Action OnStaggerRecovered;
     public event Action<Vector3> OnCoreCritTriggered;
     public event Action<Vector3> OnBarkRetractedByRanged;
@@ -254,6 +264,14 @@ public class BossTreeVisualController : MonoBehaviour
         CacheRestTransforms();
         InitializeVisualRigs();
         ApplyCoreColliderState();
+    }
+
+    private void OnDestroy()
+    {
+        if (_glowController != null)
+        {
+            _glowController.Dispose();
+        }
     }
 
     private void Update()
@@ -388,6 +406,14 @@ public class BossTreeVisualController : MonoBehaviour
                     minRootSpeedBias,
                     maxRootSpeedBias
                 );
+            }
+        }
+
+        if (_isPhase2 != wasPhase2)
+        {
+            if (OnPhase2StateChanged != null)
+            {
+                OnPhase2StateChanged.Invoke(_isPhase2);
             }
         }
     }
@@ -556,6 +582,99 @@ public class BossTreeVisualController : MonoBehaviour
         }
 
         _debugOverlay = new BossDebugOverlay();
+        CollectCoreHaloRenderers();
+        CollectAllCorruptionVeinRenderers();
+        if (_glowController != null)
+        {
+            Renderer[] barkGlowRenderers = null;
+            if (_barkOrbitRig != null)
+            {
+                barkGlowRenderers = _barkOrbitRig.BarkGlowRenderers;
+            }
+
+            _glowController.InitializeCoreMaterial(coreEnergyRenderers);
+            _glowController.InitializeCoreHaloMaterial(_coreHaloRenderers);
+            _glowController.InitializeBarkGlowMaterial(barkGlowRenderers);
+            _glowController.InitializeVeinMaterial(_allCorruptionVeinRenderers);
+            _glowController.InitializeCoreAuraLight(corePivot, coreLightDayIntensity, coreLightRange);
+            _glowController.InitializeCoreAuraSpheres(corePivot);
+        }
+    }
+
+    private void CollectCoreHaloRenderers()
+    {
+        if (corePivot == null)
+        {
+            _coreHaloRenderers = new Renderer[0];
+            return;
+        }
+
+        List<Renderer> collected = new List<Renderer>(4);
+        Renderer[] candidates = corePivot.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            Renderer r = candidates[i];
+            if (r == null)
+            {
+                continue;
+            }
+
+            if (r.gameObject.name.StartsWith("CoreCorruptionHalo") == true)
+            {
+                collected.Add(r);
+            }
+        }
+
+        _coreHaloRenderers = collected.ToArray();
+    }
+
+    private void CollectAllCorruptionVeinRenderers()
+    {
+        List<Renderer> collected = new List<Renderer>(64);
+
+        if (_rootGrowthRig != null && _rootGrowthRig.RootVeinRenderers != null)
+        {
+            Renderer[] rootVeins = _rootGrowthRig.RootVeinRenderers;
+            for (int i = 0; i < rootVeins.Length; i++)
+            {
+                if (rootVeins[i] != null)
+                {
+                    collected.Add(rootVeins[i]);
+                }
+            }
+        }
+
+        CollectCorruptionRenderersUnder(trunkAnchor, collected);
+        CollectCorruptionRenderersUnder(upperTrunkPivot, collected);
+
+        _allCorruptionVeinRenderers = collected.ToArray();
+    }
+
+    private void CollectCorruptionRenderersUnder(Transform root, List<Renderer> destination)
+    {
+        if (root == null || destination == null)
+        {
+            return;
+        }
+
+        Renderer[] candidates = root.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            Renderer r = candidates[i];
+            if (r == null)
+            {
+                continue;
+            }
+
+            string objName = r.gameObject.name;
+            bool isCorruptionPart = objName.StartsWith("CorruptionCrack_") == true
+                || objName.StartsWith("CorruptionStreak_") == true
+                || objName.StartsWith("CorruptionPod_") == true;
+            if (isCorruptionPart == true)
+            {
+                destination.Add(r);
+            }
+        }
     }
 
     private void ApplyCoreColliderState()
@@ -806,10 +925,10 @@ public class BossTreeVisualController : MonoBehaviour
             barkGlowRenderers = _barkOrbitRig.BarkGlowRenderers;
         }
 
-        Renderer[] rootVeinRenderers = null;
-        if (_rootGrowthRig != null)
+        Renderer[] veinRenderers = _allCorruptionVeinRenderers;
+        if (veinRenderers == null && _rootGrowthRig != null)
         {
-            rootVeinRenderers = _rootGrowthRig.RootVeinRenderers;
+            veinRenderers = _rootGrowthRig.RootVeinRenderers;
         }
 
         _glowController.UpdateGlows(
@@ -822,17 +941,22 @@ public class BossTreeVisualController : MonoBehaviour
             corePivot,
             _coreRestScale,
             coreEnergyRenderers,
+            _coreHaloRenderers,
             barkGlowRenderers,
-            rootVeinRenderers,
+            veinRenderers,
             coreShieldedColor,
             coreExposedColor,
             phase2CoreAccentColor,
             coreShieldedEmission,
             coreExposedEmission,
+            phase2CoreEmissionMultiplier,
             phase1BarkGlowColor,
             phase2BarkGlowColor,
             phase1RootVeinColor,
-            phase2RootVeinColor
+            phase2RootVeinColor,
+            coreLightDayIntensity,
+            coreLightEclipseIntensity,
+            coreLightRange
         );
     }
 

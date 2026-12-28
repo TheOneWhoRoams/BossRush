@@ -348,6 +348,9 @@ public static class BossTreeVisualsBuilder
             CreatePart(trunkTransform, "CorruptionCrack_" + i.ToString(), PrimitiveType.Cube, pos, euler, new Vector3(0.07f, HashRange(seed + 5, 0.65f, 1.25f), 0.07f), corruptionMagentaMat, layer);
         }
 
+        // 3 asymmetric organic corruption wound clusters embedded into lower trunk bark crevices
+        BossTreeCorruptionVeinBuilder.BuildLowerTrunkCorruptionStreaks(trunkTransform, baseY, corruptionMagentaMat, layer);
+
         // Jagged snapped wood splinters around the severed cut edge
         int splinterCount = 15;
         for (int i = 0; i < splinterCount; i++)
@@ -400,15 +403,20 @@ public static class BossTreeVisualsBuilder
         coreCol.center = Vector3.zero;
         coreCol.radius = 0.72f;
 
-        CreatePart(sphereTransform, "CoreShellA", PrimitiveType.Cube, Vector3.zero, new Vector3(45f, 45f, 0f), new Vector3(0.82f, 0.82f, 0.82f), coreShellMat, layer);
-        CreatePart(sphereTransform, "CoreShellB", PrimitiveType.Cube, Vector3.zero, new Vector3(-35f, 15f, 45f), new Vector3(0.76f, 0.76f, 0.76f), coreShellMat, layer);
+        CreatePart(sphereTransform, "CoreShellA", PrimitiveType.Cube, Vector3.zero, new Vector3(45f, 45f, 0f), new Vector3(0.68f, 0.68f, 0.68f), coreShellMat, layer);
+        CreatePart(sphereTransform, "CoreShellB", PrimitiveType.Cube, Vector3.zero, new Vector3(-35f, 15f, 45f), new Vector3(0.64f, 0.64f, 0.64f), coreShellMat, layer);
 
-        Transform energyA = CreatePart(sphereTransform, "CoreEnergyInner", PrimitiveType.Sphere, Vector3.zero, Vector3.zero, new Vector3(0.92f, 0.92f, 0.92f), coreEnergyMat, layer);
-        Transform energyB = CreatePart(sphereTransform, "CoreEnergyBandX", PrimitiveType.Cube, Vector3.zero, new Vector3(0f, 45f, 0f), new Vector3(1.06f, 0.14f, 1.06f), coreEnergyMat, layer);
-        Transform energyC = CreatePart(sphereTransform, "CoreEnergyBandY", PrimitiveType.Cube, Vector3.zero, new Vector3(45f, 0f, 45f), new Vector3(0.14f, 1.06f, 1.06f), coreEnergyMat, layer);
+        Transform energyA = CreatePart(sphereTransform, "CoreEnergyInner", PrimitiveType.Sphere, Vector3.zero, Vector3.zero, new Vector3(1.06f, 1.06f, 1.06f), coreEnergyMat, layer);
+        Transform energyB = CreatePart(sphereTransform, "CoreEnergyBandX", PrimitiveType.Cube, Vector3.zero, new Vector3(0f, 45f, 0f), new Vector3(1.22f, 0.16f, 1.22f), coreEnergyMat, layer);
+        Transform energyC = CreatePart(sphereTransform, "CoreEnergyBandY", PrimitiveType.Cube, Vector3.zero, new Vector3(45f, 0f, 45f), new Vector3(0.16f, 1.22f, 1.22f), coreEnergyMat, layer);
+        DisableShadows(energyA);
+        DisableShadows(energyB);
+        DisableShadows(energyC);
 
-        CreatePart(sphereTransform, "CoreCorruptionHaloA", PrimitiveType.Cube, Vector3.zero, new Vector3(18f, 22f, 12f), new Vector3(1.14f, 0.08f, 0.18f), corruptionMagentaMat, layer);
-        CreatePart(sphereTransform, "CoreCorruptionHaloB", PrimitiveType.Cube, Vector3.zero, new Vector3(-18f, 112f, -12f), new Vector3(1.14f, 0.08f, 0.18f), corruptionMagentaMat, layer);
+        Transform haloA = CreatePart(sphereTransform, "CoreCorruptionHaloA", PrimitiveType.Cube, Vector3.zero, new Vector3(18f, 22f, 12f), new Vector3(1.34f, 0.10f, 0.20f), corruptionMagentaMat, layer);
+        Transform haloB = CreatePart(sphereTransform, "CoreCorruptionHaloB", PrimitiveType.Cube, Vector3.zero, new Vector3(-18f, 112f, -12f), new Vector3(1.34f, 0.10f, 0.20f), corruptionMagentaMat, layer);
+        DisableShadows(haloA);
+        DisableShadows(haloB);
 
         Renderer[] energyRenderers = new Renderer[3];
         energyRenderers[0] = energyA.GetComponent<Renderer>();
@@ -613,6 +621,9 @@ public static class BossTreeVisualsBuilder
                 CreatePart(pivotCenterTransform, "CorruptionPod_" + i.ToString(), PrimitiveType.Sphere, podPos, Vector3.zero, new Vector3(0.36f, 0.48f, 0.36f), corruptionMagentaMat, layer);
             }
         }
+
+        // 3 asymmetric organic upper corruption wound clusters + select crooked bough streaks
+        BossTreeCorruptionVeinBuilder.BuildUpperTrunkCorruptionStreaks(pivotCenterTransform, upperTrunkHeight, boughCount, corruptionMagentaMat, layer);
 
         Transform canopyRoot = CreateEmptyChild(pivotCenterTransform, "Canopy", new Vector3(0f, upperTrunkHeight + 0.65f, 0f), layer);
 
@@ -1176,6 +1187,9 @@ public static class BossTreeVisualsBuilder
         SetObjectRef(so, "orbitingBarkRing", barkRingRoot);
         SetObjectRef(so, "rootsRoot", rootsTransform);
         SetObjectRef(so, "playerTransform", playerTransform);
+        SetFloatProp(so, "phase2BarkRadiusBonus", 0.40f);
+        SetFloatProp(so, "coreLightEclipseIntensity", 15.0f);
+        SetFloatProp(so, "coreLightRange", 20.0f);
         SetFloatProp(so, "phase2RootWidthMultiplier", 1.15f);
         SetFloatProp(so, "phase2RootHeightMultiplier", 1.22f);
         SetFloatProp(so, "phase2ForkLengthMultiplier", 1.25f);

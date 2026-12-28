@@ -27,6 +27,7 @@ public class BossArenaAtmosphereController : MonoBehaviour
     [SerializeField] private MeshRenderer coronaRingRenderer;
     [SerializeField] private MeshRenderer skylightShaftRenderer;
     [SerializeField] private Transform wallRootsRoot;
+    [SerializeField] private MeshRenderer permanentSigilRenderer;
 
     [Header("Eclipse Choreography")]
     [SerializeField] private float eclipseTransitionDuration = 2.4f;
@@ -34,6 +35,17 @@ public class BossArenaAtmosphereController : MonoBehaviour
     [SerializeField] private Vector3 moonEclipseLocalPosition = new Vector3(0f, -0.35f, 0f);
     [SerializeField] private float coronaDaylightScale = 0.72f;
     [SerializeField] private float coronaEclipseScale = 1.16f;
+
+    [Header("Floor Sigil Breathing")]
+    [SerializeField] private float sigilDayBreathHz = 0.28f;
+    [SerializeField] private float sigilEclipseBreathHz = 0.42f;
+    [SerializeField] private float sigilDayMinEmission = 0.42f;
+    [SerializeField] private float sigilDayMaxEmission = 0.82f;
+    [SerializeField] private float sigilEclipseMinEmission = 0.68f;
+    [SerializeField] private float sigilEclipseMaxEmission = 1.38f;
+    [SerializeField] private float sigilDayRipple = 0.35f;
+    [SerializeField] private float sigilEclipseRipple = 0.58f;
+    [SerializeField] private float sigilBloomPulseBoost = 0.35f;
 
     private float _eclipseProgress;
     private float _targetEclipseProgress;
@@ -76,6 +88,7 @@ public class BossArenaAtmosphereController : MonoBehaviour
     private Material _wallVeinMat;
     private Material _skyboxMat;
     private MeshRenderer[] _wallVeinRenderers;
+    private BossArenaSigilBreather _sigilBreather;
 
     public float EclipseProgress
     {
@@ -88,7 +101,7 @@ public class BossArenaAtmosphereController : MonoBehaviour
         CaptureInitialEnvironment();
         CreateRuntimeMaterials();
         ApplyEclipseState(true);
-        UpdateWallRootPulse(0f);
+        TickArenaSurfacePulses(0f);
     }
 
     private void OnEnable()
@@ -98,9 +111,17 @@ public class BossArenaAtmosphereController : MonoBehaviour
         {
             bossBrain.OnPhase2Triggered += HandlePhase2Triggered;
         }
+        if (treeVisuals != null)
+        {
+            treeVisuals.OnPhase2StateChanged += HandlePhase2StateChanged;
+        }
         if (_skyboxMat != null)
         {
             RenderSettings.skybox = _skyboxMat;
+        }
+        if (_sigilBreather != null)
+        {
+            _sigilBreather.ApplyRuntimeMaterial();
         }
         ApplyEclipseState(true);
     }
@@ -110,6 +131,14 @@ public class BossArenaAtmosphereController : MonoBehaviour
         if (bossBrain != null)
         {
             bossBrain.OnPhase2Triggered -= HandlePhase2Triggered;
+        }
+        if (treeVisuals != null)
+        {
+            treeVisuals.OnPhase2StateChanged -= HandlePhase2StateChanged;
+        }
+        if (_sigilBreather != null)
+        {
+            _sigilBreather.RestoreOriginalMaterial();
         }
         RestoreInitialEnvironment();
     }
@@ -139,19 +168,25 @@ public class BossArenaAtmosphereController : MonoBehaviour
         {
             UpdateCoronaShimmer();
         }
-        UpdateWallRootPulse(dt);
+        TickArenaSurfacePulses(dt);
     }
 
     public void TriggerBloomWallFlare(float duration)
     {
         _bloomFlareDuration = Mathf.Max(0.15f, duration);
         _bloomFlareTimer = _bloomFlareDuration;
-        UpdateWallRootPulse(0f);
+        TickArenaSurfacePulses(0f);
     }
 
     public void TriggerEclipseTransition()
     {
         _targetEclipseProgress = 1f;
+        _isTransitioningEclipse = true;
+    }
+
+    public void TriggerDaylightTransition()
+    {
+        _targetEclipseProgress = 0f;
         _isTransitioningEclipse = true;
     }
 
@@ -169,12 +204,24 @@ public class BossArenaAtmosphereController : MonoBehaviour
             _targetEclipseProgress = 0f;
         }
         ApplyEclipseState(true);
-        UpdateWallRootPulse(0f);
+        TickArenaSurfacePulses(0f);
     }
 
     private void HandlePhase2Triggered()
     {
         TriggerEclipseTransition();
+    }
+
+    private void HandlePhase2StateChanged(bool isPhase2)
+    {
+        if (isPhase2 == true)
+        {
+            TriggerEclipseTransition();
+        }
+        else
+        {
+            TriggerDaylightTransition();
+        }
     }
 
     private void ResolveFallbackReferences()
@@ -202,6 +249,14 @@ public class BossArenaAtmosphereController : MonoBehaviour
         if (wallRootsRoot == null)
         {
             wallRootsRoot = transform.Find("CorruptedWallRoots");
+        }
+        if (permanentSigilRenderer == null)
+        {
+            Transform sigilTransform = transform.Find("PermanentCarvedSigil");
+            if (sigilTransform != null)
+            {
+                permanentSigilRenderer = sigilTransform.GetComponent<MeshRenderer>();
+            }
         }
     }
 
@@ -265,6 +320,11 @@ public class BossArenaAtmosphereController : MonoBehaviour
         _shaftMat = CloneRendererMat(skylightShaftRenderer, ref _origShaftMat);
         InitializeWallVeinMaterial();
         InitializeSkyboxMaterial();
+        if (_sigilBreather == null)
+        {
+            _sigilBreather = new BossArenaSigilBreather();
+        }
+        _sigilBreather.Initialize(permanentSigilRenderer);
         _hasRuntimeMaterials = true;
     }
 
@@ -358,6 +418,11 @@ public class BossArenaAtmosphereController : MonoBehaviour
         DestroyMat(ref _shaftMat);
         DestroyMat(ref _wallVeinMat);
         DestroyMat(ref _skyboxMat);
+        if (_sigilBreather != null)
+        {
+            _sigilBreather.Dispose();
+            _sigilBreather = null;
+        }
     }
 
     private void RestoreRendererMat(MeshRenderer target, Material originalMat)
@@ -399,28 +464,28 @@ public class BossArenaAtmosphereController : MonoBehaviour
         }
         if (_moonMat != null)
         {
-            SetUnlitColor(_moonMat, Color.Lerp(new Color(0.24f, 0.28f, 0.36f, 1f), new Color(0.02f, 0.015f, 0.03f, 1f), eased));
+            SetUnlitColor(_moonMat, Color.Lerp(new Color(0.24f, 0.28f, 0.36f, 1f), new Color(0.015f, 0.010f, 0.022f, 1f), eased));
         }
         if (_coronaMat != null)
         {
-            SetUnlitColor(_coronaMat, new Color(0.92f, 0.14f, 0.52f, 1f) * Mathf.Lerp(0.05f, 4.2f, eased));
+            SetUnlitColor(_coronaMat, new Color(0.95f, 0.14f, 0.50f, 1f) * Mathf.Lerp(0.05f, 4.5f, eased));
         }
         if (_shaftMat != null)
         {
-            Color shaftCol = Color.Lerp(new Color(1.00f, 0.94f, 0.78f, 0.14f), new Color(0.76f, 0.18f, 0.56f, 0.16f), eased);
+            Color shaftCol = Color.Lerp(new Color(1.00f, 0.94f, 0.78f, 0.14f), new Color(0.62f, 0.10f, 0.34f, 0.085f), eased);
             if (_shaftMat.HasProperty(PropColor) == true)
             {
                 _shaftMat.SetColor(PropColor, shaftCol);
             }
             if (_shaftMat.HasProperty(PropIntensity) == true)
             {
-                _shaftMat.SetFloat(PropIntensity, Mathf.Lerp(1.0f, 1.25f, eased));
+                _shaftMat.SetFloat(PropIntensity, Mathf.Lerp(1.0f, 0.90f, eased));
             }
         }
         if (directionalLight != null)
         {
-            directionalLight.color = Color.Lerp(new Color(1.00f, 0.97f, 0.90f, 1f), new Color(0.62f, 0.42f, 0.78f, 1f), eased);
-            directionalLight.intensity = Mathf.Lerp(2.65f, 0.85f, eased);
+            directionalLight.color = Color.Lerp(new Color(1.00f, 0.97f, 0.90f, 1f), new Color(0.70f, 0.46f, 0.84f, 1f), eased);
+            directionalLight.intensity = Mathf.Lerp(2.65f, 0.55f, eased);
         }
         if (forceEnv == true || Mathf.Abs(_eclipseProgress - _lastEnvEclipse) >= EnvUpdateStep)
         {
@@ -432,22 +497,22 @@ public class BossArenaAtmosphereController : MonoBehaviour
     private void ApplyEnvironmentLighting(float eased)
     {
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.46f, 0.54f, 0.66f, 1f), new Color(0.24f, 0.14f, 0.30f, 1f), eased);
-        RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.28f, 0.32f, 0.40f, 1f), new Color(0.16f, 0.08f, 0.18f, 1f), eased);
-        RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.15f, 0.16f, 0.20f, 1f), new Color(0.08f, 0.05f, 0.10f, 1f), eased);
+        RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.46f, 0.54f, 0.66f, 1f), new Color(0.055f, 0.030f, 0.075f, 1f), eased);
+        RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.28f, 0.32f, 0.40f, 1f), new Color(0.032f, 0.018f, 0.042f, 1f), eased);
+        RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.15f, 0.16f, 0.20f, 1f), new Color(0.014f, 0.010f, 0.020f, 1f), eased);
         RenderSettings.ambientIntensity = 1.0f;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogColor = Color.Lerp(new Color(0.14f, 0.17f, 0.24f, 1f), new Color(0.11f, 0.06f, 0.14f, 1f), eased);
-        RenderSettings.fogDensity = Mathf.Lerp(0.0068f, 0.0085f, eased);
+        RenderSettings.fogColor = Color.Lerp(new Color(0.14f, 0.17f, 0.24f, 1f), new Color(0.025f, 0.014f, 0.038f, 1f), eased);
+        RenderSettings.fogDensity = Mathf.Lerp(0.0068f, 0.0072f, eased);
 
         if (_hasProceduralSkybox == true && _skyboxMat != null)
         {
-            _skyboxMat.SetColor(PropSkyTint, Color.Lerp(_initSkyTint, new Color(0.14f, 0.07f, 0.22f, 1f), eased));
-            _skyboxMat.SetFloat(PropExposure, Mathf.Lerp(_initSkyExposure, 0.32f, eased));
+            _skyboxMat.SetColor(PropSkyTint, Color.Lerp(_initSkyTint, new Color(0.06f, 0.025f, 0.09f, 1f), eased));
+            _skyboxMat.SetFloat(PropExposure, Mathf.Lerp(_initSkyExposure, 0.25f, eased));
             if (_skyboxMat.HasProperty(PropGroundColor) == true)
             {
-                _skyboxMat.SetColor(PropGroundColor, Color.Lerp(_initSkyGround, new Color(0.06f, 0.03f, 0.09f, 1f), eased));
+                _skyboxMat.SetColor(PropGroundColor, Color.Lerp(_initSkyGround, new Color(0.02f, 0.01f, 0.035f, 1f), eased));
             }
         }
     }
@@ -460,10 +525,33 @@ public class BossArenaAtmosphereController : MonoBehaviour
         }
         float eased = SmoothStep01(_eclipseProgress);
         float shimmer = 1.0f + (0.09f * Mathf.Sin(Time.time * 3.4f));
-        SetUnlitColor(_coronaMat, new Color(0.92f, 0.14f, 0.52f, 1f) * (Mathf.Lerp(0.05f, 4.2f, eased) * shimmer));
+        SetUnlitColor(_coronaMat, new Color(0.95f, 0.14f, 0.50f, 1f) * (Mathf.Lerp(0.05f, 4.5f, eased) * shimmer));
     }
 
-    private void UpdateWallRootPulse(float dt)
+    private void TickArenaSurfacePulses(float dt)
+    {
+        float flare = EvaluateBloomFlare(dt);
+        UpdateWallRootPulse(dt, flare);
+        if (_sigilBreather != null)
+        {
+            _sigilBreather.Tick(
+                dt,
+                _eclipseProgress,
+                flare,
+                sigilDayBreathHz,
+                sigilEclipseBreathHz,
+                sigilDayMinEmission,
+                sigilDayMaxEmission,
+                sigilEclipseMinEmission,
+                sigilEclipseMaxEmission,
+                sigilDayRipple,
+                sigilEclipseRipple,
+                sigilBloomPulseBoost
+            );
+        }
+    }
+
+    private void UpdateWallRootPulse(float dt, float flare)
     {
         if (_wallVeinMat == null)
         {
@@ -476,15 +564,14 @@ public class BossArenaAtmosphereController : MonoBehaviour
             _veinPulsePhase = _veinPulsePhase - TwoPi;
         }
         float wave = 0.5f + (0.5f * Mathf.Sin(_veinPulsePhase));
-        float baseInt = Mathf.Lerp(Mathf.Lerp(0.22f, 0.44f, wave), Mathf.Lerp(1.95f, 3.05f, wave), eased);
-        Color tint = Color.Lerp(new Color(0.58f, 0.08f, 0.28f, 1f), new Color(0.95f, 0.08f, 0.36f, 1f), eased);
+        float baseInt = Mathf.Lerp(Mathf.Lerp(0.22f, 0.38f, wave), Mathf.Lerp(3.40f, 4.90f, wave), eased);
+        Color tint = Color.Lerp(new Color(0.58f, 0.08f, 0.28f, 1f), new Color(1.00f, 0.10f, 0.40f, 1f), eased);
 
-        float flare = EvaluateBloomFlare(dt);
         float finalInt = baseInt;
         if (flare > 0.001f)
         {
             tint = Color.Lerp(tint, new Color(1.00f, 0.14f, 0.46f, 1f), flare);
-            finalInt = Mathf.Lerp(baseInt, Mathf.Lerp(4.20f, 4.50f, eased), flare);
+            finalInt = Mathf.Lerp(baseInt, Mathf.Lerp(4.20f, 5.80f, eased), flare);
         }
 
         if (_wallVeinMat.HasProperty(PropEmissionColor) == true)

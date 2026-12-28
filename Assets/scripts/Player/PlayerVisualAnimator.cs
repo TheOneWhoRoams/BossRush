@@ -24,15 +24,36 @@ public class PlayerVisualAnimator : MonoBehaviour
 
     [Header("Gait & Motion Tuning")]
     [SerializeField] private float referenceMoveSpeed = 6f;
+#pragma warning disable CS0414
     [SerializeField] private float stepFrequency = 2.6f;
     [SerializeField] private float footStrideLength = 0.34f;
     [SerializeField] private float footLiftHeight = 0.16f;
+#pragma warning restore CS0414
     [SerializeField] private float handSwingLength = 0.24f;
     [SerializeField] private float walkBobAmplitude = 0.055f;
     [SerializeField] private float idleBobAmplitude = 0.03f;
     [SerializeField] private float idleBobFrequency = 1.6f;
+#pragma warning disable CS0414
     [SerializeField] private float moveLeanAngle = 9f;
+#pragma warning restore CS0414
     [SerializeField] private float poseBlendSpeed = 14f;
+
+    [Header("Locomotion Tier Tuning")]
+    [SerializeField] private float walkReferenceSpeed = 2.8f;
+    [SerializeField] private float walkCadenceHz = 1.10f;
+    [SerializeField] private float runCadenceHz = 1.48f;
+    [SerializeField] private float sprintCadenceHz = 1.92f;
+    [SerializeField] private float walkHalfStride = 0.26f;
+    [SerializeField] private float runHalfStride = 0.46f;
+    [SerializeField] private float sprintHalfStride = 0.68f;
+    [SerializeField] private float walkLiftHeight = 0.15f;
+    [SerializeField] private float runLiftHeight = 0.22f;
+    [SerializeField] private float sprintLiftHeight = 0.30f;
+    [SerializeField] private float walkLeanAngle = 6f;
+    [SerializeField] private float runLeanAngle = 13f;
+    [SerializeField] private float sprintLeanAngle = 23f;
+    [SerializeField] private float sprintCrouchDrop = 0.10f;
+    [SerializeField] private float turnBankMaxAngle = 10f;
 
     [Header("Sword & Attack Pose")]
     [SerializeField] private Vector3 swordIdleEuler = new Vector3(-20f, 8f, -88f);
@@ -55,9 +76,7 @@ public class PlayerVisualAnimator : MonoBehaviour
     [SerializeField] private float shotBeamDuration = 0.14f;
     [SerializeField] private float shotBeamThickness = 0.085f;
 
-    private const float SpeedEpsilon = 0.05f;
     private const float LandingSquashDuration = 0.14f;
-    private const float TwoPi = Mathf.PI * 2f;
 
     private CharacterController _controller;
     private PlayerStateMachine _stateMachine;
@@ -72,9 +91,7 @@ public class PlayerVisualAnimator : MonoBehaviour
     private Vector3 _rightFootRestPos;
     private Quaternion _scarfRestRot;
 
-    private float _gaitPhase;
     private float _idleTime;
-    private float _smoothedSpeedNorm;
     private float _healTimer;
     private float _landingSquashTimer;
     private bool _wasAirborne;
@@ -83,6 +100,21 @@ public class PlayerVisualAnimator : MonoBehaviour
     private PlayerRollVisuals _rollVisuals;
     private PlayerMeleeVisuals _meleeVisuals;
     private PlayerMeleeRig _meleeRig;
+    private PlayerLocomotionVisuals _locomotionVisuals;
+    private PlayerLocomotionRig _locomotionRig;
+    private PlayerLocomotionSettings _locomotionSettings;
+
+    public float LocomotionIntensity
+    {
+        get
+        {
+            if (_locomotionVisuals != null)
+            {
+                return _locomotionVisuals.LocomotionIntensity;
+            }
+            return 0f;
+        }
+    }
 
     private void Awake()
     {
@@ -91,55 +123,40 @@ public class PlayerVisualAnimator : MonoBehaviour
         _combat = GetComponent<PlayerCombat>();
         _motor = GetComponent<PlayerMotor>();
 
-        if (weaponPivot == null && _combat != null)
-        {
-            weaponPivot = _combat.WeaponPivot;
-        }
-
-        if (chargeCubeRoot == null && _combat != null)
-        {
-            chargeCubeRoot = _combat.ChargeCubeTransform;
-        }
+        if (weaponPivot == null && _combat != null) { weaponPivot = _combat.WeaponPivot; }
+        if (chargeCubeRoot == null && _combat != null) { chargeCubeRoot = _combat.ChargeCubeTransform; }
 
         CacheRestPoses();
 
         _rangedVisuals = new PlayerRangedVisuals();
-        _rangedVisuals.Initialize(
-            gameObject.name,
-            chargeCubeRoot,
-            chargeCore,
-            chargeOuterRing,
-            chargeReadyHalo,
-            shotBeamMaterial
-        );
+        _rangedVisuals.Initialize(gameObject.name, chargeCubeRoot, chargeCore, chargeOuterRing, chargeReadyHalo, shotBeamMaterial);
 
         _rollVisuals = new PlayerRollVisuals();
         _rollVisuals.Initialize(gameObject.name);
 
         _meleeVisuals = new PlayerMeleeVisuals();
         _meleeVisuals.Initialize(gameObject.name);
+
+        _locomotionVisuals = new PlayerLocomotionVisuals();
+        _locomotionVisuals.Reset(transform);
     }
 
     private void OnEnable()
     {
-        if (_stateMachine != null)
-        {
-            _stateMachine.OnStateChanged += HandleStateChanged;
-        }
+        if (_stateMachine != null) { _stateMachine.OnStateChanged += HandleStateChanged; }
 
         if (_combat != null)
         {
             _combat.OnRangedShotFired += HandleRangedShotFired;
             _combat.OnHeavySlamGroundImpact += HandleHeavySlamGroundImpact;
         }
+
+        if (_locomotionVisuals != null) { _locomotionVisuals.Reset(transform); }
     }
 
     private void OnDisable()
     {
-        if (_stateMachine != null)
-        {
-            _stateMachine.OnStateChanged -= HandleStateChanged;
-        }
+        if (_stateMachine != null) { _stateMachine.OnStateChanged -= HandleStateChanged; }
 
         if (_combat != null)
         {
@@ -147,168 +164,70 @@ public class PlayerVisualAnimator : MonoBehaviour
             _combat.OnHeavySlamGroundImpact -= HandleHeavySlamGroundImpact;
         }
 
-        if (_rangedVisuals != null)
-        {
-            _rangedVisuals.HideShotBeam();
-        }
-
+        if (_rangedVisuals != null) { _rangedVisuals.HideShotBeam(); }
         if (_rollVisuals != null)
         {
             _rollVisuals.HideDust();
             _rollVisuals.EnsureResetFromRoll(visualRoot);
         }
-
-        if (_meleeVisuals != null)
-        {
-            _meleeVisuals.HideAll();
-        }
+        if (_meleeVisuals != null) { _meleeVisuals.HideAll(); }
+        if (_locomotionVisuals != null) { _locomotionVisuals.Reset(transform); }
     }
 
     private void OnDestroy()
     {
-        if (_rangedVisuals != null)
-        {
-            _rangedVisuals.Dispose();
-            _rangedVisuals = null;
-        }
-
-        if (_rollVisuals != null)
-        {
-            _rollVisuals.Dispose();
-            _rollVisuals = null;
-        }
-
-        if (_meleeVisuals != null)
-        {
-            _meleeVisuals.Dispose();
-            _meleeVisuals = null;
-        }
+        if (_rangedVisuals != null) { _rangedVisuals.Dispose(); _rangedVisuals = null; }
+        if (_rollVisuals != null) { _rollVisuals.Dispose(); _rollVisuals = null; }
+        if (_meleeVisuals != null) { _meleeVisuals.Dispose(); _meleeVisuals = null; }
+        _locomotionVisuals = null;
     }
 
     private void LateUpdate()
     {
         float dt = Time.deltaTime;
-        if (_rangedVisuals != null)
-        {
-            _rangedVisuals.UpdateShotBeam(dt, shotBeamDuration, shotBeamThickness);
-        }
+        if (_rangedVisuals != null) { _rangedVisuals.UpdateShotBeam(dt, shotBeamDuration, shotBeamThickness); }
+        if (_rollVisuals != null) { _rollVisuals.TickDust(dt); }
+        if (_meleeVisuals != null) { _meleeVisuals.TickVfx(dt); }
 
-        if (_rollVisuals != null)
-        {
-            _rollVisuals.TickDust(dt);
-        }
-
-        if (_meleeVisuals != null)
-        {
-            _meleeVisuals.TickVfx(dt);
-        }
-
-        if (_stateMachine == null)
-        {
-            return;
-        }
+        if (_stateMachine == null) { return; }
 
         if (_stateMachine.IsDead == true)
         {
-            if (_rollVisuals != null)
-            {
-                _rollVisuals.EnsureResetFromRoll(visualRoot);
-            }
-
-            if (_meleeVisuals != null)
-            {
-                _meleeVisuals.NotifyAttackInactive();
-            }
+            if (_rollVisuals != null) { _rollVisuals.EnsureResetFromRoll(visualRoot); }
+            if (_meleeVisuals != null) { _meleeVisuals.NotifyAttackInactive(); }
+            if (_locomotionVisuals != null) { _locomotionVisuals.NotifyNonLocomotionState(transform, dt); }
             return;
         }
 
         _idleTime = _idleTime + dt;
+        SyncLocomotionSettings();
         UpdateSpeedAndLanding(dt);
 
         PlayerState state = _stateMachine.CurrentState;
+        if (state != PlayerState.Rolling && _rollVisuals != null) { _rollVisuals.EnsureResetFromRoll(visualRoot); }
+        if (state != PlayerState.Attacking && _meleeVisuals != null) { _meleeVisuals.NotifyAttackInactive(); }
 
-        if (state != PlayerState.Rolling && _rollVisuals != null)
-        {
-            _rollVisuals.EnsureResetFromRoll(visualRoot);
-        }
-
-        if (state != PlayerState.Attacking && _meleeVisuals != null)
-        {
-            _meleeVisuals.NotifyAttackInactive();
-        }
-
-        if (state == PlayerState.Rolling)
-        {
-            AnimateRollPose(dt);
-        }
-        else if (state == PlayerState.Staggered)
-        {
-            AnimateStaggerPose(dt);
-        }
-        else if (state == PlayerState.Airborne)
-        {
-            AnimateAirbornePose(dt);
-        }
-        else if (state == PlayerState.Healing)
-        {
-            AnimateHealingPose(dt);
-        }
-        else if (state == PlayerState.Shooting)
-        {
-            AnimateShootingPose(dt);
-        }
-        else if (state == PlayerState.Attacking)
-        {
-            AnimateAttackPose(dt);
-        }
-        else
-        {
-            AnimateLocomotionPose(dt);
-        }
+        if (state == PlayerState.Rolling) { AnimateRollPose(dt); }
+        else if (state == PlayerState.Staggered) { AnimateStaggerPose(dt); }
+        else if (state == PlayerState.Airborne) { AnimateAirbornePose(dt); }
+        else if (state == PlayerState.Healing) { AnimateHealingPose(dt); }
+        else if (state == PlayerState.Shooting) { AnimateShootingPose(dt); }
+        else if (state == PlayerState.Attacking) { AnimateAttackPose(dt); }
+        else { AnimateLocomotionPose(dt); }
 
         UpdateChargeVisuals(dt, state == PlayerState.Shooting);
-        if (state != PlayerState.Rolling)
-        {
-            ApplyLandingSquash(dt);
-        }
+        if (state != PlayerState.Rolling) { ApplyLandingSquash(dt); }
     }
 
     private void CacheRestPoses()
     {
-        if (torsoPivot != null)
-        {
-            _torsoRestPos = torsoPivot.localPosition;
-        }
-
-        if (headPivot != null)
-        {
-            _headRestPos = headPivot.localPosition;
-        }
-
-        if (leftHandPivot != null)
-        {
-            _leftHandRestPos = leftHandPivot.localPosition;
-        }
-
-        if (rightHandPivot != null)
-        {
-            _rightHandRestPos = rightHandPivot.localPosition;
-        }
-
-        if (leftFootPivot != null)
-        {
-            _leftFootRestPos = leftFootPivot.localPosition;
-        }
-
-        if (rightFootPivot != null)
-        {
-            _rightFootRestPos = rightFootPivot.localPosition;
-        }
-
-        if (scarfTailPivot != null)
-        {
-            _scarfRestRot = scarfTailPivot.localRotation;
-        }
+        if (torsoPivot != null) { _torsoRestPos = torsoPivot.localPosition; }
+        if (headPivot != null) { _headRestPos = headPivot.localPosition; }
+        if (leftHandPivot != null) { _leftHandRestPos = leftHandPivot.localPosition; }
+        if (rightHandPivot != null) { _rightHandRestPos = rightHandPivot.localPosition; }
+        if (leftFootPivot != null) { _leftFootRestPos = leftFootPivot.localPosition; }
+        if (rightFootPivot != null) { _rightFootRestPos = rightFootPivot.localPosition; }
+        if (scarfTailPivot != null) { _scarfRestRot = scarfTailPivot.localRotation; }
 
         _meleeRig.PlayerTransform = transform;
         _meleeRig.TorsoPivot = torsoPivot;
@@ -329,20 +248,55 @@ public class PlayerVisualAnimator : MonoBehaviour
         _meleeRig.SwordIdleEuler = swordIdleEuler;
         _meleeRig.AttackHandOffset = attackHandLocalOffset;
         _meleeRig.AttackSnapSpeed = attackSnapSpeed;
+
+        _locomotionRig.TorsoPivot = torsoPivot;
+        _locomotionRig.HeadPivot = headPivot;
+        _locomotionRig.ScarfTailPivot = scarfTailPivot;
+        _locomotionRig.LeftHandPivot = leftHandPivot;
+        _locomotionRig.RightHandPivot = rightHandPivot;
+        _locomotionRig.LeftFootPivot = leftFootPivot;
+        _locomotionRig.RightFootPivot = rightFootPivot;
+        _locomotionRig.TorsoRestPos = _torsoRestPos;
+        _locomotionRig.HeadRestPos = _headRestPos;
+        _locomotionRig.LeftHandRestPos = _leftHandRestPos;
+        _locomotionRig.RightHandRestPos = _rightHandRestPos;
+        _locomotionRig.LeftFootRestPos = _leftFootRestPos;
+        _locomotionRig.RightFootRestPos = _rightFootRestPos;
+        _locomotionRig.ScarfRestRot = _scarfRestRot;
+        _locomotionRig.SwordIdleEuler = swordIdleEuler;
+    }
+
+    private void SyncLocomotionSettings()
+    {
+        _locomotionRig.SwordIdleEuler = swordIdleEuler;
+        _locomotionSettings.WalkSpeed = walkReferenceSpeed;
+        _locomotionSettings.FallbackRunSpeed = referenceMoveSpeed;
+        _locomotionSettings.FallbackSprintSpeed = 9.5f;
+        _locomotionSettings.WalkCadenceHz = walkCadenceHz;
+        _locomotionSettings.RunCadenceHz = runCadenceHz;
+        _locomotionSettings.SprintCadenceHz = sprintCadenceHz;
+        _locomotionSettings.WalkHalfStride = walkHalfStride;
+        _locomotionSettings.RunHalfStride = runHalfStride;
+        _locomotionSettings.SprintHalfStride = sprintHalfStride;
+        _locomotionSettings.WalkLiftHeight = walkLiftHeight;
+        _locomotionSettings.RunLiftHeight = runLiftHeight;
+        _locomotionSettings.SprintLiftHeight = sprintLiftHeight;
+        _locomotionSettings.HandSwingLength = handSwingLength;
+        _locomotionSettings.WalkBobAmplitude = walkBobAmplitude;
+        _locomotionSettings.IdleBobAmplitude = idleBobAmplitude;
+        _locomotionSettings.IdleBobFrequency = idleBobFrequency;
+        _locomotionSettings.WalkLeanAngle = walkLeanAngle;
+        _locomotionSettings.RunLeanAngle = runLeanAngle;
+        _locomotionSettings.SprintLeanAngle = sprintLeanAngle;
+        _locomotionSettings.SprintCrouchDrop = sprintCrouchDrop;
+        _locomotionSettings.TurnBankMaxAngle = turnBankMaxAngle;
+        _locomotionSettings.PoseBlendSpeed = poseBlendSpeed;
     }
 
     private void HandleStateChanged(PlayerState previousState, PlayerState newState)
     {
-        if (newState == PlayerState.Healing)
-        {
-            _healTimer = 0f;
-        }
-
-        if (newState == PlayerState.Shooting && _rangedVisuals != null)
-        {
-            _rangedVisuals.ResetChargeSpin();
-        }
-
+        if (newState == PlayerState.Healing) { _healTimer = 0f; }
+        if (newState == PlayerState.Shooting && _rangedVisuals != null) { _rangedVisuals.ResetChargeSpin(); }
         if (previousState == PlayerState.Airborne && newState != PlayerState.Airborne && newState != PlayerState.Dead)
         {
             _landingSquashTimer = LandingSquashDuration;
@@ -351,49 +305,19 @@ public class PlayerVisualAnimator : MonoBehaviour
 
     private void HandleRangedShotFired(Vector3 startPoint, Vector3 endPoint)
     {
-        if (_rangedVisuals != null)
-        {
-            _rangedVisuals.HandleRangedShotFired(startPoint, endPoint, shotBeamDuration, shotBeamThickness);
-        }
+        if (_rangedVisuals != null) { _rangedVisuals.HandleRangedShotFired(startPoint, endPoint, shotBeamDuration, shotBeamThickness); }
     }
 
     private void HandleHeavySlamGroundImpact(Vector3 worldImpactPos, float chargeRatio)
     {
-        if (_meleeVisuals != null)
-        {
-            _meleeVisuals.SpawnGroundImpact(worldImpactPos, chargeRatio);
-        }
+        if (_meleeVisuals != null) { _meleeVisuals.SpawnGroundImpact(worldImpactPos, chargeRatio); }
     }
 
     private void UpdateSpeedAndLanding(float dt)
     {
-        Vector3 velocity = _controller.velocity;
-        Vector3 horizontalVelocity = new Vector3(velocity.x, 0f, velocity.z);
-        float horizontalSpeed = horizontalVelocity.magnitude;
-
-        float denom = referenceMoveSpeed;
-        if (denom < 0.1f)
+        if (_locomotionVisuals != null)
         {
-            denom = 6f;
-        }
-
-        float targetNorm = Mathf.Clamp01(horizontalSpeed / denom);
-        if (horizontalSpeed < SpeedEpsilon)
-        {
-            targetNorm = 0f;
-        }
-
-        float blendRate = 10f * dt;
-        _smoothedSpeedNorm = Mathf.Lerp(_smoothedSpeedNorm, targetNorm, Mathf.Clamp01(blendRate));
-
-        if (_smoothedSpeedNorm > 0.02f)
-        {
-            float freq = stepFrequency * Mathf.Lerp(0.65f, 1.15f, _smoothedSpeedNorm);
-            _gaitPhase = _gaitPhase + (dt * freq * TwoPi);
-            if (_gaitPhase > TwoPi)
-            {
-                _gaitPhase = _gaitPhase - TwoPi;
-            }
+            _locomotionVisuals.UpdateLocomotionState(dt, _controller, _stateMachine, _motor, transform, ref _locomotionSettings);
         }
 
         bool isAirborneNow = _stateMachine.CurrentState == PlayerState.Airborne;
@@ -406,124 +330,30 @@ public class PlayerVisualAnimator : MonoBehaviour
 
     private void AnimateLocomotionPose(float dt)
     {
-        float blend = Mathf.Clamp01(poseBlendSpeed * dt);
-        float speedN = _smoothedSpeedNorm;
+        if (_locomotionVisuals == null) { return; }
 
-        float idleBob = Mathf.Sin(_idleTime * idleBobFrequency * TwoPi) * idleBobAmplitude;
-        float walkBob = Mathf.Abs(Mathf.Sin(_gaitPhase)) * walkBobAmplitude * speedN;
-        float combinedBob = Mathf.Lerp(idleBob, walkBob, speedN);
-
-        float torsoRoll = Mathf.Sin(_gaitPhase) * 3.5f * speedN;
-        float torsoLean = moveLeanAngle * speedN;
-        float torsoYaw = Mathf.Sin(_gaitPhase) * 6f * speedN;
-
-        SetPivotTarget(
-            torsoPivot,
-            _torsoRestPos + new Vector3(0f, combinedBob, 0f),
-            Quaternion.Euler(torsoLean, torsoYaw, torsoRoll),
-            blend
-        );
-
-        float headBob = Mathf.Sin((_idleTime * idleBobFrequency * TwoPi) - 0.5f) * (idleBobAmplitude * 1.15f);
-        float headWalkBob = Mathf.Abs(Mathf.Sin(_gaitPhase - 0.35f)) * (walkBobAmplitude * 0.9f) * speedN;
-        float headOffsetY = Mathf.Lerp(headBob, headWalkBob, speedN);
-
-        SetPivotTarget(
-            headPivot,
-            _headRestPos + new Vector3(0f, headOffsetY, 0.03f * speedN),
-            Quaternion.Euler(torsoLean * 0.35f, -torsoYaw * 0.3f, -torsoRoll * 0.5f),
-            blend
-        );
-
-        AnimateScarf(dt, speedN);
-        AnimateFeetLocomotion(blend, speedN);
-
-        float handSin = Mathf.Sin(_gaitPhase);
-        float idleHandFloat = Mathf.Sin((_idleTime * idleBobFrequency * TwoPi) - 0.8f) * 0.035f;
-
-        Vector3 leftHandOffset = new Vector3(
-            0f,
-            idleHandFloat + (Mathf.Abs(handSin) * 0.04f * speedN),
-            handSin * handSwingLength * speedN
-        );
-        Quaternion leftHandRot = Quaternion.Euler(-handSin * 26f * speedN, 0f, 0f);
-        SetPivotTarget(leftHandPivot, _leftHandRestPos + leftHandOffset, leftHandRot, blend);
-
-        if (_stateMachine.CurrentState != PlayerState.Attacking)
-        {
-            Vector3 rightHandOffset = new Vector3(
-                0f,
-                idleHandFloat + (Mathf.Abs(handSin) * 0.03f * speedN),
-                -handSin * (handSwingLength * 0.7f) * speedN
-            );
-            Quaternion rightHandRot = Quaternion.Euler(
-                swordIdleEuler.x + (handSin * 14f * speedN),
-                swordIdleEuler.y,
-                swordIdleEuler.z
-            );
-            SetPivotTarget(rightHandPivot, _rightHandRestPos + rightHandOffset, rightHandRot, blend);
-        }
+        bool suppressRightHand = _stateMachine.CurrentState == PlayerState.Attacking;
+        _locomotionVisuals.AnimateLocomotionPose(dt, _idleTime, suppressRightHand, ref _locomotionRig, ref _locomotionSettings);
     }
 
-    private void AnimateFeetLocomotion(float blend, float speedN)
+    private void AnimateFeetLocomotion(float blend, float intensityScale)
     {
-        float leftSin = Mathf.Sin(_gaitPhase);
-        float rightSin = Mathf.Sin(_gaitPhase + Mathf.PI);
+        if (_locomotionVisuals == null) { return; }
 
-        float leftLift = Mathf.Max(0f, Mathf.Cos(_gaitPhase)) * footLiftHeight * speedN;
-        float rightLift = Mathf.Max(0f, Mathf.Cos(_gaitPhase + Mathf.PI)) * footLiftHeight * speedN;
-
-        Vector3 leftFootTarget = _leftFootRestPos + new Vector3(0f, leftLift, -leftSin * footStrideLength * speedN);
-        Vector3 rightFootTarget = _rightFootRestPos + new Vector3(0f, rightLift, -rightSin * footStrideLength * speedN);
-
-        Quaternion leftFootRot = Quaternion.Euler(leftSin * 24f * speedN, 0f, 0f);
-        Quaternion rightFootRot = Quaternion.Euler(rightSin * 24f * speedN, 0f, 0f);
-
-        SetPivotTarget(leftFootPivot, leftFootTarget, leftFootRot, blend);
-        SetPivotTarget(rightFootPivot, rightFootTarget, rightFootRot, blend);
+        _locomotionVisuals.AnimateFeetLocomotion(blend, intensityScale, ref _locomotionRig, ref _locomotionSettings);
     }
 
     private void AnimateAirbornePose(float dt)
     {
         float blend = Mathf.Clamp01(poseBlendSpeed * dt);
-        float velY = _controller.velocity.y;
-        float riseFactor = Mathf.Clamp(velY / 8f, -1f, 1f);
+        float riseFactor = Mathf.Clamp(_controller.velocity.y / 8f, -1f, 1f);
 
-        SetPivotTarget(
-            torsoPivot,
-            _torsoRestPos + new Vector3(0f, 0.05f * riseFactor, 0f),
-            Quaternion.Euler(-8f * riseFactor, 0f, 0f),
-            blend
-        );
-
-        SetPivotTarget(
-            headPivot,
-            _headRestPos + new Vector3(0f, 0.07f * riseFactor, 0f),
-            Quaternion.Euler(-6f * riseFactor, 0f, 0f),
-            blend
-        );
-
+        SetPivotTarget(torsoPivot, _torsoRestPos + new Vector3(0f, 0.05f * riseFactor, 0f), Quaternion.Euler(-8f * riseFactor, 0f, 0f), blend);
+        SetPivotTarget(headPivot, _headRestPos + new Vector3(0f, 0.07f * riseFactor, 0f), Quaternion.Euler(-6f * riseFactor, 0f, 0f), blend);
         AnimateScarf(dt, 1f);
-
-        SetPivotTarget(
-            leftFootPivot,
-            _leftFootRestPos + new Vector3(0f, 0.16f, -0.10f),
-            Quaternion.Euler(28f, 0f, 0f),
-            blend
-        );
-        SetPivotTarget(
-            rightFootPivot,
-            _rightFootRestPos + new Vector3(0f, 0.10f, 0.14f),
-            Quaternion.Euler(-18f, 0f, 0f),
-            blend
-        );
-
-        SetPivotTarget(
-            leftHandPivot,
-            _leftHandRestPos + new Vector3(-0.08f, 0.22f, 0.06f),
-            Quaternion.Euler(-35f, 0f, 18f),
-            blend
-        );
+        SetPivotTarget(leftFootPivot, _leftFootRestPos + new Vector3(0f, 0.16f, -0.10f), Quaternion.Euler(28f, 0f, 0f), blend);
+        SetPivotTarget(rightFootPivot, _rightFootRestPos + new Vector3(0f, 0.10f, 0.14f), Quaternion.Euler(-18f, 0f, 0f), blend);
+        SetPivotTarget(leftHandPivot, _leftHandRestPos + new Vector3(-0.08f, 0.22f, 0.06f), Quaternion.Euler(-35f, 0f, 18f), blend);
 
         if (_stateMachine.CurrentState != PlayerState.Attacking)
         {
@@ -541,23 +371,10 @@ public class PlayerVisualAnimator : MonoBehaviour
         if (_rollVisuals != null)
         {
             _rollVisuals.Animate(
-                dt,
-                _motor,
-                transform,
-                visualRoot,
-                torsoPivot,
-                headPivot,
-                leftFootPivot,
-                rightFootPivot,
-                leftHandPivot,
-                rightHandPivot,
-                _torsoRestPos,
-                _headRestPos,
-                _leftFootRestPos,
-                _rightFootRestPos,
-                _leftHandRestPos,
-                _rightHandRestPos,
-                swordIdleEuler
+                dt, _motor, transform, visualRoot, torsoPivot, headPivot,
+                leftFootPivot, rightFootPivot, leftHandPivot, rightHandPivot,
+                _torsoRestPos, _headRestPos, _leftFootRestPos, _rightFootRestPos,
+                _leftHandRestPos, _rightHandRestPos, swordIdleEuler
             );
         }
 
@@ -585,7 +402,6 @@ public class PlayerVisualAnimator : MonoBehaviour
 
         float raiseDuration = 0.32f;
         float lowerStart = Mathf.Max(healDrinkPeakTime + 0.35f, healAnimationDuration - 0.35f);
-
         float drinkWeight = 0f;
         if (_healTimer < raiseDuration)
         {
@@ -598,33 +414,20 @@ public class PlayerVisualAnimator : MonoBehaviour
         else
         {
             float lowerDuration = Mathf.Max(0.1f, healAnimationDuration - lowerStart);
-            float t = Mathf.Clamp01((_healTimer - lowerStart) / lowerDuration);
-            drinkWeight = 1f - Mathf.SmoothStep(0f, 1f, t);
+            drinkWeight = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_healTimer - lowerStart) / lowerDuration));
         }
 
         float gulpBob = Mathf.Sin(_healTimer * 10f) * 0.02f * drinkWeight;
 
-        AnimateFeetLocomotion(blend, _smoothedSpeedNorm * 0.65f);
-        AnimateScarf(dt, _smoothedSpeedNorm * 0.5f);
+        AnimateFeetLocomotion(blend, 0.85f);
+        AnimateScarf(dt, LocomotionIntensity * 0.65f);
 
-        SetPivotTarget(
-            torsoPivot,
-            _torsoRestPos + new Vector3(0f, gulpBob * 0.5f, 0f),
-            Quaternion.Euler(-6f * drinkWeight, 0f, 0f),
-            blend
-        );
-
-        SetPivotTarget(
-            headPivot,
-            _headRestPos + new Vector3(0f, 0.02f * drinkWeight, -0.04f * drinkWeight),
-            Quaternion.Euler(-18f * drinkWeight, 0f, 0f),
-            blend
-        );
+        SetPivotTarget(torsoPivot, _torsoRestPos + new Vector3(0f, gulpBob * 0.5f, 0f), Quaternion.Euler(-6f * drinkWeight, 0f, 0f), blend);
+        SetPivotTarget(headPivot, _headRestPos + new Vector3(0f, 0.02f * drinkWeight, -0.04f * drinkWeight), Quaternion.Euler(-18f * drinkWeight, 0f, 0f), blend);
 
         Vector3 targetLeftPos = Vector3.Lerp(_leftHandRestPos, healHandLocalPos, drinkWeight);
         targetLeftPos.y = targetLeftPos.y + gulpBob;
-        Quaternion targetLeftRot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(healHandDrinkEuler), drinkWeight);
-        SetPivotTarget(leftHandPivot, targetLeftPos, targetLeftRot, blend);
+        SetPivotTarget(leftHandPivot, targetLeftPos, Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(healHandDrinkEuler), drinkWeight), blend);
 
         SetPivotTarget(
             rightHandPivot,
@@ -638,8 +441,8 @@ public class PlayerVisualAnimator : MonoBehaviour
     {
         float blend = Mathf.Clamp01(16f * dt);
 
-        AnimateFeetLocomotion(blend, _smoothedSpeedNorm * 0.6f);
-        AnimateScarf(dt, 0.4f + (_smoothedSpeedNorm * 0.5f));
+        AnimateFeetLocomotion(blend, 0.80f);
+        AnimateScarf(dt, 0.35f + (LocomotionIntensity * 0.55f));
 
         float chargeProgress = 0f;
         bool isCharged = false;
@@ -650,42 +453,17 @@ public class PlayerVisualAnimator : MonoBehaviour
         }
 
         float recoilJitter = 0f;
-        if (isCharged == true)
-        {
-            recoilJitter = Mathf.Sin(_idleTime * 28f) * 0.012f;
-        }
+        if (isCharged == true) { recoilJitter = Mathf.Sin(_idleTime * 28f) * 0.012f; }
 
-        SetPivotTarget(
-            torsoPivot,
-            _torsoRestPos + new Vector3(0f, 0.02f, 0f),
-            Quaternion.Euler(4f, 18f, 0f),
-            blend
-        );
-
-        SetPivotTarget(
-            headPivot,
-            _headRestPos + new Vector3(0f, 0.01f, 0.02f),
-            Quaternion.Euler(2f, 0f, 0f),
-            blend
-        );
-
-        Vector3 aimHandTarget = aimLeftHandPos + new Vector3(recoilJitter, recoilJitter, -0.05f * chargeProgress);
-        SetPivotTarget(leftHandPivot, aimHandTarget, Quaternion.Euler(0f, 0f, 0f), blend);
-
-        SetPivotTarget(
-            rightHandPivot,
-            aimRightHandPos,
-            Quaternion.Euler(swordIdleEuler.x - 10f, swordIdleEuler.y + 18f, swordIdleEuler.z - 8f),
-            blend
-        );
+        SetPivotTarget(torsoPivot, _torsoRestPos + new Vector3(0f, 0.02f, 0f), Quaternion.Euler(4f, 18f, 0f), blend);
+        SetPivotTarget(headPivot, _headRestPos + new Vector3(0f, 0.01f, 0.02f), Quaternion.Euler(2f, 0f, 0f), blend);
+        SetPivotTarget(leftHandPivot, aimLeftHandPos + new Vector3(recoilJitter, recoilJitter, -0.05f * chargeProgress), Quaternion.identity, blend);
+        SetPivotTarget(rightHandPivot, aimRightHandPos, Quaternion.Euler(swordIdleEuler.x - 10f, swordIdleEuler.y + 18f, swordIdleEuler.z - 8f), blend);
     }
 
     private void AnimateAttackPose(float dt)
     {
-        if (_meleeVisuals == null)
-        {
-            return;
-        }
+        if (_meleeVisuals == null) { return; }
 
         _meleeRig.SwordIdleEuler = swordIdleEuler;
         _meleeRig.AttackHandOffset = attackHandLocalOffset;
@@ -695,25 +473,14 @@ public class PlayerVisualAnimator : MonoBehaviour
 
     private void AnimateScarf(float dt, float intensity)
     {
-        if (scarfTailPivot == null)
-        {
-            return;
-        }
+        if (_locomotionVisuals == null) { return; }
 
-        float flutterFreq = Mathf.Lerp(2.2f, 9.0f, intensity);
-        float flutterPitch = Mathf.Lerp(4f, 26f, intensity) + (Mathf.Sin(_idleTime * flutterFreq * TwoPi) * Mathf.Lerp(3f, 10f, intensity));
-        float flutterYaw = Mathf.Sin((_idleTime * flutterFreq * 0.7f) * TwoPi) * Mathf.Lerp(4f, 12f, intensity);
-        Quaternion targetRot = _scarfRestRot * Quaternion.Euler(flutterPitch, flutterYaw, 0f);
-
-        scarfTailPivot.localRotation = Quaternion.Slerp(scarfTailPivot.localRotation, targetRot, Mathf.Clamp01(12f * dt));
+        _locomotionVisuals.AnimateScarf(dt, _idleTime, intensity, ref _locomotionRig);
     }
 
     private void UpdateChargeVisuals(float dt, bool isShooting)
     {
-        if (_rangedVisuals == null)
-        {
-            return;
-        }
+        if (_rangedVisuals == null) { return; }
 
         float progress = 0f;
         bool isCharged = false;
@@ -724,54 +491,34 @@ public class PlayerVisualAnimator : MonoBehaviour
         }
 
         _rangedVisuals.UpdateChargeVisuals(
-            dt,
-            _idleTime,
-            isShooting,
-            progress,
-            isCharged,
-            leftHandPivot,
-            chargeHandOffset,
-            chargingStartColor,
-            chargingEndColor,
-            chargedReadyColor
+            dt, _idleTime, isShooting, progress, isCharged,
+            leftHandPivot, chargeHandOffset, chargingStartColor, chargingEndColor, chargedReadyColor
         );
     }
 
     private void ApplyLandingSquash(float dt)
     {
-        if (visualRoot == null)
-        {
-            return;
-        }
+        if (visualRoot == null) { return; }
 
         if (_landingSquashTimer > 0f)
         {
             _landingSquashTimer = _landingSquashTimer - dt;
-            if (_landingSquashTimer < 0f)
-            {
-                _landingSquashTimer = 0f;
-            }
+            if (_landingSquashTimer < 0f) { _landingSquashTimer = 0f; }
 
             float t = _landingSquashTimer / LandingSquashDuration;
             float squashY = Mathf.Lerp(1f, 0.84f, t);
             float stretchXZ = Mathf.Lerp(1f, 1.12f, t);
             visualRoot.localScale = new Vector3(stretchXZ, squashY, stretchXZ);
         }
-        else
+        else if (visualRoot.localScale != Vector3.one)
         {
-            if (visualRoot.localScale != Vector3.one)
-            {
-                visualRoot.localScale = Vector3.one;
-            }
+            visualRoot.localScale = Vector3.one;
         }
     }
 
     private void SetPivotTarget(Transform pivot, Vector3 targetLocalPos, Quaternion targetLocalRot, float blend)
     {
-        if (pivot == null)
-        {
-            return;
-        }
+        if (pivot == null) { return; }
 
         pivot.localPosition = Vector3.Lerp(pivot.localPosition, targetLocalPos, blend);
         pivot.localRotation = Quaternion.Slerp(pivot.localRotation, targetLocalRot, blend);

@@ -17,6 +17,8 @@ Shader "BossRush/BossFloorRuneShockwave"
         _SlabWorldRadius ("World Slab Radius", Float) = 22.5
         _UseSlabMask ("Use World Slab Fragment Mask", Range(0.0, 1.0)) = 0.0
         _ActiveBlastFraction ("Active Blast Fraction (Target / Slab)", Range(0.05, 1.0)) = 1.0
+        _AmbientBreathPhase ("Ambient Breath Phase", Float) = 0.0
+        _AmbientBreathRipple ("Ambient Breath Ripple Strength", Range(0.0, 1.0)) = 0.0
     }
 
     SubShader
@@ -77,6 +79,8 @@ Shader "BossRush/BossFloorRuneShockwave"
                 float _SlabWorldRadius;
                 float _UseSlabMask;
                 float _ActiveBlastFraction;
+                float _AmbientBreathPhase;
+                float _AmbientBreathRipple;
             CBUFFER_END
 
             Varyings vert(Attributes IN)
@@ -142,21 +146,31 @@ Shader "BossRush/BossFloorRuneShockwave"
                 // World-space shattered stone slab mask: runes & containment ring break cleanly across cracks & central crater
                 float stonePresence = 1.0;
                 float fractureEdgeEnergy = 0.0;
+                float fractureEdgeMask = 0.0;
                 if (_UseSlabMask > 0.5)
                 {
                     float invDiam = 1.0 / max(1.0, _SlabWorldRadius * 2.0);
                     float2 slabUv = ((IN.positionWS.xz - _SlabCenterXZ.xy) * invDiam) + 0.5;
                     half2 slabSample = SAMPLE_TEXTURE2D(_SlabMaskTex, sampler_SlabMaskTex, slabUv).rg;
                     stonePresence = slabSample.r;
+                    fractureEdgeMask = slabSample.g * litMask * withinBlast;
                     // Subtle arcane fissure edge glint along shattered stone edges when actively lit inside the blast zone
-                    fractureEdgeEnergy = slabSample.g * litMask * withinBlast * saturate((_EmissionBoost - 0.65) * 0.45) * 0.35;
+                    fractureEdgeEnergy = fractureEdgeMask * saturate((_EmissionBoost - 0.65) * 0.45) * 0.35;
+                }
+
+                float breathMod = 1.0;
+                if (_AmbientBreathRipple > 0.001)
+                {
+                    float breathWave = 0.5 + (0.5 * sin((radialDist * 7.5) - _AmbientBreathPhase));
+                    breathMod = lerp(1.0 - (_AmbientBreathRipple * 0.45), 1.0 + (_AmbientBreathRipple * 0.55), breathWave);
+                    fractureEdgeEnergy = fractureEdgeEnergy + (fractureEdgeMask * _AmbientBreathRipple * breathWave * 0.18);
                 }
 
                 groovePresence = groovePresence * stonePresence;
                 strokePresence = saturate((strokePresence * stonePresence) + fractureEdgeEnergy);
 
                 half3 glowingColor = lerp(spatialColor, half3(1.0, 0.82, 0.75), (_FlashAmount * 0.38) + (frontierSpark * 0.22));
-                half3 emissiveRgb = glowingColor * (_EmissionBoost + impactBoost + (frontierSpark * 1.15));
+                half3 emissiveRgb = glowingColor * ((_EmissionBoost * breathMod) + impactBoost + (frontierSpark * 1.15));
 
                 float combinedAlpha = saturate(max(groovePresence, strokePresence * (1.0 + _FlashAmount * 0.35))) * _FadeAlpha;
                 half3 finalRgb = lerp(_GrooveColor.rgb, emissiveRgb, saturate(strokePresence * 1.45));

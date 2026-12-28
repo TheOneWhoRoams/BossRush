@@ -78,6 +78,16 @@ public class PlayerMotor : MonoBehaviour
         get { return _rollRecoveryProgress; }
     }
 
+    public float MoveSpeed
+    {
+        get { return moveSpeed; }
+    }
+
+    public float SprintSpeed
+    {
+        get { return sprintSpeed; }
+    }
+
     public event Action OnRollSkidStarted;
 
     private Renderer[] _visualRenderers;
