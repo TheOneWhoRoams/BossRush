@@ -13,7 +13,13 @@ public class CameraHandler : MonoBehaviour
     [SerializeField] private float aimDistance = 3f;
     [SerializeField] private float aimLerpSpeed = 10f;
 
-    private const float MinPitch = -25f;
+    [Header("Wall Collision")]
+    [SerializeField] private LayerMask cameraCollisionLayers = ~0;
+    [SerializeField] private float cameraCollisionRadius = 0.35f;
+    [SerializeField] private float cameraWallPadding = 0.25f;
+    [SerializeField] private float minCameraDistance = 1.25f;
+
+    private const float MinPitch = -42f;
     private const float MaxPitch = 65f;
 
     private float _yaw;
@@ -28,6 +34,7 @@ public class CameraHandler : MonoBehaviour
     private bool _isAltHeld;
     private bool _isForceCursorUnlocked;
     private bool _isCursorUnlocked;
+    private readonly RaycastHit[] _wallHitBuffer = new RaycastHit[8];
 
     private void Awake()
     {
@@ -197,8 +204,60 @@ public class CameraHandler : MonoBehaviour
         // Full rotation gives the camera's look direction; stepping backwards places the camera behind the focus point
         Quaternion fullRotation = Quaternion.Euler(_pitch, _yaw, 0f);
         Vector3 lookDirection = fullRotation * Vector3.forward;
+        float resolvedDistance = ResolveWallClippedDistance(focusPoint, -lookDirection, _currentDistance);
 
-        transform.position = focusPoint - (lookDirection * _currentDistance);
+        transform.position = focusPoint - (lookDirection * resolvedDistance);
         transform.LookAt(focusPoint);
+    }
+
+    private float ResolveWallClippedDistance(Vector3 focusPoint, Vector3 backwardDirection, float desiredDistance)
+    {
+        if (desiredDistance <= minCameraDistance)
+        {
+            return desiredDistance;
+        }
+
+        int hitCount = Physics.SphereCastNonAlloc(
+            focusPoint,
+            cameraCollisionRadius,
+            backwardDirection,
+            _wallHitBuffer,
+            desiredDistance,
+            cameraCollisionLayers,
+            QueryTriggerInteraction.Ignore
+        );
+
+        float closestDistance = desiredDistance;
+        for (int i = 0; i < hitCount; i++)
+        {
+            RaycastHit hit = _wallHitBuffer[i];
+            if (hit.collider == null)
+            {
+                continue;
+            }
+
+            if (target != null && hit.collider.transform.root == target.root)
+            {
+                continue;
+            }
+
+            if (hit.collider.GetComponentInParent<BossBrain>() != null)
+            {
+                continue;
+            }
+
+            float safeDistance = hit.distance - cameraWallPadding;
+            if (safeDistance < closestDistance)
+            {
+                closestDistance = safeDistance;
+            }
+        }
+
+        if (closestDistance < minCameraDistance)
+        {
+            closestDistance = minCameraDistance;
+        }
+
+        return closestDistance;
     }
 }

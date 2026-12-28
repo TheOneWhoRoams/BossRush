@@ -4,7 +4,7 @@ public static class BossFloorRuneTextureGenerator
 {
     public const float OuterSealNormalizedRadius = 0.96f;
 
-    public static Texture2D Generate(int resolution)
+    public static Texture2D Generate(int resolution, bool makeNoLongerReadable = true)
     {
         int size = resolution;
         if (size < 256)
@@ -68,7 +68,7 @@ public static class BossFloorRuneTextureGenerator
         tex.filterMode = FilterMode.Bilinear;
         tex.anisoLevel = 4;
         tex.SetPixels32(pixels);
-        tex.Apply(true, true);
+        tex.Apply(true, makeNoLongerReadable);
 
         return tex;
     }
