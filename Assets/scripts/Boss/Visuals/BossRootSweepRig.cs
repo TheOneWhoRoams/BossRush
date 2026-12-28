@@ -3,12 +3,29 @@ using UnityEngine.Rendering;
 
 public class BossRootSweepRig
 {
-    private const int SegmentsPerArm = 7;
+    private const int SegmentsPerArm = 12;
 
-    private static readonly float[] SwayPatternPos = new float[] { 0.00f, 0.34f, -0.28f, 0.42f, -0.36f, 0.26f, -0.18f, 0.00f };
-    private static readonly float[] SwayPatternNeg = new float[] { 0.00f, -0.30f, 0.36f, -0.32f, 0.40f, -0.24f, 0.20f, 0.00f };
-    private static readonly float[] HeightPattern = new float[] { 0.05f, 0.03f, -0.02f, 0.04f, -0.02f, 0.02f, -0.03f, -0.05f };
-    private static readonly float[] RollPattern = new float[] { 12f, -17f, 15f, -13f, 19f, -15f, 11f };
+    // Alternating gnarled root weave staying within the hitbox width while breaking up any straight-plank silhouette
+    private static readonly float[] SwayPatternPos = new float[]
+    {
+        0.00f, 0.28f, -0.34f, 0.36f, -0.26f, 0.38f, -0.32f, 0.30f, -0.35f, 0.26f, -0.22f, 0.16f, 0.00f
+    };
+
+    private static readonly float[] SwayPatternNeg = new float[]
+    {
+        0.00f, -0.30f, 0.34f, -0.28f, 0.36f, -0.34f, 0.28f, -0.36f, 0.30f, -0.24f, 0.22f, -0.15f, 0.00f
+    };
+
+    // Arching vertical root humps dipping to floor level and knuckling upward organically (stays cleanly jumpable)
+    private static readonly float[] HeightPattern = new float[]
+    {
+        0.06f, 0.14f, -0.02f, 0.16f, 0.02f, -0.04f, 0.15f, 0.03f, -0.03f, 0.12f, 0.01f, 0.07f, -0.02f
+    };
+
+    private static readonly float[] RollTwist = new float[]
+    {
+        16f, -22f, 19f, -18f, 24f, -20f, 17f, -23f, 21f, -16f, 18f, -14f
+    };
 
     private Transform _pivot;
     private Material _barkDarkMat;
@@ -16,21 +33,19 @@ public class BossRootSweepRig
     private Material _warningGlowMat;
     private bool _isHighSweepAccent;
     private BossRootSweepBeamRig _beamRig;
-    private readonly Transform[] _armPosSegments = new Transform[SegmentsPerArm];
-    private readonly Transform[] _armNegSegments = new Transform[SegmentsPerArm];
+
+    private readonly Transform[] _armPosStalks = new Transform[SegmentsPerArm];
+    private readonly Transform[] _armNegStalks = new Transform[SegmentsPerArm];
     private readonly Transform[] _armPosKnuckles = new Transform[SegmentsPerArm];
     private readonly Transform[] _armNegKnuckles = new Transform[SegmentsPerArm];
-    private readonly Transform[] _armPosCracks = new Transform[SegmentsPerArm];
-    private readonly Transform[] _armNegCracks = new Transform[SegmentsPerArm];
-    private readonly Transform[] _armPosThorns = new Transform[SegmentsPerArm];
-    private readonly Transform[] _armNegThorns = new Transform[SegmentsPerArm];
-    private readonly Renderer[] _armPosKnuckleRenderers = new Renderer[SegmentsPerArm];
-    private readonly Renderer[] _armNegKnuckleRenderers = new Renderer[SegmentsPerArm];
-    private readonly Renderer[] _armPosThornRenderers = new Renderer[SegmentsPerArm];
-    private readonly Renderer[] _armNegThornRenderers = new Renderer[SegmentsPerArm];
+    private readonly Transform[] _armPosThornL = new Transform[SegmentsPerArm];
+    private readonly Transform[] _armNegThornL = new Transform[SegmentsPerArm];
+    private readonly Transform[] _armPosThornR = new Transform[SegmentsPerArm];
+    private readonly Transform[] _armNegThornR = new Transform[SegmentsPerArm];
+    private readonly Transform[] _armPosBuds = new Transform[SegmentsPerArm];
+    private readonly Transform[] _armNegBuds = new Transform[SegmentsPerArm];
 
-    private float _cachedInnerRadius = -1f;
-    private float _cachedOuterRadius = -1f;
+    private readonly Vector3[] _spineBuffer = new Vector3[SegmentsPerArm + 1];
 
     public void Build(
         Transform parent,
@@ -48,28 +63,20 @@ public class BossRootSweepRig
 
         BuildArm(
             "Pos",
-            _armPosSegments,
+            _armPosStalks,
             _armPosKnuckles,
-            _armPosCracks,
-            _armPosThorns,
-            _armPosKnuckleRenderers,
-            _armPosThornRenderers,
-            barkDarkMat,
-            barkRidgeMat,
-            warningGlowMat
+            _armPosThornL,
+            _armPosThornR,
+            _armPosBuds
         );
 
         BuildArm(
             "Neg",
-            _armNegSegments,
+            _armNegStalks,
             _armNegKnuckles,
-            _armNegCracks,
-            _armNegThorns,
-            _armNegKnuckleRenderers,
-            _armNegThornRenderers,
-            barkDarkMat,
-            barkRidgeMat,
-            warningGlowMat
+            _armNegThornL,
+            _armNegThornR,
+            _armNegBuds
         );
 
         _beamRig = new BossRootSweepBeamRig();
@@ -80,41 +87,7 @@ public class BossRootSweepRig
 
     public void SetHighSweepAccent(bool isHighSweep)
     {
-        if (_isHighSweepAccent == isHighSweep)
-        {
-            return;
-        }
-
         _isHighSweepAccent = isHighSweep;
-        Material knuckleMat = _barkRidgeMat;
-        Material thornMat = _barkDarkMat;
-        if (_isHighSweepAccent == true)
-        {
-            knuckleMat = _warningGlowMat;
-            thornMat = _warningGlowMat;
-        }
-
-        ApplyAccentMaterials(_armPosKnuckleRenderers, _armPosThornRenderers, knuckleMat, thornMat);
-        ApplyAccentMaterials(_armNegKnuckleRenderers, _armNegThornRenderers, knuckleMat, thornMat);
-
-        // Force crack scale update cleanly on next UpdateVisual
-        _cachedInnerRadius = -1f;
-        _cachedOuterRadius = -1f;
-    }
-
-    private void ApplyAccentMaterials(Renderer[] knuckleRenderers, Renderer[] thornRenderers, Material knuckleMat, Material thornMat)
-    {
-        for (int i = 0; i < SegmentsPerArm; i++)
-        {
-            if (knuckleRenderers[i] != null && knuckleMat != null)
-            {
-                knuckleRenderers[i].sharedMaterial = knuckleMat;
-            }
-            if (thornRenderers[i] != null && thornMat != null)
-            {
-                thornRenderers[i].sharedMaterial = thornMat;
-            }
-        }
     }
 
     public void SetVisible(bool isVisible)
@@ -167,21 +140,14 @@ public class BossRootSweepRig
         }
     }
 
-    public void Dispose()
-    {
-        if (_beamRig != null)
-        {
-            _beamRig.Dispose();
-            _beamRig = null;
-        }
-    }
-
     public void UpdateVisual(
         Vector3 trunkCenterXZ,
         float armY,
         float yawDegrees,
         float innerRadius,
-        float outerRadius)
+        float outerRadius,
+        float writhePhase,
+        float sweepBend)
     {
         if (_pivot == null)
         {
@@ -191,77 +157,116 @@ public class BossRootSweepRig
         _pivot.position = new Vector3(trunkCenterXZ.x, armY, trunkCenterXZ.z);
         _pivot.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
 
-        bool radiusChanged = Mathf.Abs(innerRadius - _cachedInnerRadius) > 0.02f
-            || Mathf.Abs(outerRadius - _cachedOuterRadius) > 0.02f;
+        UpdateArm(
+            1f,
+            innerRadius,
+            outerRadius,
+            writhePhase,
+            sweepBend,
+            SwayPatternPos,
+            _armPosStalks,
+            _armPosKnuckles,
+            _armPosThornL,
+            _armPosThornR,
+            _armPosBuds
+        );
 
-        if (radiusChanged == true)
+        UpdateArm(
+            -1f,
+            innerRadius,
+            outerRadius,
+            writhePhase + 1.9f,
+            sweepBend,
+            SwayPatternNeg,
+            _armNegStalks,
+            _armNegKnuckles,
+            _armNegThornL,
+            _armNegThornR,
+            _armNegBuds
+        );
+    }
+
+    public void Dispose()
+    {
+        if (_beamRig != null)
         {
-            _cachedInnerRadius = innerRadius;
-            _cachedOuterRadius = outerRadius;
-            LayoutArm(1f, innerRadius, outerRadius, SwayPatternPos, _armPosSegments, _armPosKnuckles, _armPosCracks, _armPosThorns);
-            LayoutArm(-1f, innerRadius, outerRadius, SwayPatternNeg, _armNegSegments, _armNegKnuckles, _armNegCracks, _armNegThorns);
+            _beamRig.Dispose();
+            _beamRig = null;
         }
     }
 
     private void BuildArm(
         string suffix,
-        Transform[] segments,
+        Transform[] stalks,
         Transform[] knuckles,
-        Transform[] cracks,
-        Transform[] thorns,
-        Renderer[] knuckleRenderers,
-        Renderer[] thornRenderers,
-        Material barkDarkMat,
-        Material barkRidgeMat,
-        Material warningGlowMat)
+        Transform[] thornL,
+        Transform[] thornR,
+        Transform[] buds)
     {
         for (int i = 0; i < SegmentsPerArm; i++)
         {
-            Material segMat = barkDarkMat;
+            Material stalkMat = _barkDarkMat;
             if ((i % 2) == 1)
             {
-                segMat = barkRidgeMat;
+                stalkMat = _barkRidgeMat;
             }
 
-            segments[i] = CreatePrimitive("RootSeg_" + suffix + "_" + i.ToString(), _pivot, segMat);
-            knuckles[i] = CreatePrimitive("RootKnuckle_" + suffix + "_" + i.ToString(), _pivot, barkRidgeMat);
-            cracks[i] = CreatePrimitive("RootSapCrack_" + suffix + "_" + i.ToString(), _pivot, warningGlowMat);
-            thorns[i] = CreatePrimitive("RootThorn_" + suffix + "_" + i.ToString(), _pivot, barkDarkMat);
+            stalks[i] = CreatePrimitive("RootStalk_" + suffix + "_" + i.ToString(), _pivot, stalkMat);
+            knuckles[i] = CreatePrimitive("RootKnuckle_" + suffix + "_" + i.ToString(), _pivot, _barkRidgeMat);
+            buds[i] = CreatePrimitive("RootSapBud_" + suffix + "_" + i.ToString(), _pivot, _warningGlowMat);
 
-            knuckleRenderers[i] = knuckles[i].GetComponent<Renderer>();
-            thornRenderers[i] = thorns[i].GetComponent<Renderer>();
+            if (i < SegmentsPerArm - 1)
+            {
+                thornL[i] = CreatePrimitive("RootThornL_" + suffix + "_" + i.ToString(), _pivot, _barkRidgeMat);
+                thornR[i] = CreatePrimitive("RootThornR_" + suffix + "_" + i.ToString(), _pivot, _barkDarkMat);
+            }
+            else
+            {
+                // Sharp crooked briar claw hook at the sweeping tip (matches Vine Lash tip silhouette)
+                thornL[i] = CreatePrimitive("RootTipHook_" + suffix + "_" + i.ToString(), _pivot, _barkRidgeMat);
+                thornR[i] = CreatePrimitive("RootTipSpur_" + suffix + "_" + i.ToString(), _pivot, _barkDarkMat);
+            }
         }
     }
 
-    private void LayoutArm(
+    private void UpdateArm(
         float directionSign,
         float innerRadius,
         float outerRadius,
+        float writhePhase,
+        float sweepBend,
         float[] swayPattern,
-        Transform[] segments,
+        Transform[] stalks,
         Transform[] knuckles,
-        Transform[] cracks,
-        Transform[] thorns)
+        Transform[] thornL,
+        Transform[] thornR,
+        Transform[] buds)
     {
         float totalLength = Mathf.Max(2f, outerRadius - innerRadius);
+        float clampedBend = Mathf.Clamp(sweepBend, -1f, 1f);
+
+        // Compute articulated spine vertices directly in pivot space (zero alloc, stays tightly centered on hitbox)
+        for (int i = 0; i <= SegmentsPerArm; i++)
+        {
+            float u = (float)i / (float)SegmentsPerArm;
+            float baseZ = directionSign * (innerRadius + (totalLength * u));
+
+            // Organic gnarl weave + subtle living writhe wave + slight trailing sweep momentum
+            float liveSway = Mathf.Sin((u * 10.5f) - (writhePhase * 5.8f)) * 0.13f * Mathf.Sin(u * Mathf.PI);
+            float dragOffset = -directionSign * clampedBend * (u * u) * 0.42f;
+            float localX = swayPattern[i] + liveSway + dragOffset;
+
+            float liveArch = Mathf.Sin((u * 9.0f) - (writhePhase * 4.6f)) * 0.045f * Mathf.Sin(u * Mathf.PI);
+            float localY = HeightPattern[i] + liveArch;
+
+            _spineBuffer[i] = new Vector3(localX, localY, baseZ);
+        }
 
         for (int i = 0; i < SegmentsPerArm; i++)
         {
-            float t0 = (float)i / (float)SegmentsPerArm;
-            float t1 = (float)(i + 1) / (float)SegmentsPerArm;
-            float tMid = (t0 + t1) * 0.5f;
-
-            Vector3 p0 = new Vector3(
-                swayPattern[i],
-                HeightPattern[i],
-                directionSign * (innerRadius + (totalLength * t0))
-            );
-            Vector3 p1 = new Vector3(
-                swayPattern[i + 1],
-                HeightPattern[i + 1],
-                directionSign * (innerRadius + (totalLength * t1))
-            );
-
+            float tMid = ((float)i + 0.5f) / (float)SegmentsPerArm;
+            Vector3 p0 = _spineBuffer[i];
+            Vector3 p1 = _spineBuffer[i + 1];
             Vector3 delta = p1 - p0;
             float segLen = delta.magnitude;
             if (segLen < 0.05f)
@@ -269,71 +274,162 @@ public class BossRootSweepRig
                 segLen = 0.05f;
             }
 
-            Quaternion segForward = Quaternion.LookRotation(delta / segLen, Vector3.up);
-            float width = Mathf.Lerp(0.68f, 0.18f, tMid);
-            float height = Mathf.Lerp(0.44f, 0.17f, tMid);
+            Vector3 segDir = delta / segLen;
+            Quaternion segForward = Quaternion.LookRotation(segDir, Vector3.up);
+            Vector3 segRight = segForward * Vector3.right;
+            Vector3 segUp = segForward * Vector3.up;
 
-            Transform seg = segments[i];
-            if (seg != null)
+            // Thick gnarled ancient root base tapering sharply toward a briar whip tip
+            float taper = Mathf.Pow(tMid, 0.85f);
+            float width = Mathf.Lerp(0.66f, 0.13f, taper);
+            float height = Mathf.Lerp(0.46f, 0.11f, taper);
+
+            Transform stalk = stalks[i];
+            if (stalk != null)
             {
-                seg.localPosition = (p0 + p1) * 0.5f;
-                seg.localRotation = segForward * Quaternion.Euler(0f, 0f, RollPattern[i] * directionSign);
-                seg.localScale = new Vector3(width, height, segLen * 1.10f);
+                stalk.localPosition = (p0 + p1) * 0.5f;
+                stalk.localRotation = segForward * Quaternion.Euler(0f, 0f, RollTwist[i] * directionSign);
+                stalk.localScale = new Vector3(width, height, segLen * 1.16f);
             }
 
-            float jointWidth = Mathf.Lerp(0.74f, 0.24f, t0);
-            float jointHeight = Mathf.Lerp(0.48f, 0.20f, t0);
-
+            // Gnarled wooden joint burl masking segment transitions organically
             Transform knuckle = knuckles[i];
             if (knuckle != null)
             {
-                knuckle.localPosition = p0 + new Vector3(0f, 0.03f, 0f);
-                knuckle.localRotation = segForward * Quaternion.Euler(10f, 22f * directionSign, -16f);
-                knuckle.localScale = new Vector3(jointWidth * 0.92f, jointHeight * 0.88f, jointWidth * 1.15f);
+                float kScale = Mathf.Lerp(0.70f, 0.18f, (float)i / (float)SegmentsPerArm);
+                knuckle.localPosition = p0 + new Vector3(0f, height * 0.14f, 0f);
+                knuckle.localRotation = segForward * Quaternion.Euler(14f, 26f * directionSign, -20f);
+                knuckle.localScale = new Vector3(kScale * 0.88f, kScale * 0.72f, kScale * 1.18f);
             }
 
-            // Sparse glowing sap fissure tucked into each root joint rather than a solid neon bar
-            Transform crack = cracks[i];
-            if (crack != null)
+            if (i < SegmentsPerArm - 1)
             {
-                float sideSign = 1f;
-                if ((i % 2) == 1)
-                {
-                    sideSign = -1f;
-                }
-
-                crack.localPosition = p0 + new Vector3(sideSign * width * 0.16f, (height * 0.44f) + 0.02f, 0f);
-                crack.localRotation = segForward * Quaternion.Euler(6f, sideSign * 28f, sideSign * 14f);
-
-                float crackWidth = 0.09f;
-                float crackHeight = 0.08f;
-                float crackLen = Mathf.Lerp(0.72f, 0.34f, tMid);
-                if (_isHighSweepAccent == true)
-                {
-                    crackWidth = 0.20f;
-                    crackHeight = 0.16f;
-                    crackLen = Mathf.Lerp(1.35f, 0.75f, tMid);
-                }
-
-                crack.localScale = new Vector3(crackWidth, crackHeight, crackLen);
+                LayoutSegmentThornsAndBud(
+                    i,
+                    tMid,
+                    directionSign,
+                    p0,
+                    p1,
+                    segForward,
+                    segRight,
+                    segUp,
+                    width,
+                    height,
+                    thornL[i],
+                    thornR[i],
+                    buds[i]
+                );
             }
-
-            // Side jagged bark spur angled outward along the root
-            Transform thorn = thorns[i];
-            if (thorn != null)
+            else
             {
-                float thornSide = -1f;
-                if ((i % 2) == 1)
-                {
-                    thornSide = 1f;
-                }
-
-                Vector3 spurBase = Vector3.Lerp(p0, p1, 0.55f);
-                thorn.localPosition = spurBase + new Vector3(thornSide * width * 0.45f, height * 0.28f, 0f);
-                thorn.localRotation = segForward * Quaternion.Euler(-22f, thornSide * 48f, thornSide * -18f);
-                float thornLen = Mathf.Lerp(0.78f, 0.35f, tMid);
-                thorn.localScale = new Vector3(0.14f, 0.13f, thornLen);
+                LayoutBriarTip(
+                    directionSign,
+                    p0,
+                    p1,
+                    segForward,
+                    segRight,
+                    segUp,
+                    width,
+                    segLen,
+                    thornL[i],
+                    thornR[i],
+                    buds[i]
+                );
             }
+        }
+    }
+
+    private void LayoutSegmentThornsAndBud(
+        int index,
+        float t,
+        float directionSign,
+        Vector3 p0,
+        Vector3 p1,
+        Quaternion segForward,
+        Vector3 segRight,
+        Vector3 segUp,
+        float width,
+        float height,
+        Transform leftThorn,
+        Transform rightThorn,
+        Transform bud)
+    {
+        float thornLen = Mathf.Lerp(0.95f, 0.36f, t);
+        float thornThick = Mathf.Lerp(0.18f, 0.07f, t);
+
+        if (leftThorn != null)
+        {
+            Vector3 anchorL = Vector3.Lerp(p0, p1, 0.34f);
+            leftThorn.localPosition = anchorL - (segRight * (width * 0.56f)) + (segUp * (height * 0.24f));
+            leftThorn.localRotation = segForward * Quaternion.Euler(-18f, -56f, 16f);
+            leftThorn.localScale = new Vector3(thornThick, thornThick * 0.88f, thornLen);
+        }
+
+        if (rightThorn != null)
+        {
+            Vector3 anchorR = Vector3.Lerp(p0, p1, 0.72f);
+            rightThorn.localPosition = anchorR + (segRight * (width * 0.56f)) + (segUp * (height * 0.08f));
+            rightThorn.localRotation = segForward * Quaternion.Euler(-12f, 54f, -16f);
+            rightThorn.localScale = new Vector3(thornThick * 0.94f, thornThick * 0.86f, thornLen * 0.90f);
+        }
+
+        // Small pulsing crimson sap bud tucked between thorns (matches Vine Lash organically, never an LED strip)
+        if (bud != null)
+        {
+            float side = 1f;
+            if ((index % 2) == 1)
+            {
+                side = -1f;
+            }
+
+            Vector3 anchorBud = Vector3.Lerp(p0, p1, 0.52f);
+            bud.localPosition = anchorBud + (segRight * (side * width * 0.32f)) + (segUp * (height * 0.44f));
+            bud.localRotation = segForward * Quaternion.Euler(16f, side * 26f * directionSign, side * 12f);
+
+            float budWidth = Mathf.Lerp(0.16f, 0.08f, t);
+            float budLen = Mathf.Lerp(0.42f, 0.18f, t);
+            if (_isHighSweepAccent == true)
+            {
+                budWidth = budWidth * 1.25f;
+                budLen = budLen * 1.20f;
+            }
+
+            bud.localScale = new Vector3(budWidth, budWidth * 0.85f, budLen);
+        }
+    }
+
+    private void LayoutBriarTip(
+        float directionSign,
+        Vector3 p0,
+        Vector3 p1,
+        Quaternion segForward,
+        Vector3 segRight,
+        Vector3 segUp,
+        float width,
+        float segLen,
+        Transform tipHook,
+        Transform tipSpur,
+        Transform tipBud)
+    {
+        if (tipHook != null)
+        {
+            tipHook.localPosition = p1 + (segRight * (0.12f * directionSign)) + (segUp * 0.06f);
+            tipHook.localRotation = segForward * Quaternion.Euler(-14f, 28f * directionSign, 10f);
+            tipHook.localScale = new Vector3(width * 0.78f, width * 0.72f, segLen * 0.72f);
+        }
+
+        if (tipSpur != null)
+        {
+            tipSpur.localPosition = Vector3.Lerp(p0, p1, 0.65f) - (segRight * (width * 0.55f * directionSign)) + (segUp * 0.08f);
+            tipSpur.localRotation = segForward * Quaternion.Euler(-22f, -48f * directionSign, -14f);
+            tipSpur.localScale = new Vector3(width * 0.62f, width * 0.58f, segLen * 0.50f);
+        }
+
+        if (tipBud != null)
+        {
+            tipBud.localPosition = Vector3.Lerp(p0, p1, 0.78f) + (segUp * 0.07f);
+            tipBud.localRotation = segForward * Quaternion.Euler(-6f, 12f * directionSign, 0f);
+            tipBud.localScale = new Vector3(0.10f, 0.09f, segLen * 0.55f);
         }
     }
 

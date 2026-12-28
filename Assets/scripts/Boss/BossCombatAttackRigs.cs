@@ -121,11 +121,13 @@ public class BossCombatAttackRigs
         float innerRadius,
         float outerRadius,
         Color warningColor,
-        float emissionIntensity)
+        float emissionIntensity,
+        float writhePhase = 0f,
+        float sweepBend = 0f)
     {
         if (_rootSweepRig != null)
         {
-            _rootSweepRig.UpdateVisual(trunkCenterXZ, armY, yawDegrees, innerRadius, outerRadius);
+            _rootSweepRig.UpdateVisual(trunkCenterXZ, armY, yawDegrees, innerRadius, outerRadius, writhePhase, sweepBend);
         }
 
         ApplyEmissiveColor(_warningGlowMaterial, warningColor, emissionIntensity);

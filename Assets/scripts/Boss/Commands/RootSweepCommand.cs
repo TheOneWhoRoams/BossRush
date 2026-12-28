@@ -123,7 +123,7 @@ public class RootSweepCommand : IBossCommand
 
             if (rigs != null)
             {
-                rigs.UpdateRootSweepVisual(trunkCenterXZ, currentY, startYaw, InnerDeadzoneRadius, armReach, warnColor, emission);
+                rigs.UpdateRootSweepVisual(trunkCenterXZ, currentY, startYaw, InnerDeadzoneRadius, armReach, warnColor, emission, windupElapsed, -0.35f * smooth);
                 if (isHighSweep == true)
                 {
                     float telegraphWidth = Mathf.Lerp(0.05f, 0.14f, progress);
@@ -188,7 +188,7 @@ public class RootSweepCommand : IBossCommand
 
                 if (rigs != null)
                 {
-                    rigs.UpdateRootSweepVisual(trunkCenterXZ, floorY + targetArmHeight, finalYaw, InnerDeadzoneRadius, armReach, echoWarnColor, Mathf.Lerp(1.4f, 2.8f, flash));
+                    rigs.UpdateRootSweepVisual(trunkCenterXZ, floorY + targetArmHeight, finalYaw, InnerDeadzoneRadius, armReach, echoWarnColor, Mathf.Lerp(1.4f, 2.8f, flash), delayElapsed + 2.0f, -0.25f);
                 }
 
                 yield return null;
@@ -231,7 +231,7 @@ public class RootSweepCommand : IBossCommand
 
             if (rigs != null)
             {
-                rigs.UpdateRootSweepVisual(trunkCenterXZ, currentY, finalYaw, InnerDeadzoneRadius, armReach, activeColor, Mathf.Lerp(activeEmission, 0.35f, progress));
+                rigs.UpdateRootSweepVisual(trunkCenterXZ, currentY, finalYaw, InnerDeadzoneRadius, armReach, activeColor, Mathf.Lerp(activeEmission, 0.35f, progress), retractElapsed + 4.0f, Mathf.Lerp(0.65f, 0f, progress));
                 if (isHighSweep == true)
                 {
                     float fadeScale = 1.0f - progress;
@@ -323,7 +323,8 @@ public class RootSweepCommand : IBossCommand
 
             if (rigs != null)
             {
-                rigs.UpdateRootSweepVisual(trunkCenterXZ, floorY + armCenterHeight, currentYaw, InnerDeadzoneRadius, armReach, activeColor, activeEmission);
+                float dynamicBend = Mathf.Sin(progress * Mathf.PI) * 0.95f;
+                rigs.UpdateRootSweepVisual(trunkCenterXZ, floorY + armCenterHeight, currentYaw, InnerDeadzoneRadius, armReach, activeColor, activeEmission, sweepElapsed + 1.0f, dynamicBend);
                 if (emitHighBeams == true)
                 {
                     float pulse = 0.5f + (0.5f * Mathf.Sin(sweepElapsed * 32f));
