@@ -7,14 +7,11 @@ public class RootSweepCommand : IBossCommand
     private const float EchoDelayDuration = 0.52f;
     private const float MinEchoDelayDuration = 0.40f;
     private const float RetractDuration = 0.35f;
-    private const float ReachScaleFromRadius = 2.8f;
-    private const float MinReach = 12f;
-    private const float MaxReach = 40f;
+    private const float FullArenaArmReach = 28f;
 
     private readonly float _windupDuration;
     private readonly float _recoveryDuration;
     private readonly float _damage;
-    private readonly float _radius;
     private readonly float _poiseDamage;
     private readonly float _knockbackForce;
     private readonly float _knockbackUpwardForce;
@@ -33,7 +30,6 @@ public class RootSweepCommand : IBossCommand
         _windupDuration = ClampNonNegative(windupDuration);
         _recoveryDuration = ClampNonNegative(recoveryDuration);
         _damage = ClampNonNegative(damage);
-        _radius = ClampNonNegative(radius);
         _poiseDamage = ClampNonNegative(poiseDamage);
         _knockbackForce = ClampNonNegative(knockbackForce);
         _knockbackUpwardForce = ClampNonNegative(knockbackUpwardForce);
@@ -76,7 +72,7 @@ public class RootSweepCommand : IBossCommand
 
         Vector3 trunkCenterXZ = context.TrunkCenterXZ;
         float floorY = context.ArenaFloorY;
-        float armReach = Mathf.Clamp(_radius * ReachScaleFromRadius, MinReach, MaxReach);
+        float armReach = FullArenaArmReach;
         float startYaw = RootSweepExecutionHelper.ComputeInitialSweepYaw(trunkCenterXZ, context.PlayerTransform);
 
         BossCombatAttackRigs rigs = context.AttackRigs;

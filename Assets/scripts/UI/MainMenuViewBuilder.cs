@@ -6,6 +6,7 @@ public class MainMenuViewRefs
     public UnityEngine.UI.Button PlayButton;
     public UnityEngine.UI.Button CreateButton;
     public UnityEngine.UI.Button LoadButton;
+    public UnityEngine.UI.Button OpenFolderButton;
     public UnityEngine.UI.Button TutorialButton;
     public UnityEngine.UI.Button ExitButton;
     public UnityEngine.UI.Text LoadedRulesetText;
@@ -71,6 +72,16 @@ public static class MainMenuViewBuilder
             new Color(0.13f, 0.16f, 0.22f, 1f)
         );
 
+        refs.OpenFolderButton = CreateMenuButton(
+            ui,
+            "OpenFolderButton",
+            "Open Ruleset Folder",
+            cardRect,
+            new Color(0.18f, 0.22f, 0.29f, 1f),
+            new Color(0.25f, 0.30f, 0.39f, 1f),
+            new Color(0.13f, 0.16f, 0.22f, 1f)
+        );
+
         refs.TutorialButton = CreateMenuButton(
             ui,
             "TutorialButton",
@@ -99,9 +110,10 @@ public static class MainMenuViewBuilder
             StatusFontSize,
             FontStyle.Normal,
             new Color(0.75f, 0.80f, 0.88f, 1f),
-            26f,
+            36f,
             TextAnchor.MiddleCenter
         );
+        refs.StatusText.horizontalOverflow = HorizontalWrapMode.Wrap;
 
         return refs;
     }

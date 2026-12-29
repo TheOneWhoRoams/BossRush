@@ -109,18 +109,44 @@ public class BossThreatBudgetCalculator
             return 0;
         }
 
+        BossAttackFieldSpec spec = BossAttackTuningSpec.Resolve(
+            ruleData.commandType,
+            ruleData.attackModifier,
+            ruleData.conditionType
+        );
+
         int total = 0;
-        total = total + GetSafeInt(_windupThreatCosts, windupIndex, 8);
+        if (spec.ShowWindup == true)
+        {
+            total = total + GetSafeInt(_windupThreatCosts, windupIndex, 8);
+        }
+        else
+        {
+            total = total + spec.LockedWindupThreat;
+        }
+
         total = total + GetSafeInt(_damageThreatCosts, damageIndex, 10);
-        total = total + GetSafeInt(_radiusThreatCosts, radiusIndex, 8);
-        total = total + GetSafeInt(_cooldownThreatCosts, cooldownIndex, 6);
+
+        if (spec.ShowSize == true)
+        {
+            total = total + GetSafeInt(_radiusThreatCosts, radiusIndex, 8);
+        }
+        else
+        {
+            total = total + spec.LockedSizeThreat;
+        }
+
+        if (spec.ShowCooldown == true)
+        {
+            total = total + GetSafeInt(_cooldownThreatCosts, cooldownIndex, 6);
+        }
 
         if (modifierCatalog != null)
         {
             total = total + modifierCatalog.GetThreatCostDelta(ruleData.commandType, ruleData.attackModifier);
         }
 
-        if (ruleData.conditionType == BossConditionType.OnEnrage)
+        if (ruleData.conditionType == BossConditionType.OnEnrage || ruleData.conditionType == BossConditionType.OnFightStart)
         {
             total = Mathf.RoundToInt(total * 0.5f);
             if (total < 5)

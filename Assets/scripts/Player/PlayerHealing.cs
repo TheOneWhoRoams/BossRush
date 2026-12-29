@@ -132,6 +132,7 @@ public class PlayerHealing : MonoBehaviour
     private IEnumerator HealRoutine()
     {
         _stateMachine.SetState(PlayerState.Healing);
+        _resources.ResetStaminaRegenDelay();
         _currentFlasks = _currentFlasks - 1;
         NotifyFlasksChanged();
 

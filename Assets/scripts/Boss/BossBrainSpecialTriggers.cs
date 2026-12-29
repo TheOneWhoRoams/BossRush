@@ -6,6 +6,9 @@ public class BossBrainSpecialTriggers
     private const float FastWindupMultiplier = 0.80f;
 
     private BossHealPunishMonitor _healPunishMonitor;
+    private BossRuleData _onFightStartRule;
+    private bool _hasPendingOnFightStartMove;
+    private bool _hasConsumedOnFightStartMove;
     private BossRuleData _onEnrageRule;
     private bool _hasPendingOnEnrageMove;
     private bool _hasConsumedOnEnrageMove;
@@ -43,8 +46,13 @@ public class BossBrainSpecialTriggers
         _healPunishMonitor = new BossHealPunishMonitor();
     }
 
-    public void ConfigureForBlueprint(BossBlueprintData blueprint, BossRuleData onEnrageRule, float fallbackPhase2Ratio)
+    public void ConfigureForBlueprint(
+        BossBlueprintData blueprint,
+        BossRuleData onFightStartRule,
+        BossRuleData onEnrageRule,
+        float fallbackPhase2Ratio)
     {
+        _onFightStartRule = onFightStartRule;
         _onEnrageRule = onEnrageRule;
 
         if (blueprint != null)
@@ -69,9 +77,19 @@ public class BossBrainSpecialTriggers
 
     public void ResetForStop()
     {
+        _hasPendingOnFightStartMove = false;
+        _hasConsumedOnFightStartMove = false;
         _hasPendingOnEnrageMove = false;
         _hasConsumedOnEnrageMove = false;
         ResetHealPunish();
+    }
+
+    public void ArmOnFightStartMove()
+    {
+        if (_onFightStartRule != null && _hasConsumedOnFightStartMove == false)
+        {
+            _hasPendingOnFightStartMove = true;
+        }
     }
 
     public void ResetHealPunish()
@@ -120,6 +138,9 @@ public class BossBrainSpecialTriggers
 
     public void ActivatePhase2(BossContext context, BossTreeVisualController treeVisuals)
     {
+        _hasPendingOnFightStartMove = false;
+        _hasConsumedOnFightStartMove = true;
+
         if (_onEnrageRule != null && _hasConsumedOnEnrageMove == false)
         {
             _hasPendingOnEnrageMove = true;
@@ -135,6 +156,38 @@ public class BossBrainSpecialTriggers
         {
             treeVisuals.SetPhase2(true);
         }
+    }
+
+    public bool TryExecutePendingOnFightStartMove(
+        BossBrainCommandRunner runner,
+        BossRuleCompiler compiler,
+        BossContext context,
+        bool canConsiderAction,
+        bool isInNeutralLockout)
+    {
+        if (_hasPendingOnFightStartMove == false || _onFightStartRule == null || compiler == null || context == null)
+        {
+            return false;
+        }
+
+        if (canConsiderAction == false || isInNeutralLockout == true || runner.IsExecutingCommand == true)
+        {
+            return false;
+        }
+
+        _hasPendingOnFightStartMove = false;
+        _hasConsumedOnFightStartMove = true;
+
+        IBossCommand startCommand = compiler.CompileCommand(_onFightStartRule);
+        if (startCommand == null)
+        {
+            return false;
+        }
+
+        context.SetInterruptibleRecovery(false);
+        string displayName = ResolveCommandDisplayName(startCommand) + " (On Fight Start)";
+        runner.StartCompiledCommand(context, null, _onFightStartRule.commandType, _onFightStartRule.attackModifier, startCommand, displayName);
+        return true;
     }
 
     public bool TryExecutePendingOnEnrageMove(

@@ -85,6 +85,13 @@ public class BossBuilderController : MonoBehaviour
             Mouse mouse = Mouse.current;
             if (mouse != null) { _wireController.UpdatePreviewWire(mouse.position.ReadValue(), null); }
         }
+
+        if (_layout != null && _layout.TooltipOverlay != null)
+        {
+            bool suppressTooltip = (_contextMenu != null && _contextMenu.IsOpen == true)
+                || (_wireController != null && _wireController.HasActiveSourcePin == true);
+            _layout.TooltipOverlay.Tick(Time.unscaledDeltaTime, suppressTooltip);
+        }
     }
 
     private void LateUpdate()
@@ -123,6 +130,7 @@ public class BossBuilderController : MonoBehaviour
 
     public void HandleInsertButtonClicked()
     {
+        if (_layout != null && _layout.TooltipOverlay != null) { _layout.TooltipOverlay.Hide(); }
         _wireController.CancelActiveWireConnection("");
         if (_contextMenu == null || _layout == null || _layout.AddNodeButton == null) { return; }
 
@@ -193,6 +201,7 @@ public class BossBuilderController : MonoBehaviour
         _layout.SaveButton.onClick.AddListener(HandleSaveClicked);
 
         _contextMenu.OnInsertBlockRequested += HandleInsertBlockRequested;
+        _contextMenu.OnInsertFightStartTriggerRequested += HandleInsertFightStartTriggerRequested;
         _contextMenu.OnInsertEnrageTriggerRequested += HandleInsertEnrageTriggerRequested;
         _contextMenu.OnTidyLayoutRequested += HandleTidyLayoutRequested;
         _contextMenu.OnDuplicateBlockRequested += HandleDuplicateBlockRequested;
@@ -214,6 +223,7 @@ public class BossBuilderController : MonoBehaviour
 
     private void HandleBaseSurfaceRightClicked(Vector2 localPoint, Vector2 screenPos, Camera eventCamera)
     {
+        if (_layout != null && _layout.TooltipOverlay != null) { _layout.TooltipOverlay.Hide(); }
         _session.LastActivePhase = BossRulePhase.Always;
         _wireController.CancelActiveWireConnection("");
         _contextMenu.OpenForWorkspace(BossRulePhase.Always, localPoint, screenPos, eventCamera);
@@ -222,6 +232,7 @@ public class BossBuilderController : MonoBehaviour
     private void HandleEnrageSurfaceRightClicked(Vector2 localPoint, Vector2 screenPos, Camera eventCamera)
     {
         if (_session.WorkingBlueprint.enrageHealthRatio <= 0.001f) { return; }
+        if (_layout != null && _layout.TooltipOverlay != null) { _layout.TooltipOverlay.Hide(); }
         _session.LastActivePhase = BossRulePhase.EnragedOnly;
         _wireController.CancelActiveWireConnection("");
         _contextMenu.OpenForWorkspace(BossRulePhase.EnragedOnly, localPoint, screenPos, eventCamera);
@@ -234,6 +245,13 @@ public class BossBuilderController : MonoBehaviour
         string article = "a ";
         if (blockType == BossGraphBlockType.Action) { article = "an "; }
         SetStatus("Inserted " + article + blockType.ToString() + " block. Drag or click pins to connect blocks into a complete English rule.");
+    }
+
+    private void HandleInsertFightStartTriggerRequested(Vector2 localPos)
+    {
+        _session.InsertFightStartTrigger(localPos);
+        CompileAndRefreshGraph();
+        SetStatus("Inserted an On Fight Start trigger. Connect THEN to an Action block to pick the boss's opening attack.");
     }
 
     private void HandleInsertEnrageTriggerRequested(Vector2 localPos)

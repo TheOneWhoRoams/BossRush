@@ -28,10 +28,11 @@ public static class BossBuilderToolbarBuilder
         BossBlueprintData workingBlueprint,
         string defaultBlueprintName,
         float topBarHeight,
-        float statusBarHeight)
+        float statusBarHeight,
+        BossBuilderTooltipOverlay tooltipOverlay)
     {
         BossBuilderToolbarRefs refs = new BossBuilderToolbarRefs();
-        BuildTopToolbar(canvasTransform, ui, dropdownBuilder, presets, workingBlueprint, defaultBlueprintName, topBarHeight, refs);
+        BuildTopToolbar(canvasTransform, ui, dropdownBuilder, presets, workingBlueprint, defaultBlueprintName, topBarHeight, tooltipOverlay, refs);
         BuildStatusBar(canvasTransform, ui, statusBarHeight, refs);
         return refs;
     }
@@ -44,6 +45,7 @@ public static class BossBuilderToolbarBuilder
         BossBlueprintData workingBlueprint,
         string defaultBlueprintName,
         float topBarHeight,
+        BossBuilderTooltipOverlay tooltipOverlay,
         BossBuilderToolbarRefs refs)
     {
         RectTransform topBarRect = ui.CreatePanel("TopToolbar", canvasTransform, new Color(0.08f, 0.11f, 0.18f, 0.98f), true);
@@ -81,7 +83,22 @@ public static class BossBuilderToolbarBuilder
             32
         );
 
-        BuildToolTray(topBarRect, ui, dropdownBuilder, presets, workingBlueprint, refs);
+        GameObject enrageThresholdLabelObj;
+        GameObject enrageModifierLabelObj;
+        GameObject healPunishLabelObj;
+        GameObject paceLabelObj;
+        BuildToolTray(
+            topBarRect,
+            ui,
+            dropdownBuilder,
+            presets,
+            workingBlueprint,
+            refs,
+            out enrageThresholdLabelObj,
+            out enrageModifierLabelObj,
+            out healPunishLabelObj,
+            out paceLabelObj
+        );
         BuildDualThreatMeters(topBarRect, ui, refs);
 
         refs.CopyJsonButton = CreateToolbarButton(
@@ -103,6 +120,15 @@ public static class BossBuilderToolbarBuilder
             new Color(0.18f, 0.52f, 0.34f, 1f),
             new Color(0.24f, 0.65f, 0.43f, 1f)
         );
+
+        BossBuilderTooltipCatalog.AttachToolbarTooltips(
+            refs,
+            tooltipOverlay,
+            enrageThresholdLabelObj,
+            enrageModifierLabelObj,
+            healPunishLabelObj,
+            paceLabelObj
+        );
     }
 
     private static void BuildToolTray(
@@ -111,7 +137,11 @@ public static class BossBuilderToolbarBuilder
         ProceduralUiDropdownBuilder dropdownBuilder,
         BossRulePresets presets,
         BossBlueprintData workingBlueprint,
-        BossBuilderToolbarRefs refs)
+        BossBuilderToolbarRefs refs,
+        out GameObject enrageThresholdLabelObj,
+        out GameObject enrageModifierLabelObj,
+        out GameObject healPunishLabelObj,
+        out GameObject paceLabelObj)
     {
         GameObject toolTrayObject = new GameObject("ToolTray");
         toolTrayObject.transform.SetParent(topBarTransform, false);
@@ -140,7 +170,7 @@ public static class BossBuilderToolbarBuilder
         );
         refs.AddNodeButtonLabel = refs.AddNodeButton.GetComponentInChildren<UnityEngine.UI.Text>();
 
-        ui.CreateWidthLabel(
+        UnityEngine.UI.Text enrageThresholdText = ui.CreateWidthLabel(
             "EnrageThresholdLabel",
             "Enrage:",
             toolTrayObject.transform,
@@ -150,6 +180,7 @@ public static class BossBuilderToolbarBuilder
             new Color(0.95f, 0.46f, 0.56f, 1f),
             TextAnchor.MiddleRight
         );
+        enrageThresholdLabelObj = enrageThresholdText.gameObject;
 
         ProceduralDropdownStyle enrageStyle = ProceduralDropdownStyle.CreateToolbarEnrageStyle();
 
@@ -163,7 +194,7 @@ public static class BossBuilderToolbarBuilder
             enrageStyle
         );
 
-        ui.CreateWidthLabel(
+        UnityEngine.UI.Text enrageModifierText = ui.CreateWidthLabel(
             "EnrageModifierLabel",
             "Bonus:",
             toolTrayObject.transform,
@@ -173,6 +204,7 @@ public static class BossBuilderToolbarBuilder
             new Color(0.95f, 0.46f, 0.56f, 1f),
             TextAnchor.MiddleRight
         );
+        enrageModifierLabelObj = enrageModifierText.gameObject;
 
         refs.EnrageModifierDropdown = dropdownBuilder.CreateDropdown(
             "EnrageModifierDropdown",
@@ -198,7 +230,7 @@ public static class BossBuilderToolbarBuilder
             false
         );
 
-        ui.CreateWidthLabel(
+        UnityEngine.UI.Text healPunishText = ui.CreateWidthLabel(
             "HealPunishLabel",
             "Healing:",
             toolTrayObject.transform,
@@ -208,6 +240,7 @@ public static class BossBuilderToolbarBuilder
             new Color(0.96f, 0.76f, 0.34f, 1f),
             TextAnchor.MiddleRight
         );
+        healPunishLabelObj = healPunishText.gameObject;
 
         refs.HealPunishDropdown = dropdownBuilder.CreateDropdown(
             "HealPunishDropdown",
@@ -219,7 +252,7 @@ public static class BossBuilderToolbarBuilder
             enrageStyle
         );
 
-        ui.CreateWidthLabel(
+        UnityEngine.UI.Text paceText = ui.CreateWidthLabel(
             "PaceLabel",
             "Pace:",
             toolTrayObject.transform,
@@ -229,6 +262,7 @@ public static class BossBuilderToolbarBuilder
             new Color(0.48f, 0.88f, 0.96f, 1f),
             TextAnchor.MiddleRight
         );
+        paceLabelObj = paceText.gameObject;
 
         BossPaceMode initialPace = BossPaceMode.Normal;
         if (workingBlueprint != null)

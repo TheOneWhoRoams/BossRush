@@ -5,10 +5,12 @@ public class BossGraphBlockVisualState
 {
     public bool IsActive;
     public bool IsOnEnrageRule;
+    public bool IsOnFightStartRule;
     public int PriorityRank;
     public int ThreatCost;
     public bool HasLinkedCommand;
     public BossCommandType LinkedCommand;
+    public BossAttackModifier LinkedModifier;
     public string StatusHint = "";
     public string EnglishSentence = "";
 }
@@ -113,21 +115,28 @@ public static class BossGraphCompiler
                 continue;
             }
 
-            if (block.blockType == BossGraphBlockType.Condition
-                && block.rulePhase != BossRulePhase.EnragedOnly
-                && block.conditionType == BossConditionType.OnEnrage)
+            if (block.blockType == BossGraphBlockType.Condition)
             {
-                block.conditionType = BossConditionType.PlayerDistanceLessThan;
+                if (block.rulePhase != BossRulePhase.EnragedOnly && block.conditionType == BossConditionType.OnEnrage)
+                {
+                    block.conditionType = BossConditionType.PlayerDistanceLessThan;
+                }
+                else if (block.rulePhase == BossRulePhase.EnragedOnly && block.conditionType == BossConditionType.OnFightStart)
+                {
+                    block.conditionType = BossConditionType.PlayerDistanceLessThan;
+                }
             }
 
             blockMap[block.blockId] = block;
             BossGraphBlockVisualState state = new BossGraphBlockVisualState();
             state.IsActive = false;
             state.IsOnEnrageRule = block.blockType == BossGraphBlockType.Condition && block.conditionType == BossConditionType.OnEnrage;
+            state.IsOnFightStartRule = block.blockType == BossGraphBlockType.Condition && block.conditionType == BossConditionType.OnFightStart;
             state.PriorityRank = 0;
             state.ThreatCost = 0;
             state.HasLinkedCommand = false;
             state.LinkedCommand = BossCommandType.RadialShockwave;
+            state.LinkedModifier = BossAttackModifier.None;
             state.StatusHint = BossGraphLayoutHelper.GetDefaultUnwiredHint(block.blockType);
             state.EnglishSentence = "";
             result.BlockStates[block.blockId] = state;
@@ -169,6 +178,9 @@ public static class BossGraphCompiler
                 modState.HasLinkedCommand = true;
                 modState.LinkedCommand = actionBlock.commandType;
                 modState.StatusHint = "Linked to " + BossGraphLayoutHelper.GetCommandLabel(actionBlock.commandType, presets) + ".";
+
+                BossGraphBlockVisualState actionState = result.BlockStates[actionBlock.blockId];
+                actionState.LinkedModifier = modBlock.attackModifier;
             }
         }
         return modifierByActionId;
@@ -221,14 +233,16 @@ public static class BossGraphCompiler
             outputRules.Add(rule);
 
             bool isOnEnrage = rule.conditionType == BossConditionType.OnEnrage;
+            bool isOnFightStart = rule.conditionType == BossConditionType.OnFightStart;
+            bool isOneShot = isOnEnrage == true || isOnFightStart == true;
             int rank = 0;
-            if (isOnEnrage == false)
+            if (isOneShot == false)
             {
                 normalPriorityCounter = normalPriorityCounter + 1;
                 rank = normalPriorityCounter;
             }
 
-            ApplyCompiledChainStates(cond, act, mod, rule, isOnEnrage, rank, presets, result);
+            ApplyCompiledChainStates(cond, act, mod, rule, isOnEnrage, isOnFightStart, rank, presets, result);
         }
     }
 
@@ -279,18 +293,25 @@ public static class BossGraphCompiler
         BossGraphBlockData mod,
         BossRuleData rule,
         bool isOnEnrage,
+        bool isOnFightStart,
         int rank,
         BossRulePresets presets,
         BossGraphCompileResult result)
     {
+        bool isOneShot = isOnEnrage == true || isOnFightStart == true;
         string sentence = BossGraphLayoutHelper.BuildEnglishSentence(rule, presets);
 
         BossGraphBlockVisualState condState = result.BlockStates[cond.blockId];
         condState.IsActive = true;
         condState.IsOnEnrageRule = isOnEnrage;
+        condState.IsOnFightStartRule = isOnFightStart;
         if (isOnEnrage == true)
         {
             condState.StatusHint = "Fires once on Enrage.";
+        }
+        else if (isOnFightStart == true)
+        {
+            condState.StatusHint = "Fires once at fight start.";
         }
         else
         {
@@ -301,11 +322,17 @@ public static class BossGraphCompiler
         BossGraphBlockVisualState actState = result.BlockStates[act.blockId];
         actState.IsActive = true;
         actState.IsOnEnrageRule = isOnEnrage;
+        actState.IsOnFightStartRule = isOnFightStart;
+        actState.LinkedModifier = rule.attackModifier;
         actState.ThreatCost = rule.threatCost;
         actState.EnglishSentence = sentence;
         if (isOnEnrage == true)
         {
             actState.StatusHint = "Phase 2 opener (fires once).";
+        }
+        else if (isOnFightStart == true)
+        {
+            actState.StatusHint = "Fight start opener (fires once).";
         }
         else
         {
@@ -318,7 +345,8 @@ public static class BossGraphCompiler
             BossGraphBlockVisualState modState = result.BlockStates[mod.blockId];
             modState.IsActive = true;
             modState.IsOnEnrageRule = isOnEnrage;
-            if (isOnEnrage == false && (modState.PriorityRank == 0 || rank < modState.PriorityRank))
+            modState.IsOnFightStartRule = isOnFightStart;
+            if (isOneShot == false && (modState.PriorityRank == 0 || rank < modState.PriorityRank))
             {
                 modState.PriorityRank = rank;
             }

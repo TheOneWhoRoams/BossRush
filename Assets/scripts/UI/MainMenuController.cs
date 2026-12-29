@@ -140,6 +140,7 @@ public class MainMenuController : MonoBehaviour
         _viewRefs.PlayButton.onClick.AddListener(HandlePlayClicked);
         _viewRefs.CreateButton.onClick.AddListener(HandleCreateClicked);
         _viewRefs.LoadButton.onClick.AddListener(HandleLoadClicked);
+        _viewRefs.OpenFolderButton.onClick.AddListener(HandleOpenFolderClicked);
         _viewRefs.TutorialButton.onClick.AddListener(HandleTutorialClicked);
         _viewRefs.ExitButton.onClick.AddListener(HandleExitClicked);
 
@@ -173,9 +174,12 @@ public class MainMenuController : MonoBehaviour
         string normalizedPath = folderPath.Replace('\\', '/');
         Application.OpenURL("file:///" + normalizedPath);
 
-        if (_loadModal != null)
+        string message = "Opened ruleset folder: " + folderPath;
+        SetStatusMessage(message);
+
+        if (_loadModal != null && _loadModal.IsOpen == true)
         {
-            _loadModal.SetStatus("Opened folder: " + folderPath);
+            _loadModal.SetStatus(message);
         }
     }
 

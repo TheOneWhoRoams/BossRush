@@ -11,12 +11,17 @@ public class BossGraphBlockStatePresenter
     private readonly BossGraphBlockData _blockData;
     private readonly BossRulePresets _presets;
     private readonly BossGraphBlockRefs _refs;
+    private readonly RectTransform _blockRect;
 
     private List<BossAttackModifier> _validModifiers = new List<BossAttackModifier>();
     private bool _hasModifierUiState;
     private bool _cachedModifierHasLinked;
     private BossCommandType _cachedModifierCommand;
     private BossAttackModifier _cachedModifierValue;
+    private bool _hasActionSpecState;
+    private BossCommandType _cachedActionCommand;
+    private BossAttackModifier _cachedActionModifier;
+    private bool _cachedActionOneShot;
     private float _cachedThreatFillRatio = -1f;
 
     public List<BossAttackModifier> ValidModifiers
@@ -24,11 +29,16 @@ public class BossGraphBlockStatePresenter
         get { return _validModifiers; }
     }
 
-    public BossGraphBlockStatePresenter(BossGraphBlockData blockData, BossRulePresets presets, BossGraphBlockRefs refs)
+    public BossGraphBlockStatePresenter(
+        BossGraphBlockData blockData,
+        BossRulePresets presets,
+        BossGraphBlockRefs refs,
+        RectTransform blockRect)
     {
         _blockData = blockData;
         _presets = presets;
         _refs = refs;
+        _blockRect = blockRect;
     }
 
     public float[] ResolveBurstDelaysFromDropdowns()
@@ -112,9 +122,12 @@ public class BossGraphBlockStatePresenter
     private void UpdateConditionCompiledUi(BossGraphBlockVisualState state)
     {
         bool isOnEnrage = _blockData.conditionType == BossConditionType.OnEnrage;
+        bool isOnFightStart = _blockData.conditionType == BossConditionType.OnFightStart;
+        bool isOneShot = isOnEnrage == true || isOnFightStart == true;
+
         if (_refs.RangeFieldObject != null)
         {
-            bool showRange = isOnEnrage == false;
+            bool showRange = isOneShot == false;
             if (_refs.RangeFieldObject.activeSelf != showRange)
             {
                 _refs.RangeFieldObject.SetActive(showRange);
@@ -127,6 +140,10 @@ public class BossGraphBlockStatePresenter
             if (isOnEnrage == true)
             {
                 title = "ON ENRAGE TRIGGER";
+            }
+            else if (isOnFightStart == true)
+            {
+                title = "ON FIGHT START TRIGGER";
             }
             else if (state.IsActive == true && state.PriorityRank > 0)
             {
@@ -142,12 +159,19 @@ public class BossGraphBlockStatePresenter
 
     private void UpdateActionCompiledUi(BossGraphBlockVisualState state)
     {
+        bool isOneShot = state.IsOnEnrageRule == true || state.IsOnFightStartRule == true;
+        UpdateActionFieldApplicability(state.LinkedModifier, isOneShot);
+
         if (_refs.HeaderTitleText != null)
         {
             string header = "THEN ACTION  (Not Linked)";
             if (state.IsActive == true && state.IsOnEnrageRule == true)
             {
                 header = "THEN ACTION  (On Enrage)";
+            }
+            else if (state.IsActive == true && state.IsOnFightStartRule == true)
+            {
+                header = "THEN ACTION  (On Fight Start)";
             }
             else if (state.IsActive == true && state.PriorityRank > 0)
             {
@@ -162,7 +186,7 @@ public class BossGraphBlockStatePresenter
         if (_refs.ThreatLabelText != null)
         {
             string threatText = "Threat: " + state.ThreatCost.ToString();
-            if (state.IsOnEnrageRule == true)
+            if (isOneShot == true)
             {
                 threatText = threatText + " (Once)";
             }
@@ -205,6 +229,25 @@ public class BossGraphBlockStatePresenter
             if (_refs.SentenceText.text != sentence) { _refs.SentenceText.text = sentence; }
             if (_refs.SentenceText.color != sentenceColor) { _refs.SentenceText.color = sentenceColor; }
         }
+    }
+
+    private void UpdateActionFieldApplicability(BossAttackModifier linkedModifier, bool isOneShot)
+    {
+        if (_hasActionSpecState == true
+            && _cachedActionCommand == _blockData.commandType
+            && _cachedActionModifier == linkedModifier
+            && _cachedActionOneShot == isOneShot)
+        {
+            return;
+        }
+
+        _hasActionSpecState = true;
+        _cachedActionCommand = _blockData.commandType;
+        _cachedActionModifier = linkedModifier;
+        _cachedActionOneShot = isOneShot;
+
+        BossAttackFieldSpec spec = BossAttackTuningSpec.Resolve(_blockData.commandType, linkedModifier, isOneShot);
+        BossGraphBlockBodyBuilder.ApplyActionFieldSpec(_refs, _blockData, _presets, _blockRect, spec);
     }
 
     private void UpdateModifierCompiledUi(BossGraphBlockVisualState state)

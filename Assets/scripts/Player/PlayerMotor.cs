@@ -32,6 +32,7 @@ public class PlayerMotor : MonoBehaviour
     [Header("Jump & Gravity")]
     [SerializeField] private float jumpHeight = 1.5f;
     [SerializeField] private float horizontalJumpForce = 7f;
+    [SerializeField] private float jumpStaminaCost = 15f;
     [SerializeField] private float gravity = -20f;
 
     [Header("Stagger & Knockback")]
@@ -223,8 +224,8 @@ public class PlayerMotor : MonoBehaviour
     private void HandleJump()
     {
         _locomotionMotor.TryJump(
-            _stateMachine, _controller, cameraTransform, _input.MoveInput,
-            horizontalJumpForce, jumpHeight, gravity
+            _stateMachine, _controller, _resources, cameraTransform, _input.MoveInput,
+            horizontalJumpForce, jumpHeight, jumpStaminaCost, gravity
         );
     }
 

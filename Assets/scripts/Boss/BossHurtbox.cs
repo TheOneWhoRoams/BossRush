@@ -20,6 +20,14 @@ public class BossHurtbox : MonoBehaviour
     [SerializeField] private Resources bossResources;
     [SerializeField] private BossTreeVisualController visualController;
 
+    [Header("Base Zone Multipliers")]
+    [Tooltip("Scales non-weakpoint HP damage on LowerTrunk, and all HP damage on Core.")]
+    [Min(0f)]
+    [SerializeField] private float damageTakenMultiplier = 1.0f;
+    [Tooltip("Scales non-weakpoint poise damage on LowerTrunk, and all poise damage on Core.")]
+    [Min(0f)]
+    [SerializeField] private float poiseDamageMultiplier = 1.0f;
+
     [Header("Weakpoint Multipliers")]
     [SerializeField] private float heavyExposedDamageMultiplier = 1.6f;
     [SerializeField] private float rangedCoreDamageMultiplier = 2.0f;
@@ -29,6 +37,16 @@ public class BossHurtbox : MonoBehaviour
     public BossHurtboxZone HurtboxZone
     {
         get { return hurtboxZone; }
+    }
+
+    public float DamageTakenMultiplier
+    {
+        get { return damageTakenMultiplier; }
+    }
+
+    public float PoiseDamageMultiplier
+    {
+        get { return poiseDamageMultiplier; }
     }
 
     public IDamageable TargetDamageable
@@ -74,8 +92,11 @@ public class BossHurtbox : MonoBehaviour
             return false;
         }
 
-        float finalDamage = baseDamage;
-        float finalPoise = basePoiseDamage;
+        float safeDamageMultiplier = Mathf.Max(0f, damageTakenMultiplier);
+        float safePoiseMultiplier = Mathf.Max(0f, poiseDamageMultiplier);
+
+        float finalDamage = baseDamage * safeDamageMultiplier;
+        float finalPoise = basePoiseDamage * safePoiseMultiplier;
         bool isWeakpointCrit = false;
 
         if (hurtboxZone == BossHurtboxZone.LowerTrunk)
@@ -91,13 +112,13 @@ public class BossHurtbox : MonoBehaviour
         {
             if (attackKind == PlayerAttackKind.Ranged)
             {
-                finalDamage = baseDamage * rangedCoreDamageMultiplier;
-                finalPoise = basePoiseDamage * weakpointPoiseMultiplier;
+                finalDamage = baseDamage * safeDamageMultiplier * rangedCoreDamageMultiplier;
+                finalPoise = basePoiseDamage * safePoiseMultiplier * weakpointPoiseMultiplier;
                 isWeakpointCrit = true;
             }
             else
             {
-                finalDamage = baseDamage * meleeGroundedCoreDamageMultiplier;
+                finalDamage = baseDamage * safeDamageMultiplier * meleeGroundedCoreDamageMultiplier;
                 finalPoise = 0f;
                 isWeakpointCrit = true;
             }

@@ -5,7 +5,8 @@ public enum BossConditionType
 {
     PlayerDistanceLessThan = 0,
     PlayerDistanceGreaterThan = 1,
-    OnEnrage = 2
+    OnEnrage = 2,
+    OnFightStart = 3
 }
 
 public enum BossCommandType

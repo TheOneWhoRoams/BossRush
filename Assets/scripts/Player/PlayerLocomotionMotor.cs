@@ -39,15 +39,27 @@ public class PlayerLocomotionMotor
     public void TryJump(
         PlayerStateMachine stateMachine,
         CharacterController controller,
+        Resources resources,
         Transform cameraTransform,
         Vector2 moveInput,
         float horizontalJumpForce,
         float jumpHeight,
+        float jumpStaminaCost,
         float gravity)
     {
         if (stateMachine.CanJump == false || controller.isGrounded == false)
         {
             return;
+        }
+
+        if (resources != null && resources.HasStamina() == false)
+        {
+            return;
+        }
+
+        if (resources != null && jumpStaminaCost > 0f)
+        {
+            resources.SpendStamina(jumpStaminaCost);
         }
 
         Vector3 moveDirection = GetCameraRelativeMoveDir(cameraTransform, moveInput);

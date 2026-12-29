@@ -108,7 +108,7 @@ public class BossRulePresets
 
     public BossRulePresets()
     {
-        _conditionLabels = BuildList("Player is Within", "Player is Beyond");
+        _conditionLabels = BuildList("Player is Within", "Player is Beyond", "Fight Starts (Once)");
         _phase2ConditionLabels = BuildList("Player is Within", "Player is Beyond", "Boss Enrages (Once)");
         _commandLabels = BuildList("Shockwave", "Root Sweep", "Vine Lash Combo", "Focus Lens", "Bloom", "Glyph Rupture");
 

@@ -32,6 +32,7 @@ public class PlayerRangedAttackRunner
     private const float CrosshairSize = 6f;
 
     private float _chargeTimer;
+    private float _staminaSpentDuringCharge;
     private bool _isCharged;
     private Vector3 _cubeBaseScale;
 
@@ -67,14 +68,21 @@ public class PlayerRangedAttackRunner
     public void ResetChargeState()
     {
         _chargeTimer = 0f;
+        _staminaSpentDuringCharge = 0f;
         _isCharged = false;
     }
 
-    public void BeginCharge(PlayerCombat owner, PlayerStateMachine stateMachine, Transform chargeCube)
+    public void BeginCharge(PlayerCombat owner, PlayerStateMachine stateMachine, Resources resources, Transform chargeCube)
     {
         stateMachine.SetState(PlayerState.Shooting);
         _chargeTimer = 0f;
+        _staminaSpentDuringCharge = 0f;
         _isCharged = false;
+
+        if (resources != null)
+        {
+            resources.ResetStaminaRegenDelay();
+        }
 
         if (chargeCube != null)
         {
@@ -88,8 +96,10 @@ public class PlayerRangedAttackRunner
     public void UpdateCharge(
         PlayerCombat owner,
         PlayerStateMachine stateMachine,
+        Resources resources,
         Transform chargeCube,
         float chargeTime,
+        float rangedStaminaCost,
         float cubeSpinSpeed)
     {
         if (stateMachine.IsShooting == false)
@@ -97,21 +107,29 @@ public class PlayerRangedAttackRunner
             return;
         }
 
+        if (resources != null)
+        {
+            resources.ResetStaminaRegenDelay();
+        }
+
         if (_isCharged == true)
         {
             return;
         }
 
-        _chargeTimer = _chargeTimer + Time.deltaTime;
+        float dt = Time.deltaTime;
+        _chargeTimer = _chargeTimer + dt;
+        DrainChargeStamina(resources, chargeTime, rangedStaminaCost, dt);
 
         if (chargeCube != null)
         {
-            float spinAmount = cubeSpinSpeed * Time.deltaTime;
+            float spinAmount = cubeSpinSpeed * dt;
             chargeCube.Rotate(Vector3.up * spinAmount, Space.Self);
         }
 
         if (_chargeTimer >= chargeTime)
         {
+            FlushRemainingChargeStamina(resources, rangedStaminaCost);
             _isCharged = true;
 
             if (chargeCube != null)
@@ -145,10 +163,11 @@ public class PlayerRangedAttackRunner
 
         if (_isCharged == true)
         {
-            resources.SpendStamina(config.StaminaCost);
+            FlushRemainingChargeStamina(resources, config.StaminaCost);
             FireRaycast(owner, chargeCube, targetLayers, config);
         }
 
+        _staminaSpentDuringCharge = 0f;
         owner.ReturnToLocomotionState();
     }
 
@@ -170,6 +189,52 @@ public class PlayerRangedAttackRunner
 
         Rect crosshairRect = new Rect(posX, posY, CrosshairSize, CrosshairSize);
         GUI.Box(crosshairRect, GUIContent.none);
+    }
+
+    private void DrainChargeStamina(Resources resources, float chargeTime, float rangedStaminaCost, float dt)
+    {
+        if (resources == null || rangedStaminaCost <= 0f)
+        {
+            return;
+        }
+
+        float remaining = rangedStaminaCost - _staminaSpentDuringCharge;
+        if (remaining <= 0f)
+        {
+            return;
+        }
+
+        float spendAmount = remaining;
+        if (chargeTime > 0f)
+        {
+            spendAmount = (rangedStaminaCost / chargeTime) * dt;
+        }
+
+        if (spendAmount > remaining)
+        {
+            spendAmount = remaining;
+        }
+
+        if (spendAmount > 0f)
+        {
+            _staminaSpentDuringCharge = _staminaSpentDuringCharge + spendAmount;
+            resources.SpendStamina(spendAmount);
+        }
+    }
+
+    private void FlushRemainingChargeStamina(Resources resources, float rangedStaminaCost)
+    {
+        if (resources == null || rangedStaminaCost <= 0f)
+        {
+            return;
+        }
+
+        float remaining = rangedStaminaCost - _staminaSpentDuringCharge;
+        if (remaining > 0.0001f)
+        {
+            _staminaSpentDuringCharge = rangedStaminaCost;
+            resources.SpendStamina(remaining);
+        }
     }
 
     private void FireRaycast(

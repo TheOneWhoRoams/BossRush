@@ -155,7 +155,12 @@ public static class BossGraphHydrator
             string newId = "block_" + nextBlockNumber.ToString();
             nextBlockNumber = nextBlockNumber + 1;
             idRemap[sourceBlocks[i].blockId] = newId;
-            blueprint.graphBlocks.Add(CloneBlock(sourceBlocks[i], newId, BossRulePhase.EnragedOnly, 0f, 0f));
+            BossGraphBlockData cloned = CloneBlock(sourceBlocks[i], newId, BossRulePhase.EnragedOnly, 0f, 0f);
+            if (cloned.blockType == BossGraphBlockType.Condition && cloned.conditionType == BossConditionType.OnFightStart)
+            {
+                cloned.conditionType = BossConditionType.OnEnrage;
+            }
+            blueprint.graphBlocks.Add(cloned);
         }
 
         if (blueprint.graphLinks != null)

@@ -13,6 +13,7 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
     private RectTransform _workspaceRect;
     private BossGraphBlockRefs _refs;
     private BossGraphBlockStatePresenter _presenter;
+    private BossBuilderTooltipOverlay _tooltipOverlay;
 
     private Vector2 _dragOffset;
     private bool _isDragging;
@@ -31,11 +32,13 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
         BossRulePresets presets,
         RectTransform workspaceRect,
         Font uiFont,
-        Sprite whiteSprite)
+        Sprite whiteSprite,
+        BossBuilderTooltipOverlay tooltipOverlay)
     {
         _blockData = blockData;
         _presets = presets;
         _workspaceRect = workspaceRect;
+        _tooltipOverlay = tooltipOverlay;
 
         ProceduralUiFactory ui = new ProceduralUiFactory(uiFont, whiteSprite);
         ProceduralUiDropdownBuilder dropdownBuilder = new ProceduralUiDropdownBuilder(uiFont, whiteSprite);
@@ -47,8 +50,8 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
             _blockRect = gameObject.AddComponent<RectTransform>();
         }
 
-        _refs = BossGraphBlockBodyBuilder.BuildCard(gameObject, _blockRect, _blockData, _presets, ui, dropdownBuilder, dropdownStyle);
-        _presenter = new BossGraphBlockStatePresenter(_blockData, _presets, _refs);
+        _refs = BossGraphBlockBodyBuilder.BuildCard(gameObject, _blockRect, _blockData, _presets, ui, dropdownBuilder, dropdownStyle, _tooltipOverlay);
+        _presenter = new BossGraphBlockStatePresenter(_blockData, _presets, _refs, _blockRect);
         BindUiListeners();
         ApplyClampedPosition(new Vector2(_blockData.uiPosX, _blockData.uiPosY));
     }
@@ -100,6 +103,7 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
             return;
         }
 
+        if (_tooltipOverlay != null) { _tooltipOverlay.Hide(); }
         _dragOffset = _blockRect.anchoredPosition - localPointer;
         _isDragging = true;
     }
@@ -188,7 +192,11 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
         }
     }
 
-    private void HandleConditionChanged(int idx) { _blockData.conditionType = (BossConditionType)idx; NotifyChanged(); }
+    private void HandleConditionChanged(int idx)
+    {
+        _blockData.conditionType = BossGraphLayoutHelper.GetConditionTypeFromDropdownIndex(_blockData.rulePhase, idx);
+        NotifyChanged();
+    }
     private void HandleRangeChanged(int idx) { _blockData.conditionThreshold = _presets.GetRangeValue(idx); NotifyChanged(); }
     private void HandleCommandChanged(int idx) { _blockData.commandType = (BossCommandType)idx; NotifyChanged(); }
     private void HandleWindupChanged(int idx) { _blockData.windupDuration = _presets.GetWindupValue(idx); NotifyChanged(); }

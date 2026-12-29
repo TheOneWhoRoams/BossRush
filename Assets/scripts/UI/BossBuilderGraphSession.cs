@@ -123,6 +123,24 @@ public class BossBuilderGraphSession
         return block;
     }
 
+    public BossGraphBlockData InsertFightStartTrigger(Vector2 localPos)
+    {
+        _lastActivePhase = BossRulePhase.Always;
+        string blockId = AllocateBlockId();
+        BossGraphBlockData block = BossGraphCompiler.CreateDefaultBlock(
+            blockId,
+            BossGraphBlockType.Condition,
+            BossRulePhase.Always,
+            localPos.x,
+            localPos.y,
+            _presets
+        );
+        block.conditionType = BossConditionType.OnFightStart;
+        _workingBlueprint.graphBlocks.Add(block);
+        SpawnBlockView(block);
+        return block;
+    }
+
     public BossGraphBlockData InsertEnrageTrigger(Vector2 localPos)
     {
         _lastActivePhase = BossRulePhase.EnragedOnly;
@@ -265,7 +283,7 @@ public class BossBuilderGraphSession
         obj.transform.SetParent(container, false);
 
         BossGraphBlockView view = obj.AddComponent<BossGraphBlockView>();
-        view.Initialize(block, _presets, container, _uiFont, _whiteSprite);
+        view.Initialize(block, _presets, container, _uiFont, _whiteSprite, _layout.TooltipOverlay);
 
         if (_onBlockDataChanged != null) { view.OnBlockDataChanged += _onBlockDataChanged; }
         if (_onBlockMoved != null) { view.OnBlockMoved += _onBlockMoved; }

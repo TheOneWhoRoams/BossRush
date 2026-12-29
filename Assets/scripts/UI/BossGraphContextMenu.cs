@@ -12,6 +12,7 @@ public class BossGraphContextMenu
     private UnityEngine.UI.Text _headerText;
 
     private GameObject _workspaceSectionObject;
+    private GameObject _fightStartTriggerButtonObject;
     private GameObject _enrageTriggerButtonObject;
     private GameObject _blockSectionObject;
 
@@ -32,6 +33,7 @@ public class BossGraphContextMenu
     }
 
     public event Action<BossRulePhase, BossGraphBlockType, Vector2> OnInsertBlockRequested;
+    public event Action<Vector2> OnInsertFightStartTriggerRequested;
     public event Action<Vector2> OnInsertEnrageTriggerRequested;
     public event Action<BossRulePhase> OnTidyLayoutRequested;
     public event Action<string> OnDuplicateBlockRequested;
@@ -110,6 +112,7 @@ public class BossGraphContextMenu
         }
 
         if (_workspaceSectionObject != null) { _workspaceSectionObject.SetActive(true); }
+        if (_fightStartTriggerButtonObject != null) { _fightStartTriggerButtonObject.SetActive(phase == BossRulePhase.Always); }
         if (_enrageTriggerButtonObject != null) { _enrageTriggerButtonObject.SetActive(phase == BossRulePhase.EnragedOnly); }
         if (_blockSectionObject != null) { _blockSectionObject.SetActive(false); }
 
@@ -183,6 +186,10 @@ public class BossGraphContextMenu
         UnityEngine.UI.Button insertCondition = CreateMenuItem("InsertConditionBtn", "Insert Condition (\"If...\")", _workspaceSectionObject.transform, new Color(0.14f, 0.34f, 0.46f, 1f), new Color(0.20f, 0.48f, 0.64f, 1f));
         insertCondition.onClick.AddListener(HandleInsertCondition);
 
+        UnityEngine.UI.Button insertFightStartOpener = CreateMenuItem("InsertFightStartOpenerBtn", "Insert Fight Start Opener (Once)", _workspaceSectionObject.transform, new Color(0.14f, 0.44f, 0.56f, 1f), new Color(0.20f, 0.62f, 0.78f, 1f));
+        insertFightStartOpener.onClick.AddListener(HandleInsertFightStartTrigger);
+        _fightStartTriggerButtonObject = insertFightStartOpener.gameObject;
+
         UnityEngine.UI.Button insertEnrageOpener = CreateMenuItem("InsertEnrageOpenerBtn", "Insert Enrage Opener (Once)", _workspaceSectionObject.transform, new Color(0.56f, 0.14f, 0.30f, 1f), new Color(0.76f, 0.22f, 0.42f, 1f));
         insertEnrageOpener.onClick.AddListener(HandleInsertEnrageTrigger);
         _enrageTriggerButtonObject = insertEnrageOpener.gameObject;
@@ -235,6 +242,12 @@ public class BossGraphContextMenu
     {
         Close();
         if (OnInsertBlockRequested != null) { OnInsertBlockRequested.Invoke(_targetPhase, BossGraphBlockType.Condition, _targetWorkspacePos); }
+    }
+
+    private void HandleInsertFightStartTrigger()
+    {
+        Close();
+        if (OnInsertFightStartTriggerRequested != null) { OnInsertFightStartTriggerRequested.Invoke(_targetWorkspacePos); }
     }
 
     private void HandleInsertEnrageTrigger()

@@ -7,6 +7,7 @@ public class BossGraphBlockRefs
     public UnityEngine.UI.Text HeaderTitleText;
     public UnityEngine.UI.Button DeleteButton;
     public UnityEngine.UI.Text StatusText;
+    public GameObject ThreatRowObject;
     public UnityEngine.UI.Text ThreatLabelText;
     public RectTransform ThreatFillRect;
     public UnityEngine.UI.Image ThreatFillImage;
@@ -18,6 +19,15 @@ public class BossGraphBlockRefs
     public GameObject RangeFieldObject;
     public UnityEngine.UI.Dropdown ConditionDropdown;
     public UnityEngine.UI.Dropdown RangeDropdown;
+
+    public GameObject TuningRow1Object;
+    public GameObject TuningRow2Object;
+    public GameObject WindupFieldObject;
+    public GameObject DamageFieldObject;
+    public GameObject SizeFieldObject;
+    public GameObject CooldownFieldObject;
+    public UnityEngine.UI.Text SizeFieldLabelText;
+    public BossBuilderTooltipTarget SizeTooltipTarget;
 
     public UnityEngine.UI.Dropdown CommandDropdown;
     public UnityEngine.UI.Dropdown WindupDropdown;
@@ -51,6 +61,39 @@ public static class BossGraphBlockBodyBuilder
         return ActionWidth;
     }
 
+    public static void ApplyActionFieldSpec(
+        BossGraphBlockRefs refs,
+        BossGraphBlockData blockData,
+        BossRulePresets presets,
+        RectTransform blockRect,
+        BossAttackFieldSpec spec)
+    {
+        if (refs == null) { return; }
+
+        if (refs.WindupFieldObject != null && refs.WindupFieldObject.activeSelf != spec.ShowWindup) { refs.WindupFieldObject.SetActive(spec.ShowWindup); }
+        if (refs.SizeFieldObject != null && refs.SizeFieldObject.activeSelf != spec.ShowSize) { refs.SizeFieldObject.SetActive(spec.ShowSize); }
+        if (refs.CooldownFieldObject != null && refs.CooldownFieldObject.activeSelf != spec.ShowCooldown) { refs.CooldownFieldObject.SetActive(spec.ShowCooldown); }
+
+        bool showRow2 = spec.ShowSize == true || spec.ShowCooldown == true;
+        if (refs.TuningRow2Object != null && refs.TuningRow2Object.activeSelf != showRow2) { refs.TuningRow2Object.SetActive(showRow2); }
+
+        if (spec.ShowSize == true)
+        {
+            if (refs.SizeFieldLabelText != null && refs.SizeFieldLabelText.text != spec.SizeFieldHeader) { refs.SizeFieldLabelText.text = spec.SizeFieldHeader; }
+            if (refs.SizeTooltipTarget != null) { refs.SizeTooltipTarget.UpdateContent(spec.SizeTooltipTitle, spec.SizeTooltipBody); }
+            if (refs.RadiusDropdown != null && presets != null && blockData != null)
+            {
+                int selectedIdx = presets.GetRadiusIndex(blockData.radius);
+                refs.RadiusDropdown.ClearOptions();
+                refs.RadiusDropdown.AddOptions(BossAttackTuningSpec.BuildSizeOptionList(spec));
+                refs.RadiusDropdown.SetValueWithoutNotify(selectedIdx);
+                refs.RadiusDropdown.RefreshShownValue();
+            }
+        }
+
+        if (blockRect != null) { UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(blockRect); }
+    }
+
     public static BossGraphBlockRefs BuildCard(
         GameObject cardObject,
         RectTransform blockRect,
@@ -58,7 +101,8 @@ public static class BossGraphBlockBodyBuilder
         BossRulePresets presets,
         ProceduralUiFactory ui,
         ProceduralUiDropdownBuilder dropdownBuilder,
-        ProceduralDropdownStyle dropdownStyle)
+        ProceduralDropdownStyle dropdownStyle,
+        BossBuilderTooltipOverlay tooltipOverlay)
     {
         BossGraphBlockRefs refs = new BossGraphBlockRefs();
 
@@ -104,14 +148,17 @@ public static class BossGraphBlockBodyBuilder
         if (blockData.blockType == BossGraphBlockType.Condition)
         {
             BuildConditionBody(cardObject.transform, blockData, presets, ui, dropdownBuilder, dropdownStyle, refs);
+            BossBuilderTooltipCatalog.AttachConditionTooltips(refs, tooltipOverlay);
         }
         else if (blockData.blockType == BossGraphBlockType.Action)
         {
             BuildActionBody(cardObject.transform, blockData, presets, ui, dropdownBuilder, dropdownStyle, refs);
+            BossBuilderTooltipCatalog.AttachActionTooltips(refs, tooltipOverlay);
         }
         else
         {
             BuildModifierBody(cardObject.transform, blockData, ui, dropdownBuilder, dropdownStyle, refs);
+            BossBuilderTooltipCatalog.AttachModifierTooltips(refs, tooltipOverlay);
         }
 
         return refs;
@@ -169,10 +216,11 @@ public static class BossGraphBlockBodyBuilder
             conditionOptions = presets.Phase2ConditionLabels;
         }
 
-        refs.ConditionDropdown = CreateLabeledDropdown("ConditionField", "WHEN", parent, conditionOptions, (int)blockData.conditionType, 1f, ui, dropdownBuilder, dropdownStyle);
+        int conditionIndex = BossGraphLayoutHelper.GetConditionDropdownIndex(blockData.rulePhase, blockData.conditionType);
+        refs.ConditionDropdown = CreateLabeledDropdown("ConditionField", "WHEN", parent, conditionOptions, conditionIndex, 1f, ui, dropdownBuilder, dropdownStyle);
         refs.RangeDropdown = CreateLabeledDropdown("RangeField", "DISTANCE", parent, presets.RangeLabels, presets.GetRangeIndex(blockData.conditionThreshold), 1f, ui, dropdownBuilder, dropdownStyle);
         refs.RangeFieldObject = refs.RangeDropdown.transform.parent.gameObject;
-        refs.RangeFieldObject.SetActive(blockData.conditionType != BossConditionType.OnEnrage);
+        refs.RangeFieldObject.SetActive(BossGraphLayoutHelper.IsOneShotTrigger(blockData.conditionType) == false);
     }
 
     private static void BuildActionBody(
@@ -192,12 +240,20 @@ public static class BossGraphBlockBodyBuilder
         refs.CommandDropdown = CreateLabeledDropdown("CommandField", "BOSS ATTACK", parent, presets.CommandLabels, (int)blockData.commandType, 1f, ui, dropdownBuilder, dropdownStyle);
 
         GameObject row1 = ui.CreateHorizontalRow("TuningRow1", parent, 38f, 5f, Color.clear);
+        refs.TuningRow1Object = row1;
         refs.WindupDropdown = CreateLabeledDropdown("WindupField", "WIND-UP", row1.transform, presets.WindupLabels, presets.GetWindupIndex(blockData.windupDuration), 1f, ui, dropdownBuilder, dropdownStyle);
+        refs.WindupFieldObject = refs.WindupDropdown.transform.parent.gameObject;
         refs.DamageDropdown = CreateLabeledDropdown("DamageField", "DAMAGE", row1.transform, presets.DamageLabels, presets.GetDamageIndex(blockData.damage), 1f, ui, dropdownBuilder, dropdownStyle);
+        refs.DamageFieldObject = refs.DamageDropdown.transform.parent.gameObject;
 
         GameObject row2 = ui.CreateHorizontalRow("TuningRow2", parent, 38f, 5f, Color.clear);
-        refs.RadiusDropdown = CreateLabeledDropdown("SizeField", "SIZE", row2.transform, presets.RadiusLabels, presets.GetRadiusIndex(blockData.radius), 1f, ui, dropdownBuilder, dropdownStyle);
+        refs.TuningRow2Object = row2;
+        refs.RadiusDropdown = CreateLabeledDropdown("SizeField", "BLAST SIZE", row2.transform, presets.RadiusLabels, presets.GetRadiusIndex(blockData.radius), 1f, ui, dropdownBuilder, dropdownStyle);
+        refs.SizeFieldObject = refs.RadiusDropdown.transform.parent.gameObject;
+        Transform sizeLabelTf = refs.SizeFieldObject.transform.Find("FieldLabel");
+        if (sizeLabelTf != null) { refs.SizeFieldLabelText = sizeLabelTf.GetComponent<UnityEngine.UI.Text>(); }
         refs.CooldownDropdown = CreateLabeledDropdown("CooldownField", "COOLDOWN", row2.transform, presets.CooldownLabels, presets.GetCooldownIndex(blockData.cooldownDuration), 1f, ui, dropdownBuilder, dropdownStyle);
+        refs.CooldownFieldObject = refs.CooldownDropdown.transform.parent.gameObject;
 
         BuildThreatStrip(parent, ui, refs);
 
@@ -237,6 +293,7 @@ public static class BossGraphBlockBodyBuilder
     private static void BuildThreatStrip(Transform parent, ProceduralUiFactory ui, BossGraphBlockRefs refs)
     {
         GameObject row = ui.CreateHorizontalRow("ThreatRow", parent, 19f, 6f, new Color(0.06f, 0.09f, 0.15f, 1f));
+        refs.ThreatRowObject = row;
         UnityEngine.UI.HorizontalLayoutGroup horizontalLayout = row.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
         horizontalLayout.padding = new RectOffset(6, 6, 2, 2);
 

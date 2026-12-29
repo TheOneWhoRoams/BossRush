@@ -6,9 +6,7 @@ public class FocusLensCommand : IBossCommand
     private const float MinTrackingDuration = 0.55f;
     private const float MinPostShotRecovery = 2.15f;
     private const float PostRetractGraceDuration = 0.35f;
-    private const float RangeScaleFromRadius = 3.5f;
-    private const float MinBeamRange = 18f;
-    private const float MaxBeamRange = 48f;
+    private const float FullArenaBeamRange = 35f;
 
     // Burst Fire & Mix-Up tuning
     private const float ChargeMixUpMultiplier = 1.55f;
@@ -21,7 +19,6 @@ public class FocusLensCommand : IBossCommand
     private readonly float _windupDuration;
     private readonly float _recoveryDuration;
     private readonly float _damage;
-    private readonly float _radius;
     private readonly float _poiseDamage;
     private readonly float _knockbackForce;
     private readonly float _knockbackUpwardForce;
@@ -42,7 +39,6 @@ public class FocusLensCommand : IBossCommand
         _windupDuration = ClampNonNegative(windupDuration);
         _recoveryDuration = ClampNonNegative(recoveryDuration);
         _damage = ClampNonNegative(damage);
-        _radius = ClampNonNegative(radius);
         _poiseDamage = ClampNonNegative(poiseDamage);
         _knockbackForce = ClampNonNegative(knockbackForce);
         _knockbackUpwardForce = ClampNonNegative(knockbackUpwardForce);
@@ -66,7 +62,7 @@ public class FocusLensCommand : IBossCommand
             treeVisuals.SetCoreExposed(true);
         }
 
-        float beamRange = Mathf.Clamp(_radius * RangeScaleFromRadius, MinBeamRange, MaxBeamRange);
+        float beamRange = FullArenaBeamRange;
         float floorY = context.ArenaFloorY;
         float effectiveWindup = _windupDuration * context.ActiveWindupMultiplier;
         float baseTracking = Mathf.Max(MinTrackingDuration, effectiveWindup - FocusLensShotHelper.AimLockDuration);

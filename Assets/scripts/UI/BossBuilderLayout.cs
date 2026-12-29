@@ -26,8 +26,10 @@ public class BossBuilderLayout
     private UnityEngine.UI.Text _enrageBannerText;
     private GameObject _splitDividerObject;
     private BossBuilderToolbarRefs _toolbar;
+    private BossBuilderTooltipOverlay _tooltipOverlay;
 
     public RectTransform CanvasRect { get { return _canvasRect; } }
+    public BossBuilderTooltipOverlay TooltipOverlay { get { return _tooltipOverlay; } }
     public RectTransform BaseWorkspaceRect { get { return _baseWorkspaceRect; } }
     public RectTransform BaseNodesContainerRect { get { return _baseNodesContainerRect; } }
     public BossGraphWireLayer BaseWireLayer { get { return _baseWireLayer; } }
@@ -67,6 +69,8 @@ public class BossBuilderLayout
         GameObject canvasObject = ui.CreateOverlayCanvas("BossBuilderCanvas", parent, ReferenceWidth, ReferenceHeight);
         _canvasRect = canvasObject.GetComponent<RectTransform>();
         BuildSplitWorkspaces(canvasObject.transform, ui, textures);
+
+        _tooltipOverlay = new BossBuilderTooltipOverlay();
         _toolbar = BossBuilderToolbarBuilder.Build(
             canvasObject.transform,
             ui,
@@ -75,8 +79,10 @@ public class BossBuilderLayout
             workingBlueprint,
             defaultBlueprintName,
             TopBarHeight,
-            StatusBarHeight
+            StatusBarHeight,
+            _tooltipOverlay
         );
+        _tooltipOverlay.Build(_canvasRect, ui);
 
         bool isEnrageEnabled = false;
         float initialRatio = 0.5f;

@@ -132,7 +132,7 @@ public class PlayerCombat : MonoBehaviour
 
     private void Update()
     {
-        _rangedAttackRunner.UpdateCharge(this, _stateMachine, chargeCube, chargeTime, cubeSpinSpeed);
+        _rangedAttackRunner.UpdateCharge(this, _stateMachine, _resources, chargeCube, chargeTime, rangedStaminaCost, cubeSpinSpeed);
     }
 
     private void OnGUI()
@@ -351,7 +351,7 @@ public class PlayerCombat : MonoBehaviour
             return;
         }
 
-        _rangedAttackRunner.BeginCharge(this, _stateMachine, chargeCube);
+        _rangedAttackRunner.BeginCharge(this, _stateMachine, _resources, chargeCube);
     }
 
     private void HandleShootReleased()

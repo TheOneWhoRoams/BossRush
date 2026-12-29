@@ -308,6 +308,11 @@ public class Resources : MonoBehaviour, IDamageable
         }
     }
 
+    public void ResetStaminaRegenDelay()
+    {
+        _regenTimer = staminaRegenDelay;
+    }
+
     public void ResetResources()
     {
         _currentHealth = maxHealth;

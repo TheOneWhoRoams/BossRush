@@ -82,6 +82,11 @@ public class BossBrainCommandRunner
         {
             _pacingController.StartEncounterGrace(currentTime);
         }
+
+        if (_specialTriggers != null)
+        {
+            _specialTriggers.ArmOnFightStartMove();
+        }
     }
 
     public void ApplyPostStaggerBreather(float currentTime)
@@ -109,9 +114,10 @@ public class BossBrainCommandRunner
         }
 
         _compiledRules = _compiler.Compile(blueprint);
+        BossRuleData onFightStartRule = _compiler.FindOnFightStartRule(blueprint);
         BossRuleData onEnrageRule = _compiler.FindOnEnrageRule(blueprint);
         _hasEnragedRuleset = HasAnyEnragedRules(_compiledRules);
-        _specialTriggers.ConfigureForBlueprint(blueprint, onEnrageRule, fallbackPhase2Ratio);
+        _specialTriggers.ConfigureForBlueprint(blueprint, onFightStartRule, onEnrageRule, fallbackPhase2Ratio);
     }
 
     public void ResetForStop(BossContext context, BossCombatAttackRigs attackRigs)
@@ -200,6 +206,11 @@ public class BossBrainCommandRunner
         }
 
         if (_specialTriggers.TryExecutePendingOnEnrageMove(this, _compiler, context, canConsiderAction) == true)
+        {
+            return true;
+        }
+
+        if (_specialTriggers.TryExecutePendingOnFightStartMove(this, _compiler, context, canConsiderAction, IsInNeutralLockout(Time.time)) == true)
         {
             return true;
         }

@@ -66,6 +66,25 @@ public class BossRuleCompiler
         return compiledCommands;
     }
 
+    public BossRuleData FindOnFightStartRule(BossBlueprintData blueprint)
+    {
+        if (blueprint == null || blueprint.rules == null)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < blueprint.rules.Count; i++)
+        {
+            BossRuleData rule = blueprint.rules[i];
+            if (rule != null && rule.conditionType == BossConditionType.OnFightStart && rule.rulePhase == BossRulePhase.Always)
+            {
+                return rule;
+            }
+        }
+
+        return null;
+    }
+
     public BossRuleData FindOnEnrageRule(BossBlueprintData blueprint)
     {
         if (blueprint == null || blueprint.rules == null)
@@ -110,7 +129,7 @@ public class BossRuleCompiler
             return null;
         }
 
-        if (ruleData.conditionType == BossConditionType.OnEnrage)
+        if (ruleData.conditionType == BossConditionType.OnEnrage || ruleData.conditionType == BossConditionType.OnFightStart)
         {
             return null;
         }

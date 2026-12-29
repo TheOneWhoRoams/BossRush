@@ -164,6 +164,56 @@ public static class BossGraphLayoutHelper
         }
     }
 
+    public static bool IsOneShotTrigger(BossConditionType conditionType)
+    {
+        if (conditionType == BossConditionType.OnEnrage || conditionType == BossConditionType.OnFightStart)
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    public static int GetConditionDropdownIndex(BossRulePhase phase, BossConditionType conditionType)
+    {
+        if (conditionType == BossConditionType.PlayerDistanceGreaterThan)
+        {
+            return 1;
+        }
+
+        if (phase == BossRulePhase.EnragedOnly && conditionType == BossConditionType.OnEnrage)
+        {
+            return 2;
+        }
+
+        if (phase != BossRulePhase.EnragedOnly && conditionType == BossConditionType.OnFightStart)
+        {
+            return 2;
+        }
+
+        return 0;
+    }
+
+    public static BossConditionType GetConditionTypeFromDropdownIndex(BossRulePhase phase, int dropdownIndex)
+    {
+        if (dropdownIndex == 1)
+        {
+            return BossConditionType.PlayerDistanceGreaterThan;
+        }
+
+        if (dropdownIndex == 2)
+        {
+            if (phase == BossRulePhase.EnragedOnly)
+            {
+                return BossConditionType.OnEnrage;
+            }
+
+            return BossConditionType.OnFightStart;
+        }
+
+        return BossConditionType.PlayerDistanceLessThan;
+    }
+
     public static string BuildEnglishSentence(BossRuleData rule, BossRulePresets presets)
     {
         if (rule == null || presets == null)
@@ -171,10 +221,9 @@ public static class BossGraphLayoutHelper
             return "";
         }
 
+        BossAttackFieldSpec spec = BossAttackTuningSpec.Resolve(rule.commandType, rule.attackModifier, rule.conditionType);
         string commandName = GetCommandLabel(rule.commandType, presets);
-        string windupWord = GetSafeListLabel(presets.WindupLabels, presets.GetWindupIndex(rule.windupDuration), "Medium").ToLower();
-        string damageWord = GetSafeListLabel(presets.DamageLabels, presets.GetDamageIndex(rule.damage), "Medium").ToLower();
-        string cooldownWord = GetSafeListLabel(presets.CooldownLabels, presets.GetCooldownIndex(rule.cooldownDuration), "Normal").ToLower();
+        string details = BuildRuleDetailSummary(rule, spec, presets);
 
         string modifierSuffix = "";
         if (rule.attackModifier != BossAttackModifier.None && presets.ModifierCatalog != null)
@@ -183,10 +232,14 @@ public static class BossGraphLayoutHelper
             modifierSuffix = " with " + modLabel;
         }
 
+        if (rule.conditionType == BossConditionType.OnFightStart)
+        {
+            return "When the fight starts, the boss immediately uses " + commandName + modifierSuffix + " (" + details + ").";
+        }
+
         if (rule.conditionType == BossConditionType.OnEnrage)
         {
-            return "When the boss enrages, the boss immediately uses " + commandName + modifierSuffix
-                + " (" + windupWord + " wind-up, " + damageWord + " damage).";
+            return "When the boss enrages, the boss immediately uses " + commandName + modifierSuffix + " (" + details + ").";
         }
 
         string conditionPhrase = "is within";
@@ -199,7 +252,56 @@ public static class BossGraphLayoutHelper
 
         return "If the player " + conditionPhrase + " " + rangePhrase
             + ", the boss uses " + commandName + modifierSuffix
-            + " (" + windupWord + " wind-up, " + damageWord + " damage, " + cooldownWord + " cooldown).";
+            + " (" + details + ").";
+    }
+
+    private static string BuildRuleDetailSummary(BossRuleData rule, BossAttackFieldSpec spec, BossRulePresets presets)
+    {
+        List<string> parts = new List<string>(4);
+
+        if (spec.ShowWindup == true)
+        {
+            string windupWord = GetSafeListLabel(presets.WindupLabels, presets.GetWindupIndex(rule.windupDuration), "Medium").ToLower();
+            parts.Add(windupWord + " wind-up");
+        }
+
+        string damageWord = GetSafeListLabel(presets.DamageLabels, presets.GetDamageIndex(rule.damage), "Medium").ToLower();
+        parts.Add(damageWord + " damage");
+
+        if (spec.ShowSize == true)
+        {
+            int sizeIdx = presets.GetRadiusIndex(rule.radius);
+            string sizePhrase = BossAttackTuningSpec.GetSizePhraseForSentence(spec, sizeIdx);
+            if (rule.commandType == BossCommandType.Bloom)
+            {
+                parts.Add(sizePhrase);
+            }
+            else if (rule.commandType == BossCommandType.VineLashCombo)
+            {
+                parts.Add(sizePhrase + " reach");
+            }
+            else
+            {
+                parts.Add(sizePhrase + " blast");
+            }
+        }
+
+        if (spec.ShowCooldown == true)
+        {
+            string cooldownWord = GetSafeListLabel(presets.CooldownLabels, presets.GetCooldownIndex(rule.cooldownDuration), "Normal").ToLower();
+            parts.Add(cooldownWord + " cooldown");
+        }
+
+        string joined = "";
+        for (int i = 0; i < parts.Count; i++)
+        {
+            if (i > 0)
+            {
+                joined = joined + ", ";
+            }
+            joined = joined + parts[i];
+        }
+        return joined;
     }
 
     public static BossGraphBlockData FindModifierForAction(
@@ -264,11 +366,11 @@ public static class BossGraphLayoutHelper
     {
         BossGraphBlockData cCond = blockMap[candidate.fromBlockId];
         BossGraphBlockData oCond = blockMap[other.fromBlockId];
-        bool cEnrage = cCond.conditionType == BossConditionType.OnEnrage;
-        bool oEnrage = oCond.conditionType == BossConditionType.OnEnrage;
-        if (cEnrage != oEnrage)
+        bool cOneShot = IsOneShotTrigger(cCond.conditionType);
+        bool oOneShot = IsOneShotTrigger(oCond.conditionType);
+        if (cOneShot != oOneShot)
         {
-            return cEnrage;
+            return cOneShot;
         }
 
         BossGraphBlockData cAct = blockMap[candidate.toBlockId];
