@@ -41,12 +41,12 @@ Shader "BossRush/BossCoreAura"
             {
                 float4 positionHCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
-                float3 normalWS : TEXCOORD1;
+                half3 normalWS : TEXCOORD1;
             };
 
             CBUFFER_START(UnityPerMaterial)
-                float4 _AuraColor;
-                float _Falloff;
+                half4 _AuraColor;
+                half _Falloff;
             CBUFFER_END
 
             Varyings vert(Attributes IN)
@@ -54,17 +54,17 @@ Shader "BossRush/BossCoreAura"
                 Varyings OUT;
                 OUT.positionWS = TransformObjectToWorld(IN.positionOS.xyz);
                 OUT.positionHCS = TransformWorldToHClip(OUT.positionWS);
-                OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
+                OUT.normalWS = half3(TransformObjectToWorldNormal(IN.normalOS));
                 return OUT;
             }
 
             half4 frag(Varyings IN) : SV_Target
             {
-                float3 normalWS = normalize(IN.normalWS);
-                float3 viewDirWS = normalize(GetWorldSpaceViewDir(IN.positionWS));
-                float ndv = saturate(dot(normalWS, viewDirWS));
-                float glow = pow(ndv, max(0.15, _Falloff));
-                return half4(_AuraColor.rgb * glow, 1.0);
+                half3 normalWS = normalize(IN.normalWS);
+                half3 viewDirWS = half3(normalize(GetWorldSpaceViewDir(IN.positionWS)));
+                half ndv = max((half)0.0001, saturate(dot(normalWS, viewDirWS)));
+                half glow = pow(ndv, max((half)0.15, _Falloff));
+                return half4(_AuraColor.rgb * glow, (half)1.0);
             }
             ENDHLSL
         }

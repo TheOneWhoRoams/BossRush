@@ -6,6 +6,7 @@ public class BossCutsceneOverlay
     private const float ReferenceHeight = 1080f;
     private const float LetterboxHeight = 115f;
     private const int CanvasSortingOrder = 50;
+    private const float FloatEpsilon = 0.0005f;
 
     private const float TitleCardBottomY = 148f;
     private const float TitleCardWidth = 1280f;
@@ -22,6 +23,10 @@ public class BossCutsceneOverlay
     private UnityEngine.UI.Text _subtitleText;
     private UnityEngine.UI.Text _skipPromptText;
     private Color _skipPromptBaseColor;
+
+    private float _cachedLetterboxProgress = -1f;
+    private float _cachedTitleCardAlpha = -1f;
+    private float _cachedSkipPromptAlpha = -1f;
 
     public bool IsInitialized
     {
@@ -75,7 +80,7 @@ public class BossCutsceneOverlay
 
     public void SetVisible(bool visible)
     {
-        if (_canvasObject != null)
+        if (_canvasObject != null && _canvasObject.activeSelf != visible)
         {
             _canvasObject.SetActive(visible);
         }
@@ -84,6 +89,12 @@ public class BossCutsceneOverlay
     public void SetLetterboxProgress(float progress)
     {
         float clamped = Mathf.Clamp01(progress);
+        if (Mathf.Abs(clamped - _cachedLetterboxProgress) <= FloatEpsilon)
+        {
+            return;
+        }
+
+        _cachedLetterboxProgress = clamped;
         float hiddenOffset = (1f - clamped) * LetterboxHeight;
 
         if (_topBarRect != null)
@@ -99,6 +110,12 @@ public class BossCutsceneOverlay
     public void SetTitleCardAlpha(float alpha)
     {
         float clamped = Mathf.Clamp01(alpha);
+        if (Mathf.Abs(clamped - _cachedTitleCardAlpha) <= FloatEpsilon)
+        {
+            return;
+        }
+
+        _cachedTitleCardAlpha = clamped;
         if (_titleCardGroup != null)
         {
             _titleCardGroup.alpha = clamped;
@@ -124,9 +141,16 @@ public class BossCutsceneOverlay
             return;
         }
 
-        Color c = _skipPromptBaseColor;
-        c.a = _skipPromptBaseColor.a * Mathf.Clamp01(alpha);
-        _skipPromptText.color = c;
+        float clamped = Mathf.Clamp01(alpha);
+        if (Mathf.Abs(clamped - _cachedSkipPromptAlpha) <= FloatEpsilon)
+        {
+            return;
+        }
+
+        _cachedSkipPromptAlpha = clamped;
+        Color color = _skipPromptBaseColor;
+        color.a = _skipPromptBaseColor.a * clamped;
+        _skipPromptText.color = color;
     }
 
     public void Dispose()
@@ -150,6 +174,9 @@ public class BossCutsceneOverlay
         _mainTitleText = null;
         _subtitleText = null;
         _skipPromptText = null;
+        _cachedLetterboxProgress = -1f;
+        _cachedTitleCardAlpha = -1f;
+        _cachedSkipPromptAlpha = -1f;
     }
 
     private RectTransform BuildLetterboxBar(

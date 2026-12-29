@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 public class ShatterEffect : MonoBehaviour
 {
@@ -48,11 +49,17 @@ public class ShatterEffect : MonoBehaviour
         if (_shardPoolRoot != null)
         {
             Destroy(_shardPoolRoot);
+            _shardPoolRoot = null;
         }
     }
 
     public void PlayShatter(Bounds volume, float duration)
     {
+        if (_shards == null)
+        {
+            BuildShardPool();
+        }
+
         StopActiveRoutine();
         _activeRoutine = StartCoroutine(ShatterRoutine(volume, duration));
     }
@@ -140,14 +147,17 @@ public class ShatterEffect : MonoBehaviour
                 Destroy(shardCollider);
             }
 
-            if (materials.Count > 0)
+            Renderer shardRenderer = shard.GetComponent<Renderer>();
+            if (shardRenderer != null)
             {
-                Renderer shardRenderer = shard.GetComponent<Renderer>();
-                if (shardRenderer != null)
+                if (materials.Count > 0)
                 {
                     int materialIndex = i % materials.Count;
                     shardRenderer.sharedMaterial = materials[materialIndex];
                 }
+
+                shardRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                shardRenderer.receiveShadows = false;
             }
 
             shard.SetActive(false);

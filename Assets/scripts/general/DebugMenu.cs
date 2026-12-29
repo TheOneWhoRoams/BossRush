@@ -67,7 +67,7 @@ public class DebugMenu : MonoBehaviour
             return;
         }
 
-        string stateText = "State: " + stateMachine.CurrentState;
+        string stateText = "State: " + stateMachine.CurrentState.ToString();
         GUILayout.Label(stateText);
     }
 

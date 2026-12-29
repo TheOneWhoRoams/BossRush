@@ -27,56 +27,56 @@ public class CombatAudioEventBridge : MonoBehaviour
     private void OnEnable()
     {
         ResolveFallbackReferences();
-        SubscribeEvents();
+        SubscribePlayerEvents();
+        SubscribeBossEvents();
         SyncInitialHealth();
     }
 
     private void OnDisable()
     {
-        UnsubscribeEvents();
+        UnsubscribePlayerEvents();
+        UnsubscribeBossEvents();
     }
 
-    private void SubscribeEvents()
+    private void SubscribePlayerEvents()
     {
         if (playerStateMachine != null)
         {
             playerStateMachine.OnStateChanged += HandlePlayerStateChanged;
         }
-
         if (playerMotor != null)
         {
             playerMotor.OnRollSkidStarted += HandlePlayerRollSkidStarted;
         }
-
         if (playerCombat != null)
         {
             playerCombat.OnMeleeSwingStarted += HandlePlayerMeleeSwingStarted;
             playerCombat.OnMeleeHitLanded += HandlePlayerMeleeHitLanded;
-            playerCombat.OnHeavyChargeStarted += HandlePlayerHeavyChargeStarted;
-            playerCombat.OnHeavyChargeReady += HandlePlayerHeavyChargeReady;
-            playerCombat.OnHeavyChargeStopped += HandlePlayerHeavyChargeStopped;
-            playerCombat.OnRangedChargeStarted += HandlePlayerRangedChargeStarted;
-            playerCombat.OnRangedChargeReady += HandlePlayerRangedChargeReady;
-            playerCombat.OnRangedChargeStopped += HandlePlayerRangedChargeStopped;
+            playerCombat.OnHeavyChargeStarted += HandlePlayerChargeStarted;
+            playerCombat.OnHeavyChargeReady += HandlePlayerChargeReady;
+            playerCombat.OnHeavyChargeStopped += HandlePlayerChargeStopped;
+            playerCombat.OnRangedChargeStarted += HandlePlayerChargeStarted;
+            playerCombat.OnRangedChargeReady += HandlePlayerChargeReady;
+            playerCombat.OnRangedChargeStopped += HandlePlayerChargeStopped;
             playerCombat.OnRangedShotFired += HandlePlayerRangedShotFired;
         }
-
         if (playerHealing != null)
         {
             playerHealing.OnHealStarted += HandlePlayerHealStarted;
         }
-
         if (playerResources != null)
         {
             playerResources.OnHealthChanged += HandlePlayerHealthChanged;
             playerResources.OnDied += HandlePlayerDied;
         }
+    }
 
+    private void SubscribeBossEvents()
+    {
         if (bossBrain != null)
         {
             bossBrain.OnPhase2Triggered += HandleBossPhase2Triggered;
         }
-
         if (bossTreeVisuals != null)
         {
             bossTreeVisuals.OnCoreCritTriggered += HandleBossCoreCritTriggered;
@@ -84,54 +84,51 @@ public class CombatAudioEventBridge : MonoBehaviour
             bossTreeVisuals.OnTrunkCollapseImpact += HandleBossTrunkCollapseImpact;
             bossTreeVisuals.OnCoreBounceImpact += HandleBossCoreBounceImpact;
         }
-
         if (bossResources != null)
         {
             bossResources.OnDied += HandleBossDied;
         }
     }
 
-    private void UnsubscribeEvents()
+    private void UnsubscribePlayerEvents()
     {
         if (playerStateMachine != null)
         {
             playerStateMachine.OnStateChanged -= HandlePlayerStateChanged;
         }
-
         if (playerMotor != null)
         {
             playerMotor.OnRollSkidStarted -= HandlePlayerRollSkidStarted;
         }
-
         if (playerCombat != null)
         {
             playerCombat.OnMeleeSwingStarted -= HandlePlayerMeleeSwingStarted;
             playerCombat.OnMeleeHitLanded -= HandlePlayerMeleeHitLanded;
-            playerCombat.OnHeavyChargeStarted -= HandlePlayerHeavyChargeStarted;
-            playerCombat.OnHeavyChargeReady -= HandlePlayerHeavyChargeReady;
-            playerCombat.OnHeavyChargeStopped -= HandlePlayerHeavyChargeStopped;
-            playerCombat.OnRangedChargeStarted -= HandlePlayerRangedChargeStarted;
-            playerCombat.OnRangedChargeReady -= HandlePlayerRangedChargeReady;
-            playerCombat.OnRangedChargeStopped -= HandlePlayerRangedChargeStopped;
+            playerCombat.OnHeavyChargeStarted -= HandlePlayerChargeStarted;
+            playerCombat.OnHeavyChargeReady -= HandlePlayerChargeReady;
+            playerCombat.OnHeavyChargeStopped -= HandlePlayerChargeStopped;
+            playerCombat.OnRangedChargeStarted -= HandlePlayerChargeStarted;
+            playerCombat.OnRangedChargeReady -= HandlePlayerChargeReady;
+            playerCombat.OnRangedChargeStopped -= HandlePlayerChargeStopped;
             playerCombat.OnRangedShotFired -= HandlePlayerRangedShotFired;
         }
-
         if (playerHealing != null)
         {
             playerHealing.OnHealStarted -= HandlePlayerHealStarted;
         }
-
         if (playerResources != null)
         {
             playerResources.OnHealthChanged -= HandlePlayerHealthChanged;
             playerResources.OnDied -= HandlePlayerDied;
         }
+    }
 
+    private void UnsubscribeBossEvents()
+    {
         if (bossBrain != null)
         {
             bossBrain.OnPhase2Triggered -= HandleBossPhase2Triggered;
         }
-
         if (bossTreeVisuals != null)
         {
             bossTreeVisuals.OnCoreCritTriggered -= HandleBossCoreCritTriggered;
@@ -139,7 +136,6 @@ public class CombatAudioEventBridge : MonoBehaviour
             bossTreeVisuals.OnTrunkCollapseImpact -= HandleBossTrunkCollapseImpact;
             bossTreeVisuals.OnCoreBounceImpact -= HandleBossCoreBounceImpact;
         }
-
         if (bossResources != null)
         {
             bossResources.OnDied -= HandleBossDied;
@@ -178,38 +174,27 @@ public class CombatAudioEventBridge : MonoBehaviour
 
     private void HandlePlayerRollSkidStarted()
     {
-        if (audioController != null)
-        {
-            audioController.PlayCue(CombatAudioCueId.PlayerRollSkid);
-        }
+        PlayCue(CombatAudioCueId.PlayerRollSkid);
     }
 
     private void HandlePlayerMeleeSwingStarted(PlayerAttackKind attackKind)
     {
-        if (audioController == null)
-        {
-            return;
-        }
-
         if (attackKind == PlayerAttackKind.OverheadHeavy)
         {
-            audioController.PlayCue(CombatAudioCueId.PlayerHeavySwing);
+            PlayCue(CombatAudioCueId.PlayerHeavySwing);
         }
         else
         {
-            audioController.PlayCue(CombatAudioCueId.PlayerLightSwing);
+            PlayCue(CombatAudioCueId.PlayerLightSwing);
         }
     }
 
     private void HandlePlayerMeleeHitLanded(Vector3 hitPosition)
     {
-        if (audioController != null)
-        {
-            audioController.PlayCueAt(CombatAudioCueId.PlayerMeleeHit, hitPosition);
-        }
+        PlayCueAt(CombatAudioCueId.PlayerMeleeHit, hitPosition);
     }
 
-    private void HandlePlayerHeavyChargeStarted()
+    private void HandlePlayerChargeStarted()
     {
         if (audioController != null)
         {
@@ -217,39 +202,12 @@ public class CombatAudioEventBridge : MonoBehaviour
         }
     }
 
-    private void HandlePlayerHeavyChargeReady()
+    private void HandlePlayerChargeReady()
     {
-        if (audioController != null)
-        {
-            audioController.PlayCue(CombatAudioCueId.PlayerRangedChargeReady);
-        }
+        PlayCue(CombatAudioCueId.PlayerRangedChargeReady);
     }
 
-    private void HandlePlayerHeavyChargeStopped()
-    {
-        if (audioController != null)
-        {
-            audioController.StopPlayerLoop();
-        }
-    }
-
-    private void HandlePlayerRangedChargeStarted()
-    {
-        if (audioController != null)
-        {
-            audioController.StartPlayerLoop(CombatAudioCueId.PlayerRangedChargeLoop);
-        }
-    }
-
-    private void HandlePlayerRangedChargeReady()
-    {
-        if (audioController != null)
-        {
-            audioController.PlayCue(CombatAudioCueId.PlayerRangedChargeReady);
-        }
-    }
-
-    private void HandlePlayerRangedChargeStopped()
+    private void HandlePlayerChargeStopped()
     {
         if (audioController != null)
         {
@@ -268,20 +226,14 @@ public class CombatAudioEventBridge : MonoBehaviour
 
     private void HandlePlayerHealStarted()
     {
-        if (audioController != null)
-        {
-            audioController.PlayCue(CombatAudioCueId.PlayerFlaskDrink);
-        }
+        PlayCue(CombatAudioCueId.PlayerFlaskDrink);
     }
 
     private void HandlePlayerHealthChanged(float current, float max)
     {
         if (_lastPlayerHealth >= 0f && current < (_lastPlayerHealth - 0.01f) && current > 0f)
         {
-            if (audioController != null)
-            {
-                audioController.PlayCue(CombatAudioCueId.PlayerHurt);
-            }
+            PlayCue(CombatAudioCueId.PlayerHurt);
         }
 
         _lastPlayerHealth = current;
@@ -298,34 +250,22 @@ public class CombatAudioEventBridge : MonoBehaviour
 
     private void HandleBossPhase2Triggered()
     {
-        if (audioController != null)
-        {
-            audioController.PlayCue(CombatAudioCueId.BossPhase2Roar);
-        }
+        PlayCue(CombatAudioCueId.BossPhase2Roar);
     }
 
     private void HandleBossCoreCritTriggered(Vector3 corePosition)
     {
-        if (audioController != null)
-        {
-            audioController.PlayCueAt(CombatAudioCueId.BossCoreCrit, corePosition);
-        }
+        PlayCueAt(CombatAudioCueId.BossCoreCrit, corePosition);
     }
 
     private void HandleBossBarkRetracted(Vector3 corePosition)
     {
-        if (audioController != null)
-        {
-            audioController.PlayCueAt(CombatAudioCueId.BossBarkRetract, corePosition);
-        }
+        PlayCueAt(CombatAudioCueId.BossBarkRetract, corePosition);
     }
 
     private void HandleBossTrunkCollapseImpact(Vector3 impactPosition)
     {
-        if (audioController != null)
-        {
-            audioController.PlayCueAt(CombatAudioCueId.BossStaggerCollapse, impactPosition);
-        }
+        PlayCueAt(CombatAudioCueId.BossStaggerCollapse, impactPosition);
     }
 
     private void HandleBossCoreBounceImpact(int bounceIndex, float strength, Vector3 bouncePosition)
@@ -348,13 +288,28 @@ public class CombatAudioEventBridge : MonoBehaviour
         }
     }
 
+    private void PlayCue(CombatAudioCueId cueId)
+    {
+        if (audioController != null)
+        {
+            audioController.PlayCue(cueId);
+        }
+    }
+
+    private void PlayCueAt(CombatAudioCueId cueId, Vector3 worldPosition)
+    {
+        if (audioController != null)
+        {
+            audioController.PlayCueAt(cueId, worldPosition);
+        }
+    }
+
     private void ResolveFallbackReferences()
     {
         if (audioController == null)
         {
             audioController = GetComponent<CombatAudioController>();
         }
-
         if (audioController == null)
         {
             audioController = FindAnyObjectByType<CombatAudioController>();
@@ -364,42 +319,22 @@ public class CombatAudioEventBridge : MonoBehaviour
         {
             playerStateMachine = FindAnyObjectByType<PlayerStateMachine>();
         }
-
         if (playerStateMachine != null)
         {
-            if (playerMotor == null)
-            {
-                playerMotor = playerStateMachine.GetComponent<PlayerMotor>();
-            }
-            if (playerCombat == null)
-            {
-                playerCombat = playerStateMachine.GetComponent<PlayerCombat>();
-            }
-            if (playerHealing == null)
-            {
-                playerHealing = playerStateMachine.GetComponent<PlayerHealing>();
-            }
-            if (playerResources == null)
-            {
-                playerResources = playerStateMachine.GetComponent<Resources>();
-            }
+            if (playerMotor == null) { playerMotor = playerStateMachine.GetComponent<PlayerMotor>(); }
+            if (playerCombat == null) { playerCombat = playerStateMachine.GetComponent<PlayerCombat>(); }
+            if (playerHealing == null) { playerHealing = playerStateMachine.GetComponent<PlayerHealing>(); }
+            if (playerResources == null) { playerResources = playerStateMachine.GetComponent<Resources>(); }
         }
 
         if (bossBrain == null)
         {
             bossBrain = FindAnyObjectByType<BossBrain>();
         }
-
         if (bossBrain != null)
         {
-            if (bossTreeVisuals == null)
-            {
-                bossTreeVisuals = bossBrain.GetComponent<BossTreeVisualController>();
-            }
-            if (bossResources == null)
-            {
-                bossResources = bossBrain.GetComponentInChildren<Resources>();
-            }
+            if (bossTreeVisuals == null) { bossTreeVisuals = bossBrain.GetComponent<BossTreeVisualController>(); }
+            if (bossResources == null) { bossResources = bossBrain.GetComponentInChildren<Resources>(); }
         }
     }
 }

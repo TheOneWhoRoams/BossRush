@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class RadialShockwaveCommand : IBossCommand
@@ -163,6 +162,7 @@ public class RadialShockwaveCommand : IBossCommand
             yield return null;
         }
 
+        context.SetInterruptibleRecovery(false);
         context.SetShockwaveVisualEnabled(false);
 
         if (context.TreeVisuals != null)
@@ -183,6 +183,7 @@ public class RadialShockwaveCommand : IBossCommand
             return;
         }
 
+        context.SetInterruptibleRecovery(false);
         context.StopBossAudioLoop();
         context.SetShockwaveVisualEnabled(false);
         context.SetTelegraphVisualEnabled(false);
@@ -197,89 +198,18 @@ public class RadialShockwaveCommand : IBossCommand
 
     private void ApplyShockwaveHitCheck(BossContext context, Vector3 origin)
     {
-        Collider[] overlapBuffer = context.OverlapBuffer;
-        if (overlapBuffer == null || overlapBuffer.Length == 0)
-        {
-            return;
-        }
-
-        List<IDamageable> hitTargets = context.HitTargetsBuffer;
-        if (hitTargets != null)
-        {
-            hitTargets.Clear();
-        }
-
-        int hitCount = Physics.OverlapSphereNonAlloc(origin, _radius, overlapBuffer, context.DamageableLayers);
-
-        for (int i = 0; i < hitCount; i++)
-        {
-            Collider candidateCollider = overlapBuffer[i];
-            if (candidateCollider == null)
-            {
-                continue;
-            }
-
-            IDamageable damageable = candidateCollider.GetComponentInParent<IDamageable>();
-            if (damageable == null)
-            {
-                continue;
-            }
-
-            if (context.IsBossCollider(candidateCollider, damageable) == true)
-            {
-                continue;
-            }
-
-            if (hitTargets != null)
-            {
-                if (hitTargets.Contains(damageable) == true)
-                {
-                    continue;
-                }
-
-                hitTargets.Add(damageable);
-            }
-
-            ApplyHitEffects(candidateCollider, damageable, origin);
-        }
-    }
-
-    private void ApplyHitEffects(Collider candidateCollider, IDamageable damageable, Vector3 origin)
-    {
-        Resources targetResources = candidateCollider.GetComponentInParent<Resources>();
-
-        if (targetResources != null)
-        {
-            if (targetResources.CanTakeDamage() == false)
-            {
-                return;
-            }
-        }
-
-        damageable.TakeDamage(_damage);
-
-        if (targetResources == null)
-        {
-            return;
-        }
-
-        if (targetResources.IsDead() == true)
-        {
-            return;
-        }
-
-        if (_poiseDamage > 0f)
-        {
-            targetResources.TakePoiseDamage(_poiseDamage);
-        }
-
-        PlayerMotor playerMotor = candidateCollider.GetComponentInParent<PlayerMotor>();
-        if (playerMotor != null)
-        {
-            Vector3 knockbackDirection = playerMotor.transform.position - origin;
-            knockbackDirection.y = 0f;
-            playerMotor.ApplyKnockback(knockbackDirection, _knockbackForce, _knockbackUpwardForce);
-        }
+        BossCombatHitHelper.ClearHitTargets(context);
+        BossCombatHitHelper.ApplyOverlapSphereHit(
+            context,
+            origin,
+            _radius,
+            origin,
+            _damage,
+            _poiseDamage,
+            _knockbackForce,
+            _knockbackUpwardForce,
+            true
+        );
     }
 
     private float CalculateFadeDuration()

@@ -1,0 +1,256 @@
+using UnityEngine;
+
+public class CombatHudOverlayRefs
+{
+    public GameObject OverlayRootObject;
+    public CanvasGroup OverlayCanvasGroup;
+    public UnityEngine.UI.Outline OverlayCardOutline;
+    public UnityEngine.UI.Image OverlayTopRule;
+    public UnityEngine.UI.Image OverlayBottomRule;
+    public UnityEngine.UI.Text OverlayTitleText;
+    public UnityEngine.UI.Text OverlaySubtitleText;
+    public UnityEngine.UI.Text OverlayStatsText;
+    public UnityEngine.UI.Button ResumeButton;
+    public UnityEngine.UI.Button RetryButton;
+    public UnityEngine.UI.Button EditBossButton;
+    public UnityEngine.UI.Button MainMenuButton;
+}
+
+public static class CombatHudOverlayBuilder
+{
+    public static void BuildCenterReticle(Transform parent, ProceduralUiFactory ui, CombatHudBarRefs refs)
+    {
+        refs.ReticleRootObject = new GameObject("RangedReticleRoot");
+        refs.ReticleRootObject.transform.SetParent(parent, false);
+
+        RectTransform rootRect = refs.ReticleRootObject.AddComponent<RectTransform>();
+        rootRect.anchorMin = new Vector2(0.5f, 0.5f);
+        rootRect.anchorMax = new Vector2(0.5f, 0.5f);
+        rootRect.pivot = new Vector2(0.5f, 0.5f);
+        rootRect.anchoredPosition = Vector2.zero;
+        rootRect.sizeDelta = new Vector2(96f, 76f);
+
+        refs.ReticleTickImages = new UnityEngine.UI.Image[5];
+        float gap = CombatHudTheme.ReticleCenterGap;
+        float len = CombatHudTheme.ReticleTickLength;
+        float thick = CombatHudTheme.ReticleTickThickness;
+
+        refs.ReticleTickImages[0] = CreateReticleTick("Dot", rootRect, ui, Vector2.zero, new Vector2(3f, 3f));
+        refs.ReticleTickImages[1] = CreateReticleTick("TickTop", rootRect, ui, new Vector2(0f, gap + (len * 0.5f)), new Vector2(thick, len));
+        refs.ReticleTickImages[2] = CreateReticleTick("TickBottom", rootRect, ui, new Vector2(0f, -(gap + (len * 0.5f))), new Vector2(thick, len));
+        refs.ReticleTickImages[3] = CreateReticleTick("TickLeft", rootRect, ui, new Vector2(-(gap + (len * 0.5f)), 0f), new Vector2(len, thick));
+        refs.ReticleTickImages[4] = CreateReticleTick("TickRight", rootRect, ui, new Vector2(gap + (len * 0.5f), 0f), new Vector2(len, thick));
+
+        RectTransform chargeFrame = ui.CreatePanel("ChargeBarFrame", rootRect, CombatHudTheme.FrameOuter, false);
+        chargeFrame.anchorMin = new Vector2(0.5f, 0.5f);
+        chargeFrame.anchorMax = new Vector2(0.5f, 0.5f);
+        chargeFrame.pivot = new Vector2(0.5f, 0.5f);
+        chargeFrame.anchoredPosition = new Vector2(0f, -26f);
+        chargeFrame.sizeDelta = new Vector2(CombatHudTheme.ChargeBarWidth + 2f, CombatHudTheme.ChargeBarHeight + 2f);
+
+        RectTransform chargeTrack = ui.CreatePanel("Track", chargeFrame, CombatHudTheme.BarTrack, false);
+        chargeTrack.anchorMin = Vector2.zero;
+        chargeTrack.anchorMax = Vector2.one;
+        chargeTrack.offsetMin = new Vector2(1f, 1f);
+        chargeTrack.offsetMax = new Vector2(-1f, -1f);
+
+        refs.ChargeFillRect = ui.CreatePanel("Fill", chargeTrack, CombatHudTheme.ChargeStartColor, false);
+        refs.ChargeFillRect.anchorMin = new Vector2(0f, 0f);
+        refs.ChargeFillRect.anchorMax = new Vector2(0f, 1f);
+        refs.ChargeFillRect.offsetMin = Vector2.zero;
+        refs.ChargeFillRect.offsetMax = Vector2.zero;
+        refs.ChargeFillImage = refs.ChargeFillRect.GetComponent<UnityEngine.UI.Image>();
+    }
+
+    public static void BuildCornerHint(Transform parent, ProceduralUiFactory ui)
+    {
+        RectTransform pillRect = ui.CreatePanel("ControlsHintPill", parent, CombatHudTheme.SubtleHintBg, false);
+        pillRect.anchorMin = new Vector2(1f, 0f);
+        pillRect.anchorMax = new Vector2(1f, 0f);
+        pillRect.pivot = new Vector2(1f, 0f);
+        pillRect.anchoredPosition = new Vector2(-20f, 8f);
+        pillRect.sizeDelta = new Vector2(148f, 22f);
+        CombatHudBarBuilder.AddOutlineBorder(pillRect.gameObject, CombatHudTheme.FrameBorder, 1f);
+
+        UnityEngine.UI.Text hintText = CombatHudBarBuilder.CreateShadowedLabel(
+            "ControlsHintText",
+            pillRect,
+            ui.UiFont,
+            "[Escape] Pause",
+            CombatHudTheme.CaptionFontSize,
+            FontStyle.Bold,
+            CombatHudTheme.SubtleHintText,
+            TextAnchor.MiddleCenter
+        );
+        ProceduralUiFactory.StretchFull(hintText.rectTransform);
+    }
+
+    public static CombatHudOverlayRefs BuildOutcomeOverlay(Transform canvasTransform, ProceduralUiFactory ui)
+    {
+        CombatHudOverlayRefs refs = new CombatHudOverlayRefs();
+
+        RectTransform backdrop = ui.CreatePanel("OutcomeOverlay", canvasTransform, CombatHudTheme.OverlayBackdrop, true);
+        ProceduralUiFactory.StretchFull(backdrop);
+        refs.OverlayRootObject = backdrop.gameObject;
+        refs.OverlayCanvasGroup = refs.OverlayRootObject.AddComponent<CanvasGroup>();
+        refs.OverlayCanvasGroup.alpha = 1f;
+
+        RectTransform cardRect = ui.CreatePanel("OutcomeCard", backdrop, CombatHudTheme.OverlayCardBg, false);
+        cardRect.anchorMin = new Vector2(0.5f, 0.5f);
+        cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+        cardRect.pivot = new Vector2(0.5f, 0.5f);
+        cardRect.anchoredPosition = Vector2.zero;
+        cardRect.sizeDelta = new Vector2(540f, 0f);
+        refs.OverlayCardOutline = cardRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
+        refs.OverlayCardOutline.effectColor = CombatHudTheme.FrameBorder;
+        refs.OverlayCardOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
+        UnityEngine.UI.VerticalLayoutGroup verticalLayout = cardRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
+        verticalLayout.padding = new RectOffset(36, 36, 28, 30);
+        verticalLayout.spacing = 12f;
+        verticalLayout.childAlignment = TextAnchor.UpperCenter;
+        verticalLayout.childControlWidth = true;
+        verticalLayout.childControlHeight = true;
+        verticalLayout.childForceExpandWidth = true;
+        verticalLayout.childForceExpandHeight = false;
+
+        UnityEngine.UI.ContentSizeFitter fitter = cardRect.gameObject.AddComponent<UnityEngine.UI.ContentSizeFitter>();
+        fitter.horizontalFit = UnityEngine.UI.ContentSizeFitter.FitMode.Unconstrained;
+        fitter.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
+
+        refs.OverlayTopRule = CreateDividerLine("TopRule", cardRect, ui, CombatHudTheme.VictoryAccent, 3f);
+
+        refs.OverlayTitleText = ui.CreateHeightLabel(
+            "OverlayTitle",
+            "VICTORY",
+            cardRect,
+            CombatHudTheme.OutcomeTitleFontSize,
+            FontStyle.Bold,
+            CombatHudTheme.VictoryAccent,
+            64f,
+            TextAnchor.MiddleCenter
+        );
+        CombatHudBarBuilder.AddTextShadow(refs.OverlayTitleText.gameObject);
+
+        refs.OverlaySubtitleText = ui.CreateHeightLabel(
+            "OverlaySubtitle",
+            "Corrupted Tree Felled",
+            cardRect,
+            CombatHudTheme.OutcomeSubtitleFontSize,
+            FontStyle.Normal,
+            CombatHudTheme.PrimaryText,
+            28f,
+            TextAnchor.MiddleCenter
+        );
+
+        refs.OverlayStatsText = ui.CreateHeightLabel(
+            "OverlayStats",
+            "Time: 00:00   |   Flasks Used: 0 / 5",
+            cardRect,
+            CombatHudTheme.BodyFontSize,
+            FontStyle.Normal,
+            CombatHudTheme.SecondaryText,
+            24f,
+            TextAnchor.MiddleCenter
+        );
+
+        ui.CreateVerticalSpacer(cardRect, 8f);
+
+        refs.ResumeButton = CreateOverlayButton(ui, "ResumeButton", "Resume Fight", cardRect, 48f, CombatHudTheme.SecondaryButtonNormal, CombatHudTheme.SecondaryButtonHover);
+        refs.RetryButton = CreateOverlayButton(ui, "RetryButton", "Retry Fight", cardRect, 48f, CombatHudTheme.PrimaryButtonNormal, CombatHudTheme.PrimaryButtonHover);
+        refs.EditBossButton = CreateOverlayButton(ui, "EditBossButton", "Edit Boss in Builder", cardRect, 46f, CombatHudTheme.SecondaryButtonNormal, CombatHudTheme.SecondaryButtonHover);
+        refs.MainMenuButton = CreateOverlayButton(ui, "MainMenuButton", "Main Menu", cardRect, 44f, CombatHudTheme.NeutralButtonNormal, CombatHudTheme.NeutralButtonHover);
+
+        ui.CreateVerticalSpacer(cardRect, 4f);
+        refs.OverlayBottomRule = CreateDividerLine("BottomRule", cardRect, ui, CombatHudTheme.VictoryAccent, 2f);
+        return refs;
+    }
+
+    public static void ConfigureOverlay(
+        CombatHudOverlayRefs refs,
+        string title,
+        string subtitle,
+        string statsLine,
+        Color accentColor,
+        bool showResumeButton)
+    {
+        if (refs == null) { return; }
+
+        if (refs.OverlayTitleText != null)
+        {
+            if (refs.OverlayTitleText.text != title) { refs.OverlayTitleText.text = title; }
+            if (refs.OverlayTitleText.color != accentColor) { refs.OverlayTitleText.color = accentColor; }
+        }
+
+        if (refs.OverlaySubtitleText != null && refs.OverlaySubtitleText.text != subtitle) { refs.OverlaySubtitleText.text = subtitle; }
+        if (refs.OverlayStatsText != null && refs.OverlayStatsText.text != statsLine) { refs.OverlayStatsText.text = statsLine; }
+        if (refs.OverlayTopRule != null && refs.OverlayTopRule.color != accentColor) { refs.OverlayTopRule.color = accentColor; }
+        if (refs.OverlayBottomRule != null && refs.OverlayBottomRule.color != accentColor) { refs.OverlayBottomRule.color = accentColor; }
+
+        if (refs.OverlayCardOutline != null)
+        {
+            Color outlineColor = new Color(accentColor.r, accentColor.g, accentColor.b, 0.55f);
+            if (refs.OverlayCardOutline.effectColor != outlineColor) { refs.OverlayCardOutline.effectColor = outlineColor; }
+        }
+
+        if (refs.ResumeButton != null && refs.ResumeButton.gameObject.activeSelf != showResumeButton)
+        {
+            refs.ResumeButton.gameObject.SetActive(showResumeButton);
+        }
+    }
+
+    private static UnityEngine.UI.Image CreateReticleTick(
+        string objectName,
+        Transform parent,
+        ProceduralUiFactory ui,
+        Vector2 anchoredPos,
+        Vector2 size)
+    {
+        RectTransform tickRect = ui.CreatePanel(objectName, parent, CombatHudTheme.ReticleColor, false);
+        tickRect.anchorMin = new Vector2(0.5f, 0.5f);
+        tickRect.anchorMax = new Vector2(0.5f, 0.5f);
+        tickRect.pivot = new Vector2(0.5f, 0.5f);
+        tickRect.anchoredPosition = anchoredPos;
+        tickRect.sizeDelta = size;
+        CombatHudBarBuilder.AddTextShadow(tickRect.gameObject);
+        return tickRect.GetComponent<UnityEngine.UI.Image>();
+    }
+
+    private static UnityEngine.UI.Button CreateOverlayButton(
+        ProceduralUiFactory ui,
+        string objectName,
+        string label,
+        Transform parent,
+        float height,
+        Color normalColor,
+        Color hoverColor)
+    {
+        return ui.CreateButton(
+            objectName,
+            label,
+            parent,
+            0f,
+            height,
+            CombatHudTheme.ButtonFontSize,
+            CombatHudTheme.PrimaryText,
+            normalColor,
+            hoverColor,
+            normalColor * 0.8f,
+            true
+        );
+    }
+
+    private static UnityEngine.UI.Image CreateDividerLine(
+        string objectName,
+        Transform parent,
+        ProceduralUiFactory ui,
+        Color color,
+        float height)
+    {
+        RectTransform lineRect = ui.CreatePanel(objectName, parent, color, false);
+        UnityEngine.UI.LayoutElement element = lineRect.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+        element.preferredHeight = height;
+        element.minHeight = height;
+        return lineRect.GetComponent<UnityEngine.UI.Image>();
+    }
+}

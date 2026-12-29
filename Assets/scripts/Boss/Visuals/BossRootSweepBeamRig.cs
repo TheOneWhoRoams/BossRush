@@ -10,6 +10,23 @@ public class BossRootSweepBeamRig
     private Material _coreBeamMat;
     private Material _prismMat;
 
+    private bool _outerHasBaseColor;
+    private bool _outerHasColor;
+    private bool _hasLastOuterColor;
+    private Color _lastOuterColor;
+
+    private bool _coreHasBaseColor;
+    private bool _coreHasColor;
+    private bool _hasLastCoreColor;
+    private Color _lastCoreColor;
+
+    private bool _prismHasBaseColor;
+    private bool _prismHasColor;
+    private bool _prismHasEmission;
+    private bool _hasLastPrismColor;
+    private Color _lastPrismBaseColor;
+    private Color _lastPrismEmission;
+
     private Transform _prismPos;
     private Transform _prismNeg;
     private LineRenderer _feederPos;
@@ -28,8 +45,8 @@ public class BossRootSweepBeamRig
 
         CreateMaterials();
 
-        _prismPos = CreatePrism("HighSweepPrism_Pos");
-        _prismNeg = CreatePrism("HighSweepPrism_Neg");
+        _prismPos = BossVfxMaterialUtility.CreateVfxPrimitive("HighSweepPrism_Pos", PrimitiveType.Cube, _rootObj.transform, _prismMat);
+        _prismNeg = BossVfxMaterialUtility.CreateVfxPrimitive("HighSweepPrism_Neg", PrimitiveType.Cube, _rootObj.transform, _prismMat);
 
         _feederPos = CreateLine("HighSweepFeeder_Pos", _outerBeamMat, 0.14f);
         _feederNeg = CreateLine("HighSweepFeeder_Neg", _outerBeamMat, 0.14f);
@@ -124,32 +141,23 @@ public class BossRootSweepBeamRig
         UpdateLine(_beamCorePos, prismPosWorld, tipPosWorld, coreWidth, coreWidth, coreColor);
         UpdateLine(_beamCoreNeg, prismNegWorld, tipNegWorld, coreWidth, coreWidth, coreColor);
 
-        SetUnlitColor(_outerBeamMat, outerColor);
-        SetUnlitColor(_coreBeamMat, coreColor);
+        ApplyCachedUnlitColor(_outerBeamMat, _outerHasBaseColor, _outerHasColor, outerColor, ref _hasLastOuterColor, ref _lastOuterColor);
+        ApplyCachedUnlitColor(_coreBeamMat, _coreHasBaseColor, _coreHasColor, coreColor, ref _hasLastCoreColor, ref _lastCoreColor);
         SetPrismEmission(outerColor, coreColor, prismScaleFactor);
     }
 
     public void Dispose()
     {
-        if (_outerBeamMat != null)
+        if (_rootObj != null)
         {
-            Object.Destroy(_outerBeamMat);
-            _outerBeamMat = null;
+            Object.Destroy(_rootObj);
+            _rootObj = null;
         }
 
-        if (_coreBeamMat != null)
-        {
-            Object.Destroy(_coreBeamMat);
-            _coreBeamMat = null;
-        }
+        BossVfxMaterialUtility.DestroyMaterial(ref _outerBeamMat);
+        BossVfxMaterialUtility.DestroyMaterial(ref _coreBeamMat);
+        BossVfxMaterialUtility.DestroyMaterial(ref _prismMat);
 
-        if (_prismMat != null)
-        {
-            Object.Destroy(_prismMat);
-            _prismMat = null;
-        }
-
-        _rootObj = null;
         _prismPos = null;
         _prismNeg = null;
         _feederPos = null;
@@ -158,23 +166,28 @@ public class BossRootSweepBeamRig
         _beamOuterNeg = null;
         _beamCorePos = null;
         _beamCoreNeg = null;
+        _hasLastOuterColor = false;
+        _hasLastCoreColor = false;
+        _hasLastPrismColor = false;
     }
 
     private void CreateMaterials()
     {
-        Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
-        if (unlitShader == null)
-        {
-            unlitShader = Shader.Find("Sprites/Default");
-        }
+        Shader unlitShader = BossVfxMaterialUtility.FindUnlitShader(false);
 
         _outerBeamMat = new Material(unlitShader);
         _outerBeamMat.name = "RootSweepHigh_BeamOuterMat";
-        SetUnlitColor(_outerBeamMat, new Color(0.18f, 0.78f, 1.0f, 1f));
+        _outerHasBaseColor = _outerBeamMat.HasProperty(BossVfxMaterialUtility.PropBaseColor);
+        _outerHasColor = _outerBeamMat.HasProperty(BossVfxMaterialUtility.PropColor);
+        _hasLastOuterColor = false;
+        ApplyCachedUnlitColor(_outerBeamMat, _outerHasBaseColor, _outerHasColor, new Color(0.18f, 0.78f, 1.0f, 1f), ref _hasLastOuterColor, ref _lastOuterColor);
 
         _coreBeamMat = new Material(unlitShader);
         _coreBeamMat.name = "RootSweepHigh_BeamCoreMat";
-        SetUnlitColor(_coreBeamMat, new Color(0.85f, 0.97f, 1.0f, 1f));
+        _coreHasBaseColor = _coreBeamMat.HasProperty(BossVfxMaterialUtility.PropBaseColor);
+        _coreHasColor = _coreBeamMat.HasProperty(BossVfxMaterialUtility.PropColor);
+        _hasLastCoreColor = false;
+        ApplyCachedUnlitColor(_coreBeamMat, _coreHasBaseColor, _coreHasColor, new Color(0.85f, 0.97f, 1.0f, 1f), ref _hasLastCoreColor, ref _lastCoreColor);
 
         Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
         if (litShader == null)
@@ -185,30 +198,11 @@ public class BossRootSweepBeamRig
         _prismMat = new Material(litShader);
         _prismMat.name = "RootSweepHigh_PrismMat";
         _prismMat.EnableKeyword("_EMISSION");
-        SetUnlitColor(_prismMat, new Color(0.32f, 0.85f, 1.0f, 1f));
-    }
-
-    private Transform CreatePrism(string objectName)
-    {
-        GameObject cubeObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        cubeObj.name = objectName;
-        cubeObj.transform.SetParent(_rootObj.transform, false);
-
-        Collider col = cubeObj.GetComponent<Collider>();
-        if (col != null)
-        {
-            Object.Destroy(col);
-        }
-
-        Renderer mr = cubeObj.GetComponent<Renderer>();
-        if (mr != null)
-        {
-            mr.sharedMaterial = _prismMat;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-        }
-
-        return cubeObj.transform;
+        _prismHasBaseColor = _prismMat.HasProperty(BossVfxMaterialUtility.PropBaseColor);
+        _prismHasColor = _prismMat.HasProperty(BossVfxMaterialUtility.PropColor);
+        _prismHasEmission = _prismMat.HasProperty(BossVfxMaterialUtility.PropEmissionColor);
+        _hasLastPrismColor = false;
+        BossVfxMaterialUtility.SetPrimaryColor(_prismMat, new Color(0.32f, 0.85f, 1.0f, 1f));
     }
 
     private LineRenderer CreateLine(string objectName, Material mat, float defaultWidth)
@@ -271,20 +265,34 @@ public class BossRootSweepBeamRig
         }
     }
 
-    private void SetUnlitColor(Material mat, Color color)
+    private void ApplyCachedUnlitColor(
+        Material mat,
+        bool hasBaseColor,
+        bool hasColor,
+        Color color,
+        ref bool hasLast,
+        ref Color lastColor)
     {
         if (mat == null)
         {
             return;
         }
 
-        if (mat.HasProperty("_BaseColor") == true)
+        if (hasLast == true && BossVfxMaterialUtility.ColorsAreClose(lastColor, color, BossVfxMaterialUtility.ChangeEpsilon) == true)
         {
-            mat.SetColor("_BaseColor", color);
+            return;
         }
-        if (mat.HasProperty("_Color") == true)
+
+        hasLast = true;
+        lastColor = color;
+
+        if (hasBaseColor == true)
         {
-            mat.SetColor("_Color", color);
+            mat.SetColor(BossVfxMaterialUtility.PropBaseColor, color);
+        }
+        if (hasColor == true)
+        {
+            mat.SetColor(BossVfxMaterialUtility.PropColor, color);
         }
     }
 
@@ -296,10 +304,29 @@ public class BossRootSweepBeamRig
         }
 
         Color blended = Color.Lerp(outerColor, coreColor, 0.35f);
-        SetUnlitColor(_prismMat, blended);
-        if (_prismMat.HasProperty("_EmissionColor") == true)
+        Color emission = blended * (1.8f + (intensityScale * 1.4f));
+        float eps = BossVfxMaterialUtility.ChangeEpsilon;
+
+        if (_hasLastPrismColor == false || BossVfxMaterialUtility.ColorsAreClose(_lastPrismBaseColor, blended, eps) == false)
         {
-            _prismMat.SetColor("_EmissionColor", blended * (1.8f + (intensityScale * 1.4f)));
+            if (_prismHasBaseColor == true)
+            {
+                _prismMat.SetColor(BossVfxMaterialUtility.PropBaseColor, blended);
+            }
+            if (_prismHasColor == true)
+            {
+                _prismMat.SetColor(BossVfxMaterialUtility.PropColor, blended);
+            }
+            _lastPrismBaseColor = blended;
         }
+
+        if (_prismHasEmission == true
+            && (_hasLastPrismColor == false || BossVfxMaterialUtility.ColorsAreClose(_lastPrismEmission, emission, eps) == false))
+        {
+            _prismMat.SetColor(BossVfxMaterialUtility.PropEmissionColor, emission);
+            _lastPrismEmission = emission;
+        }
+
+        _hasLastPrismColor = true;
     }
 }

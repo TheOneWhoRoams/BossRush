@@ -16,6 +16,10 @@ public class BossGraphPinView : MonoBehaviour, IPointerDownHandler, IDragHandler
     private Color _connectedColor;
     private Color _highlightColor;
 
+    private bool _hasVisualStateCache;
+    private Color _cachedBgColor;
+    private Color _cachedDotColor;
+
     public string BlockId { get { return _blockId; } }
     public BossGraphLinkKind LinkKind { get { return _linkKind; } }
     public bool IsOutput { get { return _isOutput; } }
@@ -94,26 +98,42 @@ public class BossGraphPinView : MonoBehaviour, IPointerDownHandler, IDragHandler
             return;
         }
 
+        Color targetBg;
+        Color targetDot;
         if (isActiveSource == true)
         {
-            _backgroundImage.color = _highlightColor;
-            _dotImage.color = Color.white;
+            targetBg = _highlightColor;
+            targetDot = Color.white;
         }
         else if (isValidTarget == true)
         {
-            _backgroundImage.color = Color.Lerp(_baseColor, _highlightColor, 0.72f);
-            _dotImage.color = new Color(1f, 0.96f, 0.72f, 1f);
+            targetBg = Color.Lerp(_baseColor, _highlightColor, 0.72f);
+            targetDot = new Color(1f, 0.96f, 0.72f, 1f);
         }
         else if (isConnected == true)
         {
-            _backgroundImage.color = _connectedColor;
-            _dotImage.color = Color.white;
+            targetBg = _connectedColor;
+            targetDot = Color.white;
         }
         else
         {
-            _backgroundImage.color = _baseColor;
-            _dotImage.color = new Color(0.84f, 0.90f, 0.98f, 0.85f);
+            targetBg = _baseColor;
+            targetDot = new Color(0.84f, 0.90f, 0.98f, 0.85f);
         }
+
+        if (_hasVisualStateCache == false || _cachedBgColor != targetBg)
+        {
+            _cachedBgColor = targetBg;
+            _backgroundImage.color = targetBg;
+        }
+
+        if (_hasVisualStateCache == false || _cachedDotColor != targetDot)
+        {
+            _cachedDotColor = targetDot;
+            _dotImage.color = targetDot;
+        }
+
+        _hasVisualStateCache = true;
     }
 
     public Vector2 GetCenterInRect(RectTransform targetRect)

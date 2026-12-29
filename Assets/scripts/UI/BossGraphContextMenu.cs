@@ -47,12 +47,7 @@ public class BossGraphContextMenu
     {
         _canvasRect = canvasRect;
 
-        RectTransform backdropRect = _ui.CreatePanel(
-            "GraphContextMenuBackdrop",
-            canvasRect,
-            new Color(0f, 0f, 0f, 0.01f),
-            true
-        );
+        RectTransform backdropRect = _ui.CreatePanel("GraphContextMenuBackdrop", canvasRect, new Color(0f, 0f, 0f, 0.01f), true);
         ProceduralUiFactory.StretchFull(backdropRect);
         _backdropObject = backdropRect.gameObject;
 
@@ -60,12 +55,7 @@ public class BossGraphContextMenu
         backdropButton.transition = UnityEngine.UI.Selectable.Transition.None;
         backdropButton.onClick.AddListener(Close);
 
-        _menuPanelRect = _ui.CreatePanel(
-            "GraphContextMenuPanel",
-            backdropRect,
-            new Color(0.08f, 0.11f, 0.18f, 0.98f),
-            true
-        );
+        _menuPanelRect = _ui.CreatePanel("GraphContextMenuPanel", backdropRect, new Color(0.08f, 0.11f, 0.18f, 0.98f), true);
         _menuPanelRect.anchorMin = new Vector2(0.5f, 0.5f);
         _menuPanelRect.anchorMax = new Vector2(0.5f, 0.5f);
         _menuPanelRect.pivot = new Vector2(0f, 1f);
@@ -87,16 +77,7 @@ public class BossGraphContextMenu
         fitter.horizontalFit = UnityEngine.UI.ContentSizeFitter.FitMode.Unconstrained;
         fitter.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
 
-        _headerText = _ui.CreateHeightLabel(
-            "MenuHeader",
-            "INSERT BLOCK",
-            _menuPanelRect,
-            12,
-            FontStyle.Bold,
-            new Color(0.62f, 0.82f, 0.98f, 1f),
-            20f,
-            TextAnchor.MiddleLeft
-        );
+        _headerText = _ui.CreateHeightLabel("MenuHeader", "INSERT BLOCK", _menuPanelRect, 12, FontStyle.Bold, new Color(0.62f, 0.82f, 0.98f, 1f), 20f, TextAnchor.MiddleLeft);
 
         BuildWorkspaceSection(_menuPanelRect);
         BuildBlockSection(_menuPanelRect);
@@ -128,18 +109,9 @@ public class BossGraphContextMenu
             }
         }
 
-        if (_workspaceSectionObject != null)
-        {
-            _workspaceSectionObject.SetActive(true);
-        }
-        if (_enrageTriggerButtonObject != null)
-        {
-            _enrageTriggerButtonObject.SetActive(phase == BossRulePhase.EnragedOnly);
-        }
-        if (_blockSectionObject != null)
-        {
-            _blockSectionObject.SetActive(false);
-        }
+        if (_workspaceSectionObject != null) { _workspaceSectionObject.SetActive(true); }
+        if (_enrageTriggerButtonObject != null) { _enrageTriggerButtonObject.SetActive(phase == BossRulePhase.EnragedOnly); }
+        if (_blockSectionObject != null) { _blockSectionObject.SetActive(false); }
 
         ShowAtScreenPoint(screenPos, eventCamera);
     }
@@ -160,21 +132,15 @@ public class BossGraphContextMenu
             _headerText.color = new Color(0.95f, 0.82f, 0.44f, 1f);
         }
 
-        if (_workspaceSectionObject != null)
-        {
-            _workspaceSectionObject.SetActive(false);
-        }
-        if (_blockSectionObject != null)
-        {
-            _blockSectionObject.SetActive(true);
-        }
+        if (_workspaceSectionObject != null) { _workspaceSectionObject.SetActive(false); }
+        if (_blockSectionObject != null) { _blockSectionObject.SetActive(true); }
 
         ShowAtScreenPoint(screenPos, eventCamera);
     }
 
     public void Close()
     {
-        if (_backdropObject != null)
+        if (_backdropObject != null && _backdropObject.activeSelf == true)
         {
             _backdropObject.SetActive(false);
         }
@@ -214,50 +180,20 @@ public class BossGraphContextMenu
     {
         _workspaceSectionObject = CreateVerticalGroup("WorkspaceSection", parent);
 
-        UnityEngine.UI.Button insertCondition = CreateMenuItem(
-            "InsertConditionBtn",
-            "Insert Condition (\"If...\")",
-            _workspaceSectionObject.transform,
-            new Color(0.14f, 0.34f, 0.46f, 1f),
-            new Color(0.20f, 0.48f, 0.64f, 1f)
-        );
+        UnityEngine.UI.Button insertCondition = CreateMenuItem("InsertConditionBtn", "Insert Condition (\"If...\")", _workspaceSectionObject.transform, new Color(0.14f, 0.34f, 0.46f, 1f), new Color(0.20f, 0.48f, 0.64f, 1f));
         insertCondition.onClick.AddListener(HandleInsertCondition);
 
-        UnityEngine.UI.Button insertEnrageOpener = CreateMenuItem(
-            "InsertEnrageOpenerBtn",
-            "Insert Enrage Opener (Once)",
-            _workspaceSectionObject.transform,
-            new Color(0.56f, 0.14f, 0.30f, 1f),
-            new Color(0.76f, 0.22f, 0.42f, 1f)
-        );
+        UnityEngine.UI.Button insertEnrageOpener = CreateMenuItem("InsertEnrageOpenerBtn", "Insert Enrage Opener (Once)", _workspaceSectionObject.transform, new Color(0.56f, 0.14f, 0.30f, 1f), new Color(0.76f, 0.22f, 0.42f, 1f));
         insertEnrageOpener.onClick.AddListener(HandleInsertEnrageTrigger);
         _enrageTriggerButtonObject = insertEnrageOpener.gameObject;
 
-        UnityEngine.UI.Button insertAction = CreateMenuItem(
-            "InsertActionBtn",
-            "Insert Action (\"Then...\")",
-            _workspaceSectionObject.transform,
-            new Color(0.18f, 0.28f, 0.50f, 1f),
-            new Color(0.25f, 0.39f, 0.68f, 1f)
-        );
+        UnityEngine.UI.Button insertAction = CreateMenuItem("InsertActionBtn", "Insert Action (\"Then...\")", _workspaceSectionObject.transform, new Color(0.18f, 0.28f, 0.50f, 1f), new Color(0.25f, 0.39f, 0.68f, 1f));
         insertAction.onClick.AddListener(HandleInsertAction);
 
-        UnityEngine.UI.Button insertModifier = CreateMenuItem(
-            "InsertModifierBtn",
-            "Insert Modifier (\"With...\")",
-            _workspaceSectionObject.transform,
-            new Color(0.42f, 0.30f, 0.12f, 1f),
-            new Color(0.58f, 0.42f, 0.16f, 1f)
-        );
+        UnityEngine.UI.Button insertModifier = CreateMenuItem("InsertModifierBtn", "Insert Modifier (\"With...\")", _workspaceSectionObject.transform, new Color(0.42f, 0.30f, 0.12f, 1f), new Color(0.58f, 0.42f, 0.16f, 1f));
         insertModifier.onClick.AddListener(HandleInsertModifier);
 
-        UnityEngine.UI.Button tidyButton = CreateMenuItem(
-            "TidyLayoutBtn",
-            "Tidy Layout",
-            _workspaceSectionObject.transform,
-            new Color(0.18f, 0.22f, 0.30f, 1f),
-            new Color(0.28f, 0.34f, 0.45f, 1f)
-        );
+        UnityEngine.UI.Button tidyButton = CreateMenuItem("TidyLayoutBtn", "Tidy Layout", _workspaceSectionObject.transform, new Color(0.18f, 0.22f, 0.30f, 1f), new Color(0.28f, 0.34f, 0.45f, 1f));
         tidyButton.onClick.AddListener(HandleTidyLayout);
     }
 
@@ -265,31 +201,13 @@ public class BossGraphContextMenu
     {
         _blockSectionObject = CreateVerticalGroup("BlockSection", parent);
 
-        UnityEngine.UI.Button duplicateBtn = CreateMenuItem(
-            "DuplicateBlockBtn",
-            "Duplicate Block",
-            _blockSectionObject.transform,
-            new Color(0.18f, 0.32f, 0.48f, 1f),
-            new Color(0.24f, 0.44f, 0.64f, 1f)
-        );
+        UnityEngine.UI.Button duplicateBtn = CreateMenuItem("DuplicateBlockBtn", "Duplicate Block", _blockSectionObject.transform, new Color(0.18f, 0.32f, 0.48f, 1f), new Color(0.24f, 0.44f, 0.64f, 1f));
         duplicateBtn.onClick.AddListener(HandleDuplicateBlock);
 
-        UnityEngine.UI.Button disconnectBtn = CreateMenuItem(
-            "DisconnectBlockBtn",
-            "Disconnect Wires",
-            _blockSectionObject.transform,
-            new Color(0.38f, 0.28f, 0.14f, 1f),
-            new Color(0.52f, 0.38f, 0.18f, 1f)
-        );
+        UnityEngine.UI.Button disconnectBtn = CreateMenuItem("DisconnectBlockBtn", "Disconnect Wires", _blockSectionObject.transform, new Color(0.38f, 0.28f, 0.14f, 1f), new Color(0.52f, 0.38f, 0.18f, 1f));
         disconnectBtn.onClick.AddListener(HandleDisconnectBlock);
 
-        UnityEngine.UI.Button deleteBtn = CreateMenuItem(
-            "DeleteBlockBtn",
-            "Delete Block",
-            _blockSectionObject.transform,
-            new Color(0.52f, 0.16f, 0.18f, 1f),
-            new Color(0.70f, 0.22f, 0.24f, 1f)
-        );
+        UnityEngine.UI.Button deleteBtn = CreateMenuItem("DeleteBlockBtn", "Delete Block", _blockSectionObject.transform, new Color(0.52f, 0.16f, 0.18f, 1f), new Color(0.70f, 0.22f, 0.24f, 1f));
         deleteBtn.onClick.AddListener(HandleDeleteBlock);
     }
 
@@ -310,93 +228,57 @@ public class BossGraphContextMenu
 
     private UnityEngine.UI.Button CreateMenuItem(string name, string label, Transform parent, Color normalColor, Color hoverColor)
     {
-        return _ui.CreateButton(
-            name,
-            label,
-            parent,
-            0f,
-            32f,
-            13,
-            new Color(0.96f, 0.98f, 1f, 1f),
-            normalColor,
-            hoverColor,
-            normalColor * 0.8f,
-            false
-        );
+        return _ui.CreateButton(name, label, parent, 0f, 32f, 13, new Color(0.96f, 0.98f, 1f, 1f), normalColor, hoverColor, normalColor * 0.8f, false);
     }
 
     private void HandleInsertCondition()
     {
         Close();
-        if (OnInsertBlockRequested != null)
-        {
-            OnInsertBlockRequested.Invoke(_targetPhase, BossGraphBlockType.Condition, _targetWorkspacePos);
-        }
+        if (OnInsertBlockRequested != null) { OnInsertBlockRequested.Invoke(_targetPhase, BossGraphBlockType.Condition, _targetWorkspacePos); }
     }
 
     private void HandleInsertEnrageTrigger()
     {
         Close();
-        if (OnInsertEnrageTriggerRequested != null)
-        {
-            OnInsertEnrageTriggerRequested.Invoke(_targetWorkspacePos);
-        }
+        if (OnInsertEnrageTriggerRequested != null) { OnInsertEnrageTriggerRequested.Invoke(_targetWorkspacePos); }
     }
 
     private void HandleInsertAction()
     {
         Close();
-        if (OnInsertBlockRequested != null)
-        {
-            OnInsertBlockRequested.Invoke(_targetPhase, BossGraphBlockType.Action, _targetWorkspacePos);
-        }
+        if (OnInsertBlockRequested != null) { OnInsertBlockRequested.Invoke(_targetPhase, BossGraphBlockType.Action, _targetWorkspacePos); }
     }
 
     private void HandleInsertModifier()
     {
         Close();
-        if (OnInsertBlockRequested != null)
-        {
-            OnInsertBlockRequested.Invoke(_targetPhase, BossGraphBlockType.Modifier, _targetWorkspacePos);
-        }
+        if (OnInsertBlockRequested != null) { OnInsertBlockRequested.Invoke(_targetPhase, BossGraphBlockType.Modifier, _targetWorkspacePos); }
     }
 
     private void HandleTidyLayout()
     {
         Close();
-        if (OnTidyLayoutRequested != null)
-        {
-            OnTidyLayoutRequested.Invoke(_targetPhase);
-        }
+        if (OnTidyLayoutRequested != null) { OnTidyLayoutRequested.Invoke(_targetPhase); }
     }
 
     private void HandleDuplicateBlock()
     {
         string id = _targetBlockId;
         Close();
-        if (OnDuplicateBlockRequested != null)
-        {
-            OnDuplicateBlockRequested.Invoke(id);
-        }
+        if (OnDuplicateBlockRequested != null) { OnDuplicateBlockRequested.Invoke(id); }
     }
 
     private void HandleDisconnectBlock()
     {
         string id = _targetBlockId;
         Close();
-        if (OnDisconnectBlockRequested != null)
-        {
-            OnDisconnectBlockRequested.Invoke(id);
-        }
+        if (OnDisconnectBlockRequested != null) { OnDisconnectBlockRequested.Invoke(id); }
     }
 
     private void HandleDeleteBlock()
     {
         string id = _targetBlockId;
         Close();
-        if (OnDeleteBlockRequested != null)
-        {
-            OnDeleteBlockRequested.Invoke(id);
-        }
+        if (OnDeleteBlockRequested != null) { OnDeleteBlockRequested.Invoke(id); }
     }
 }

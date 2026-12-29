@@ -55,8 +55,7 @@ Shader "BossRush/BossFloorRuneShockwave"
             struct Varyings
             {
                 float4 positionHCS : SV_POSITION;
-                float2 uv : TEXCOORD0;
-                float3 positionWS : TEXCOORD1;
+                float4 uvAndSlabUv : TEXCOORD0;
             };
 
             TEXTURE2D(_MainTex);
@@ -70,110 +69,111 @@ Shader "BossRush/BossFloorRuneShockwave"
                 half4 _MidColor;
                 half4 _OuterColor;
                 half4 _GrooveColor;
-                float _RevealProgress;
-                float _FadeAlpha;
-                float _FlashAmount;
-                float _EmissionBoost;
-                float _UnlitGroovePreview;
+                half _RevealProgress;
+                half _FadeAlpha;
+                half _FlashAmount;
+                half _EmissionBoost;
+                half _UnlitGroovePreview;
                 float4 _SlabCenterXZ;
                 float _SlabWorldRadius;
-                float _UseSlabMask;
+                half _UseSlabMask;
                 float _ActiveBlastFraction;
                 float _AmbientBreathPhase;
-                float _AmbientBreathRipple;
+                half _AmbientBreathRipple;
             CBUFFER_END
 
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
-                OUT.positionWS = TransformObjectToWorld(IN.positionOS.xyz);
-                OUT.positionHCS = TransformWorldToHClip(OUT.positionWS);
-                OUT.uv = TRANSFORM_TEX(IN.uv, _MainTex);
+                float3 positionWS = TransformObjectToWorld(IN.positionOS.xyz);
+                OUT.positionHCS = TransformWorldToHClip(positionWS);
+                float invDiam = 1.0 / max(1.0, _SlabWorldRadius * 2.0);
+                float2 slabUv = ((positionWS.xz - _SlabCenterXZ.xy) * invDiam) + 0.5;
+                OUT.uvAndSlabUv = float4(TRANSFORM_TEX(IN.uv, _MainTex), slabUv);
                 return OUT;
             }
 
             half4 frag(Varyings IN) : SV_Target
             {
-                float2 centered = (IN.uv - 0.5) * 2.0;
-                float radialDist = length(centered) / 0.96;
-                clip(1.04 - radialDist);
-
+                float2 uv = IN.uvAndSlabUv.xy;
+                float2 centered = (uv - 0.5) * 2.0;
+                float radialDist = length(centered) * 1.0416667;
                 float blastFrac = max(0.05, _ActiveBlastFraction);
                 float blastDist = radialDist / blastFrac;
-                clip(1.04 - blastDist);
+                clip(1.04 - max(radialDist, blastDist));
 
-                half4 mask = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, IN.uv);
+                half4 mask = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
                 half runeStroke = mask.r;
                 half carveGroove = mask.g;
-                float jitter = (mask.b - 0.5) * 0.055;
+                float jitter = ((float)mask.b - 0.5) * 0.055;
 
                 float localBlast = blastDist + jitter;
 
                 // Spatial color strictly by proximity to the tree relative to the intended blast radius
-                float innerToMid = smoothstep(0.14, 0.56, blastDist);
-                float midToOuter = smoothstep(0.48, 0.92, blastDist);
+                half innerToMid = (half)smoothstep(0.14, 0.56, blastDist);
+                half midToOuter = (half)smoothstep(0.48, 0.92, blastDist);
                 half3 spatialColor = lerp(_InnerColor.rgb, _MidColor.rgb, innerToMid);
                 spatialColor = lerp(spatialColor, _OuterColor.rgb, midToOuter);
 
                 // Progressive outward formation mask within the intended blast radius
-                float litMask = 1.0 - smoothstep(_RevealProgress - 0.065, _RevealProgress + 0.015, localBlast);
+                float reveal = (float)_RevealProgress;
+                half litMask = (half)(1.0 - smoothstep(reveal - 0.065, reveal + 0.015, localBlast));
 
                 // Bright advancing inscription spark right at the moving frontier while forming
-                float frontierDist = (localBlast - _RevealProgress) * 18.0;
-                float frontierSpark = exp(-(frontierDist * frontierDist)) * saturate((1.06 - _RevealProgress) * 5.0);
+                half frontierDist = (half)((localBlast - reveal) * 18.0);
+                half frontierSpark = exp(-(frontierDist * frontierDist)) * saturate(((half)1.06 - _RevealProgress) * (half)5.0);
 
                 // Crisp crimson boundary ring at blastDist == 1.0 whenever targetRadius < full 22.5m carved slab
-                float isSubSlab = 1.0 - smoothstep(0.95, 0.995, blastFrac);
+                half isSubSlab = (half)(1.0 - smoothstep(0.95, 0.995, blastFrac));
                 float ringHalfWidth = 0.011 / blastFrac;
-                float outerBoundRing = (1.0 - smoothstep(ringHalfWidth * 0.45, ringHalfWidth * 1.45, abs(blastDist - 0.992))) * isSubSlab;
-                float innerBoundRing = (1.0 - smoothstep(ringHalfWidth * 0.25, ringHalfWidth * 0.85, abs(blastDist - 0.956))) * isSubSlab * 0.72;
-                float boundRingMask = max(outerBoundRing, innerBoundRing);
+                half outerBoundRing = (half)(1.0 - smoothstep(ringHalfWidth * 0.45, ringHalfWidth * 1.45, abs(blastDist - 0.992))) * isSubSlab;
+                half innerBoundRing = (half)(1.0 - smoothstep(ringHalfWidth * 0.25, ringHalfWidth * 0.85, abs(blastDist - 0.956))) * isSubSlab * (half)0.72;
+                half boundRingMask = max(outerBoundRing, innerBoundRing);
 
                 // Keep all strokes & grooves cleanly confined inside the intended blast boundary
-                float withinBlast = 1.0 - smoothstep(0.998, 1.028, blastDist);
+                half withinBlast = (half)(1.0 - smoothstep(0.998, 1.028, blastDist));
 
                 // Subtle preplaced carved groove slightly ahead of the expanding glow
-                float grooveLead = 1.0 - smoothstep(_RevealProgress + 0.04, _RevealProgress + 0.24, localBlast);
-                float groovePresence = carveGroove * max(litMask * 0.78, grooveLead * _UnlitGroovePreview) * withinBlast;
+                half grooveLead = (half)(1.0 - smoothstep(reveal + 0.04, reveal + 0.24, localBlast));
+                half groovePresence = carveGroove * max(litMask * (half)0.78, grooveLead * _UnlitGroovePreview) * withinBlast;
 
                 // Outer crimson containment seal surge on detonation
-                float outerSealBand = smoothstep(0.88, 0.96, blastDist);
-                float impactBoost = _FlashAmount * (1.25 + (outerSealBand * 1.15));
+                half outerSealBand = (half)smoothstep(0.88, 0.96, blastDist);
+                half impactBoost = _FlashAmount * ((half)1.25 + (outerSealBand * (half)1.15));
 
-                float boundRingLit = boundRingMask * max(litMask, saturate(_RevealProgress * 0.32) * 0.28);
-                float strokePresence = max(runeStroke * litMask * withinBlast, boundRingLit);
+                half boundRingLit = boundRingMask * max(litMask, saturate(_RevealProgress * (half)0.32) * (half)0.28);
+                half strokePresence = max(runeStroke * litMask * withinBlast, boundRingLit);
 
                 // World-space shattered stone slab mask: runes & containment ring break cleanly across cracks & central crater
-                float stonePresence = 1.0;
-                float fractureEdgeEnergy = 0.0;
-                float fractureEdgeMask = 0.0;
-                if (_UseSlabMask > 0.5)
+                half stonePresence = (half)1.0;
+                half fractureEdgeEnergy = (half)0.0;
+                half fractureEdgeMask = (half)0.0;
+                if (_UseSlabMask > (half)0.5)
                 {
-                    float invDiam = 1.0 / max(1.0, _SlabWorldRadius * 2.0);
-                    float2 slabUv = ((IN.positionWS.xz - _SlabCenterXZ.xy) * invDiam) + 0.5;
-                    half2 slabSample = SAMPLE_TEXTURE2D(_SlabMaskTex, sampler_SlabMaskTex, slabUv).rg;
+                    half2 slabSample = SAMPLE_TEXTURE2D(_SlabMaskTex, sampler_SlabMaskTex, IN.uvAndSlabUv.zw).rg;
                     stonePresence = slabSample.r;
                     fractureEdgeMask = slabSample.g * litMask * withinBlast;
                     // Subtle arcane fissure edge glint along shattered stone edges when actively lit inside the blast zone
-                    fractureEdgeEnergy = fractureEdgeMask * saturate((_EmissionBoost - 0.65) * 0.45) * 0.35;
+                    fractureEdgeEnergy = fractureEdgeMask * saturate((_EmissionBoost - (half)0.65) * (half)0.45) * (half)0.35;
                 }
 
-                float breathMod = 1.0;
-                if (_AmbientBreathRipple > 0.001)
+                half breathMod = (half)1.0;
+                UNITY_BRANCH
+                if (_AmbientBreathRipple > (half)0.001)
                 {
-                    float breathWave = 0.5 + (0.5 * sin((radialDist * 7.5) - _AmbientBreathPhase));
-                    breathMod = lerp(1.0 - (_AmbientBreathRipple * 0.45), 1.0 + (_AmbientBreathRipple * 0.55), breathWave);
-                    fractureEdgeEnergy = fractureEdgeEnergy + (fractureEdgeMask * _AmbientBreathRipple * breathWave * 0.18);
+                    half breathWave = (half)0.5 + ((half)0.5 * (half)sin((radialDist * 7.5) - _AmbientBreathPhase));
+                    breathMod = lerp((half)1.0 - (_AmbientBreathRipple * (half)0.45), (half)1.0 + (_AmbientBreathRipple * (half)0.55), breathWave);
+                    fractureEdgeEnergy = fractureEdgeEnergy + (fractureEdgeMask * _AmbientBreathRipple * breathWave * (half)0.18);
                 }
 
                 groovePresence = groovePresence * stonePresence;
                 strokePresence = saturate((strokePresence * stonePresence) + fractureEdgeEnergy);
 
-                half3 glowingColor = lerp(spatialColor, half3(1.0, 0.82, 0.75), (_FlashAmount * 0.38) + (frontierSpark * 0.22));
-                half3 emissiveRgb = glowingColor * ((_EmissionBoost * breathMod) + impactBoost + (frontierSpark * 1.15));
+                half3 glowingColor = lerp(spatialColor, half3(1.0, 0.82, 0.75), (_FlashAmount * (half)0.38) + (frontierSpark * (half)0.22));
+                half3 emissiveRgb = glowingColor * ((_EmissionBoost * breathMod) + impactBoost + (frontierSpark * (half)1.15));
 
-                float combinedAlpha = saturate(max(groovePresence, strokePresence * (1.0 + _FlashAmount * 0.35))) * _FadeAlpha;
-                half3 finalRgb = lerp(_GrooveColor.rgb, emissiveRgb, saturate(strokePresence * 1.45));
+                half combinedAlpha = saturate(max(groovePresence, strokePresence * ((half)1.0 + (_FlashAmount * (half)0.35)))) * _FadeAlpha;
+                half3 finalRgb = lerp(_GrooveColor.rgb, emissiveRgb, saturate(strokePresence * (half)1.45));
 
                 return half4(finalRgb, combinedAlpha);
             }

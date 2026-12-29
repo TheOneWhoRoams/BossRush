@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 [RequireComponent(typeof(CharacterController))]
 [RequireComponent(typeof(PlayerStateMachine))]
@@ -79,6 +80,7 @@ public class PlayerDeath : MonoBehaviour
         if (_shardPoolRoot != null)
         {
             Destroy(_shardPoolRoot);
+            _shardPoolRoot = null;
         }
     }
 
@@ -195,13 +197,16 @@ public class PlayerDeath : MonoBehaviour
                 Destroy(shardCollider);
             }
 
-            if (shardMaterial != null)
+            Renderer shardRenderer = shard.GetComponent<Renderer>();
+            if (shardRenderer != null)
             {
-                Renderer shardRenderer = shard.GetComponent<Renderer>();
-                if (shardRenderer != null)
+                if (shardMaterial != null)
                 {
                     shardRenderer.sharedMaterial = shardMaterial;
                 }
+
+                shardRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                shardRenderer.receiveShadows = false;
             }
 
             shard.SetActive(false);

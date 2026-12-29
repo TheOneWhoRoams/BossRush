@@ -20,9 +20,6 @@ public class GlyphRuptureCommand : IBossCommand
     private const float AftershockPulse1Share = 0.25f;
     private const float AftershockPulse2Share = 0.20f;
     private const float AftershockOuterShare = 0.55f;
-    private const float InvertedOuterShare = 0.60f;
-    private const float InvertedInnerShare = 0.40f;
-    private const float CompactRepelDamageShare = 0.70f;
 
     private const float MinInnerKnockbackForce = 26.0f;
     private const float MinInnerKnockbackUpward = 7.0f;
@@ -32,11 +29,7 @@ public class GlyphRuptureCommand : IBossCommand
 
     private const float BaseOuterTelegraphDuration = 0.78f;
     private const float MinOuterTelegraphDuration = 0.55f;
-    private const float InvertedOuterTelegraphDuration = 1.05f;
-    private const float MinInvertedOuterTelegraph = 0.75f;
     private const float MinCorePunishRecovery = 1.75f;
-    private const float CompactCorePunishRecovery = 1.05f;
-    private const float BarkRecallLeadTime = 0.45f;
     private const float PostDetonationOverhead = 0.68f;
 
     private readonly float _windupDuration;
@@ -104,7 +97,19 @@ public class GlyphRuptureCommand : IBossCommand
 
         if (_modifier == BossAttackModifier.GlyphRupture_CompactRepel)
         {
-            IEnumerator compact = ExecuteCompactRepel(context, origin, blastCenter, innerRadius, innerKnockback, innerKnockbackUp);
+            float compactWindup = ComputeFairInnerWindup(innerRadius, context.ActiveWindupMultiplier, CompactWindupMargin);
+            IEnumerator compact = GlyphRuptureVariantHelper.ExecuteCompactRepel(
+                context,
+                origin,
+                blastCenter,
+                innerRadius,
+                compactWindup,
+                _damage,
+                _poiseDamage,
+                innerKnockback,
+                innerKnockbackUp,
+                _followUpFlowerSockets
+            );
             while (compact.MoveNext() == true)
             {
                 yield return compact.Current;
@@ -114,17 +119,24 @@ public class GlyphRuptureCommand : IBossCommand
 
         if (_modifier == BossAttackModifier.GlyphRupture_InvertedSequence)
         {
-            IEnumerator inverted = ExecuteInvertedSequence(
+            float innerWindup = ComputeFairInnerWindup(innerRadius, context.ActiveWindupMultiplier, FairWindupReactionMargin);
+            float invertedPunish = Mathf.Max(MinCorePunishRecovery, _recoveryDuration);
+            IEnumerator inverted = GlyphRuptureVariantHelper.ExecuteInvertedSequence(
                 context,
                 origin,
                 blastCenter,
                 innerRadius,
                 outerRadius,
+                innerWindup,
+                invertedPunish,
+                _damage,
+                _poiseDamage,
                 innerKnockback,
                 innerKnockbackUp,
                 outerPoise,
                 outerKnockback,
                 outerKnockbackUp,
+                _followUpFlowerSockets,
                 flowerCount
             );
             while (inverted.MoveNext() == true)
@@ -220,7 +232,13 @@ public class GlyphRuptureCommand : IBossCommand
         }
 
         float targetPunish = Mathf.Max(MinCorePunishRecovery, _recoveryDuration);
-        IEnumerator recovery = ExecuteCorePunishWait(context, targetPunish - PostDetonationOverhead, false, origin, innerRadius);
+        IEnumerator recovery = GlyphRuptureVariantHelper.ExecuteCorePunishWait(
+            context,
+            targetPunish - PostDetonationOverhead,
+            false,
+            origin,
+            innerRadius
+        );
         while (recovery.MoveNext() == true)
         {
             yield return recovery.Current;
@@ -234,6 +252,7 @@ public class GlyphRuptureCommand : IBossCommand
             return;
         }
 
+        context.SetInterruptibleRecovery(false);
         context.StopBossAudioLoop();
         context.SetTelegraphVisualEnabled(false);
         context.SetShockwaveVisualEnabled(false);
@@ -248,201 +267,6 @@ public class GlyphRuptureCommand : IBossCommand
         {
             context.TreeVisuals.SetCorePunishWindow(false);
             context.TreeVisuals.SetCoreChargeShake(0f);
-            context.TreeVisuals.SetCoreExposed(false);
-        }
-    }
-
-    private IEnumerator ExecuteCompactRepel(
-        BossContext context,
-        Vector3 origin,
-        Vector3 blastCenter,
-        float compactRadius,
-        float innerKnockback,
-        float innerKnockbackUp)
-    {
-        float compactWindup = ComputeFairInnerWindup(compactRadius, context.ActiveWindupMultiplier, CompactWindupMargin);
-        IEnumerator windup = GlyphRuptureHelpers.ExecuteInnerWindup(context, origin, compactRadius, compactWindup);
-        while (windup.MoveNext() == true)
-        {
-            yield return windup.Current;
-        }
-
-        IEnumerator blast = GlyphRuptureHelpers.ExecuteInnerDetonation(
-            context,
-            origin,
-            blastCenter,
-            compactRadius,
-            _damage * CompactRepelDamageShare,
-            _poiseDamage,
-            innerKnockback,
-            innerKnockbackUp,
-            true,
-            false,
-            _followUpFlowerSockets,
-            0
-        );
-        while (blast.MoveNext() == true)
-        {
-            yield return blast.Current;
-        }
-
-        IEnumerator recovery = ExecuteCorePunishWait(context, CompactCorePunishRecovery, true, origin, compactRadius);
-        while (recovery.MoveNext() == true)
-        {
-            yield return recovery.Current;
-        }
-
-        context.SetShockwaveVisualEnabled(false);
-    }
-
-    private IEnumerator ExecuteInvertedSequence(
-        BossContext context,
-        Vector3 origin,
-        Vector3 blastCenter,
-        float innerRadius,
-        float outerRadius,
-        float innerKnockback,
-        float innerKnockbackUp,
-        float outerPoise,
-        float outerKnockback,
-        float outerKnockbackUp,
-        int flowerCount)
-    {
-        // 1. Outer Bloom Ring triggers FIRST (flushes ranged players inward toward the trunk)
-        float outerTelegraph = Mathf.Max(MinInvertedOuterTelegraph, InvertedOuterTelegraphDuration * context.ActiveWindupMultiplier);
-        IEnumerator outerFirst = GlyphRuptureHelpers.ExecuteOuterBloomRing(
-            context,
-            origin,
-            blastCenter,
-            innerRadius,
-            outerRadius,
-            outerTelegraph,
-            _damage * InvertedOuterShare,
-            outerPoise,
-            outerKnockback,
-            outerKnockbackUp,
-            false,
-            false,
-            _followUpFlowerSockets,
-            flowerCount
-        );
-        while (outerFirst.MoveNext() == true)
-        {
-            yield return outerFirst.Current;
-        }
-
-        IEnumerator stow = GlyphRuptureHelpers.StowFlowersSmoothly(context.BloomFlowers, _followUpFlowerSockets, flowerCount);
-        while (stow.MoveNext() == true)
-        {
-            yield return stow.Current;
-        }
-
-        // 2. Inner Glyph Rupture immediately follows!
-        float innerWindup = ComputeFairInnerWindup(innerRadius, context.ActiveWindupMultiplier, FairWindupReactionMargin);
-        IEnumerator windup = GlyphRuptureHelpers.ExecuteInnerWindup(context, origin, innerRadius, innerWindup);
-        while (windup.MoveNext() == true)
-        {
-            yield return windup.Current;
-        }
-
-        IEnumerator innerBlast = GlyphRuptureHelpers.ExecuteInnerDetonation(
-            context,
-            origin,
-            blastCenter,
-            innerRadius,
-            _damage * InvertedInnerShare,
-            _poiseDamage,
-            innerKnockback,
-            innerKnockbackUp,
-            true,
-            false,
-            _followUpFlowerSockets,
-            0
-        );
-        while (innerBlast.MoveNext() == true)
-        {
-            yield return innerBlast.Current;
-        }
-
-        float targetPunish = Mathf.Max(MinCorePunishRecovery, _recoveryDuration);
-        IEnumerator recovery = ExecuteCorePunishWait(context, targetPunish - 0.28f, true, origin, innerRadius);
-        while (recovery.MoveNext() == true)
-        {
-            yield return recovery.Current;
-        }
-
-        context.SetShockwaveVisualEnabled(false);
-    }
-
-    private IEnumerator ExecuteCorePunishWait(
-        BossContext context,
-        float waitDuration,
-        bool fadeInnerRuneDuringWait,
-        Vector3 origin,
-        float innerRadius)
-    {
-        bool barkRecallStarted = false;
-        bool retractedEarly = false;
-
-        if (context.TreeVisuals != null && context.TreeVisuals.IsCoreExposed == true)
-        {
-            context.TreeVisuals.SetCorePunishWindow(true);
-        }
-
-        if (waitDuration > 0f)
-        {
-            float effectiveWait = waitDuration;
-            float elapsed = 0f;
-            while (elapsed < effectiveWait)
-            {
-                elapsed = elapsed + Time.deltaTime;
-
-                if (retractedEarly == false && context.TreeVisuals != null && context.TreeVisuals.IsCoreExposed == false)
-                {
-                    retractedEarly = true;
-                    barkRecallStarted = true;
-                    float remaining = effectiveWait - elapsed;
-                    if (remaining > BarkRecallLeadTime)
-                    {
-                        effectiveWait = elapsed + BarkRecallLeadTime;
-                    }
-                }
-
-                float timeLeft = effectiveWait - elapsed;
-
-                if (fadeInnerRuneDuringWait == true)
-                {
-                    float fadeProgress = Mathf.Clamp01(elapsed / Mathf.Min(0.85f, waitDuration));
-                    context.UpdateShockwaveRuneVisual(origin, innerRadius, 1.08f, Mathf.Lerp(0.85f, 0f, fadeProgress), 0f);
-                }
-
-                if (elapsed >= (effectiveWait * 0.50f))
-                {
-                    context.SetInterruptibleRecovery(true);
-                }
-
-                if (barkRecallStarted == false && timeLeft <= BarkRecallLeadTime)
-                {
-                    barkRecallStarted = true;
-                    if (context.TreeVisuals != null)
-                    {
-                        context.TreeVisuals.RecallBlastedBark();
-                    }
-                }
-
-                yield return null;
-            }
-        }
-
-        context.SetInterruptibleRecovery(false);
-
-        if (context.TreeVisuals != null)
-        {
-            context.TreeVisuals.SetCorePunishWindow(false);
-            if (barkRecallStarted == false)
-            {
-                context.TreeVisuals.RecallBlastedBark();
-            }
             context.TreeVisuals.SetCoreExposed(false);
         }
     }

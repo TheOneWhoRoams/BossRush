@@ -74,7 +74,6 @@ public class CombatAudioBank : ScriptableObject
             categories[i] = CombatAudioCategory.Boss;
         }
 
-        // Player
         Register(slots, categories, CombatAudioCueId.PlayerLightSwing, playerLightSwing, CombatAudioCategory.Player);
         Register(slots, categories, CombatAudioCueId.PlayerHeavySwing, playerHeavySwing, CombatAudioCategory.Player);
         Register(slots, categories, CombatAudioCueId.PlayerMeleeHit, playerMeleeHit, CombatAudioCategory.Player);
@@ -88,7 +87,6 @@ public class CombatAudioBank : ScriptableObject
         Register(slots, categories, CombatAudioCueId.PlayerHurt, playerHurt, CombatAudioCategory.Player);
         Register(slots, categories, CombatAudioCueId.PlayerDeath, playerDeath, CombatAudioCategory.Player);
 
-        // Boss core, stagger & phase
         Register(slots, categories, CombatAudioCueId.BossCoreCrit, bossCoreCrit, CombatAudioCategory.Boss);
         Register(slots, categories, CombatAudioCueId.BossBarkRetract, bossBarkRetract, CombatAudioCategory.Boss);
         Register(slots, categories, CombatAudioCueId.BossStaggerCollapse, bossStaggerCollapse, CombatAudioCategory.Boss);
@@ -96,7 +94,6 @@ public class CombatAudioBank : ScriptableObject
         Register(slots, categories, CombatAudioCueId.BossPhase2Roar, bossPhase2Roar, CombatAudioCategory.Boss);
         Register(slots, categories, CombatAudioCueId.BossDeath, bossDeath, CombatAudioCategory.Boss);
 
-        // Boss attacks
         Register(slots, categories, CombatAudioCueId.BossVineCoilTelegraph, bossVineCoilTelegraph, CombatAudioCategory.Boss);
         Register(slots, categories, CombatAudioCueId.BossVineWhip, bossVineWhip, CombatAudioCategory.Boss);
         Register(slots, categories, CombatAudioCueId.BossTrunkSlamImpact, bossTrunkSlamImpact, CombatAudioCategory.Boss);
@@ -114,24 +111,53 @@ public class CombatAudioBank : ScriptableObject
         Register(slots, categories, CombatAudioCueId.BossCoreShockwaveBoom, bossCoreShockwaveBoom, CombatAudioCategory.Boss);
         Register(slots, categories, CombatAudioCueId.BossOuterRingBurst, bossOuterRingBurst, CombatAudioCategory.Boss);
 
-        // UI
         Register(slots, categories, CombatAudioCueId.UiVictory, uiVictory, CombatAudioCategory.Ui);
         Register(slots, categories, CombatAudioCueId.UiDefeat, uiDefeat, CombatAudioCategory.Ui);
     }
 
     public SoundCueSlot GetSlot(CombatAudioCueId cueId)
     {
-        SoundCueSlot[] tempSlots = new SoundCueSlot[(int)CombatAudioCueId.Count];
-        CombatAudioCategory[] tempCategories = new CombatAudioCategory[(int)CombatAudioCueId.Count];
-        PopulateLookup(tempSlots, tempCategories);
+        if (cueId == CombatAudioCueId.PlayerLightSwing) { return playerLightSwing; }
+        if (cueId == CombatAudioCueId.PlayerHeavySwing) { return playerHeavySwing; }
+        if (cueId == CombatAudioCueId.PlayerMeleeHit) { return playerMeleeHit; }
+        if (cueId == CombatAudioCueId.PlayerRangedChargeLoop) { return playerRangedChargeLoop; }
+        if (cueId == CombatAudioCueId.PlayerRangedChargeReady) { return playerRangedChargeReady; }
+        if (cueId == CombatAudioCueId.PlayerRangedShot) { return playerRangedShot; }
+        if (cueId == CombatAudioCueId.PlayerRollLeap) { return playerRollLeap; }
+        if (cueId == CombatAudioCueId.PlayerRollSkid) { return playerRollSkid; }
+        if (cueId == CombatAudioCueId.PlayerJump) { return playerJump; }
+        if (cueId == CombatAudioCueId.PlayerFlaskDrink) { return playerFlaskDrink; }
+        if (cueId == CombatAudioCueId.PlayerHurt) { return playerHurt; }
+        if (cueId == CombatAudioCueId.PlayerDeath) { return playerDeath; }
 
-        int index = (int)cueId;
-        if (index <= 0 || index >= tempSlots.Length)
-        {
-            return null;
-        }
+        if (cueId == CombatAudioCueId.BossCoreCrit) { return bossCoreCrit; }
+        if (cueId == CombatAudioCueId.BossBarkRetract) { return bossBarkRetract; }
+        if (cueId == CombatAudioCueId.BossStaggerCollapse) { return bossStaggerCollapse; }
+        if (cueId == CombatAudioCueId.BossCoreBounce) { return bossCoreBounce; }
+        if (cueId == CombatAudioCueId.BossPhase2Roar) { return bossPhase2Roar; }
+        if (cueId == CombatAudioCueId.BossDeath) { return bossDeath; }
 
-        return tempSlots[index];
+        if (cueId == CombatAudioCueId.BossVineCoilTelegraph) { return bossVineCoilTelegraph; }
+        if (cueId == CombatAudioCueId.BossVineWhip) { return bossVineWhip; }
+        if (cueId == CombatAudioCueId.BossTrunkSlamImpact) { return bossTrunkSlamImpact; }
+        if (cueId == CombatAudioCueId.BossRootSweepWindup) { return bossRootSweepWindup; }
+        if (cueId == CombatAudioCueId.BossRootSweepWhoosh) { return bossRootSweepWhoosh; }
+        if (cueId == CombatAudioCueId.BossFocusChargeLoop) { return bossFocusChargeLoop; }
+        if (cueId == CombatAudioCueId.BossFocusLockSnap) { return bossFocusLockSnap; }
+        if (cueId == CombatAudioCueId.BossFocusBeamFire) { return bossFocusBeamFire; }
+        if (cueId == CombatAudioCueId.BossFocusChasingLoop) { return bossFocusChasingLoop; }
+        if (cueId == CombatAudioCueId.BossBloomCastAlert) { return bossBloomCastAlert; }
+        if (cueId == CombatAudioCueId.BossBloomEmerge) { return bossBloomEmerge; }
+        if (cueId == CombatAudioCueId.BossVolatileArmBeep) { return bossVolatileArmBeep; }
+        if (cueId == CombatAudioCueId.BossVolatileExplode) { return bossVolatileExplode; }
+        if (cueId == CombatAudioCueId.BossRuneChargeLoop) { return bossRuneChargeLoop; }
+        if (cueId == CombatAudioCueId.BossCoreShockwaveBoom) { return bossCoreShockwaveBoom; }
+        if (cueId == CombatAudioCueId.BossOuterRingBurst) { return bossOuterRingBurst; }
+
+        if (cueId == CombatAudioCueId.UiVictory) { return uiVictory; }
+        if (cueId == CombatAudioCueId.UiDefeat) { return uiDefeat; }
+
+        return null;
     }
 
     private void Register(

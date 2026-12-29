@@ -1,15 +1,12 @@
 using UnityEngine;
-using UnityEngine.Rendering;
 
 public class BossCoreShockwaveVfx
 {
     private const int ParticleBurstCount = 96;
-    private const int ParticleTextureSize = 64;
     private const float WaveDuration = 0.38f;
     private const float RingDuration = 0.34f;
     private const float RingStartRadius = 0.75f;
     private const float DomeStartRadius = 0.70f;
-    private const int RingSegmentCount = 40;
 
     private GameObject _rootObject;
     private ParticleSystem _burstParticles;
@@ -19,11 +16,19 @@ public class BossCoreShockwaveVfx
     private GameObject _waveDomeObject;
     private MeshRenderer _waveDomeRenderer;
     private Material _waveDomeMaterial;
+    private bool _domeHasBaseColor;
+    private bool _domeHasLegacyColor;
+    private bool _hasDomeColor;
+    private Color _lastDomeColor;
 
     private GameObject _waveRingObject;
     private Mesh _waveRingMesh;
     private MeshRenderer _waveRingRenderer;
     private Material _waveRingMaterial;
+    private bool _ringHasBaseColor;
+    private bool _ringHasLegacyColor;
+    private bool _hasRingColor;
+    private Color _lastRingColor;
 
     private bool _isWaveActive;
     private float _waveElapsed;
@@ -46,9 +51,28 @@ public class BossCoreShockwaveVfx
             _rootObject.transform.SetParent(parentTransform, true);
         }
 
-        BuildParticleSystem();
-        BuildExpandingWaveDome();
-        BuildExpandingWaveRing();
+        _burstParticles = BossCoreShockwaveVfxBuilder.BuildParticleSystem(
+            _rootObject.transform,
+            out _particleMaterial,
+            out _particleTexture
+        );
+
+        BossCoreShockwaveVfxBuilder.BuildExpandingWaveDome(
+            _rootObject.transform,
+            out _waveDomeObject,
+            out _waveDomeRenderer,
+            out _waveDomeMaterial
+        );
+
+        BossCoreShockwaveVfxBuilder.BuildExpandingWaveRing(
+            _rootObject.transform,
+            out _waveRingObject,
+            out _waveRingMesh,
+            out _waveRingRenderer,
+            out _waveRingMaterial
+        );
+
+        CacheMaterialPropertyFlags();
     }
 
     public void TriggerCoreBurst(Vector3 coreWorldPosition, float blastRadius, float arenaFloorY)
@@ -69,6 +93,8 @@ public class BossCoreShockwaveVfx
         _arenaFloorY = arenaFloorY;
         _waveElapsed = 0f;
         _isWaveActive = true;
+        _hasDomeColor = false;
+        _hasRingColor = false;
 
         if (_burstParticles != null)
         {
@@ -156,9 +182,9 @@ public class BossCoreShockwaveVfx
             _waveRingMesh = null;
         }
 
-        DestroyMaterial(ref _particleMaterial);
-        DestroyMaterial(ref _waveDomeMaterial);
-        DestroyMaterial(ref _waveRingMaterial);
+        BossVfxMaterialUtility.DestroyMaterial(ref _particleMaterial);
+        BossVfxMaterialUtility.DestroyMaterial(ref _waveDomeMaterial);
+        BossVfxMaterialUtility.DestroyMaterial(ref _waveRingMaterial);
 
         if (_particleTexture != null)
         {
@@ -172,6 +198,26 @@ public class BossCoreShockwaveVfx
         _waveRingObject = null;
         _waveRingRenderer = null;
         _isWaveActive = false;
+        _hasDomeColor = false;
+        _hasRingColor = false;
+    }
+
+    private void CacheMaterialPropertyFlags()
+    {
+        _hasDomeColor = false;
+        _hasRingColor = false;
+
+        if (_waveDomeMaterial != null)
+        {
+            _domeHasBaseColor = _waveDomeMaterial.HasProperty(BossVfxMaterialUtility.PropBaseColor);
+            _domeHasLegacyColor = _waveDomeMaterial.HasProperty(BossVfxMaterialUtility.PropColor);
+        }
+
+        if (_waveRingMaterial != null)
+        {
+            _ringHasBaseColor = _waveRingMaterial.HasProperty(BossVfxMaterialUtility.PropBaseColor);
+            _ringHasLegacyColor = _waveRingMaterial.HasProperty(BossVfxMaterialUtility.PropColor);
+        }
     }
 
     private void UpdateWaveDome(float progress)
@@ -192,7 +238,16 @@ public class BossCoreShockwaveVfx
         Color domeColor = EvaluateArcaneBlastColor(progress);
         float alpha = Mathf.Lerp(0.36f, 0.0f, progress * progress);
         float boost = Mathf.Lerp(1.85f, 1.15f, progress);
-        SetTransparentColor(_waveDomeMaterial, new Color(domeColor.r * boost, domeColor.g * boost, domeColor.b * boost, alpha));
+        Color hdrColor = new Color(domeColor.r * boost, domeColor.g * boost, domeColor.b * boost, alpha);
+
+        ApplyCachedTransparentColor(
+            _waveDomeMaterial,
+            _domeHasBaseColor,
+            _domeHasLegacyColor,
+            hdrColor,
+            ref _hasDomeColor,
+            ref _lastDomeColor
+        );
     }
 
     private void UpdateWaveRing(float progress)
@@ -220,7 +275,16 @@ public class BossCoreShockwaveVfx
         Color ringColor = EvaluateArcaneBlastColor(progress);
         float alpha = Mathf.Lerp(0.84f, 0.0f, progress * progress);
         float boost = Mathf.Lerp(2.3f, 1.35f, progress);
-        SetTransparentColor(_waveRingMaterial, new Color(ringColor.r * boost, ringColor.g * boost, ringColor.b * boost, alpha));
+        Color hdrColor = new Color(ringColor.r * boost, ringColor.g * boost, ringColor.b * boost, alpha);
+
+        ApplyCachedTransparentColor(
+            _waveRingMaterial,
+            _ringHasBaseColor,
+            _ringHasLegacyColor,
+            hdrColor,
+            ref _hasRingColor,
+            ref _lastRingColor
+        );
     }
 
     private Color EvaluateArcaneBlastColor(float progress)
@@ -237,314 +301,34 @@ public class BossCoreShockwaveVfx
         return Color.Lerp(violetMid, crimsonEdge, (progress - 0.45f) / 0.55f);
     }
 
-    private void BuildParticleSystem()
-    {
-        GameObject psObj = new GameObject("CoreBurstParticles");
-        psObj.transform.SetParent(_rootObject.transform, false);
-
-        ParticleSystem ps = psObj.AddComponent<ParticleSystem>();
-        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-
-        ParticleSystem.MainModule main = ps.main;
-        main.playOnAwake = false;
-        main.loop = false;
-        main.duration = 0.75f;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 140;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.36f, 0.56f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.30f, 0.64f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(30f, 44f);
-        main.gravityModifier = 0f;
-
-        ParticleSystem.EmissionModule emission = ps.emission;
-        emission.enabled = false;
-
-        ParticleSystem.ShapeModule shape = ps.shape;
-        shape.enabled = true;
-        shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 0.52f;
-        shape.scale = new Vector3(1.0f, 0.28f, 1.0f);
-
-        ParticleSystem.LimitVelocityOverLifetimeModule limitVel = ps.limitVelocityOverLifetime;
-        limitVel.enabled = true;
-        limitVel.limit = 1.8f;
-        limitVel.dampen = 0.22f;
-
-        ParticleSystem.ColorOverLifetimeModule colOverLife = ps.colorOverLifetime;
-        colOverLife.enabled = true;
-        Gradient grad = new Gradient();
-        grad.SetKeys(
-            new GradientColorKey[]
-            {
-                new GradientColorKey(new Color(0.45f, 0.94f, 1.0f), 0.0f),
-                new GradientColorKey(new Color(0.58f, 0.20f, 0.96f), 0.42f),
-                new GradientColorKey(new Color(0.95f, 0.05f, 0.07f), 0.78f),
-                new GradientColorKey(new Color(0.65f, 0.02f, 0.04f), 1.0f)
-            },
-            new GradientAlphaKey[]
-            {
-                new GradientAlphaKey(0.95f, 0.0f),
-                new GradientAlphaKey(0.92f, 0.55f),
-                new GradientAlphaKey(0.0f, 1.0f)
-            }
-        );
-        colOverLife.color = new ParticleSystem.MinMaxGradient(grad);
-
-        ParticleSystem.SizeOverLifetimeModule sizeOverLife = ps.sizeOverLifetime;
-        sizeOverLife.enabled = true;
-        AnimationCurve sizeCurve = new AnimationCurve();
-        sizeCurve.AddKey(0.0f, 0.65f);
-        sizeCurve.AddKey(0.18f, 1.15f);
-        sizeCurve.AddKey(1.0f, 0.08f);
-        sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, sizeCurve);
-
-        _particleTexture = CreateShardParticleTexture(ParticleTextureSize);
-        _particleMaterial = CreateParticleMaterial(_particleTexture);
-
-        ParticleSystemRenderer psRenderer = psObj.GetComponent<ParticleSystemRenderer>();
-        if (psRenderer != null)
-        {
-            psRenderer.renderMode = ParticleSystemRenderMode.Stretch;
-            psRenderer.velocityScale = 0.055f;
-            psRenderer.lengthScale = 2.4f;
-            psRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            psRenderer.receiveShadows = false;
-            if (_particleMaterial != null)
-            {
-                psRenderer.sharedMaterial = _particleMaterial;
-            }
-        }
-
-        _burstParticles = ps;
-    }
-
-    private void BuildExpandingWaveDome()
-    {
-        _waveDomeObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        _waveDomeObject.name = "CoreShockwaveDome";
-        _waveDomeObject.transform.SetParent(_rootObject.transform, false);
-
-        Collider col = _waveDomeObject.GetComponent<Collider>();
-        if (col != null)
-        {
-            Object.Destroy(col);
-        }
-
-        _waveDomeMaterial = CreateTransparentUnlitMaterial("CoreShockwaveDomeMat");
-        _waveDomeRenderer = _waveDomeObject.GetComponent<MeshRenderer>();
-        if (_waveDomeRenderer != null)
-        {
-            _waveDomeRenderer.sharedMaterial = _waveDomeMaterial;
-            _waveDomeRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            _waveDomeRenderer.receiveShadows = false;
-            _waveDomeRenderer.enabled = false;
-        }
-    }
-
-    private void BuildExpandingWaveRing()
-    {
-        _waveRingObject = new GameObject("CoreShockwaveRing");
-        _waveRingObject.transform.SetParent(_rootObject.transform, false);
-
-        MeshFilter filter = _waveRingObject.AddComponent<MeshFilter>();
-        _waveRingRenderer = _waveRingObject.AddComponent<MeshRenderer>();
-
-        _waveRingMesh = CreateBlastRingMesh(RingSegmentCount, 0.88f, 1.0f, 0.55f);
-        filter.sharedMesh = _waveRingMesh;
-
-        _waveRingMaterial = CreateTransparentUnlitMaterial("CoreShockwaveRingMat");
-        _waveRingRenderer.sharedMaterial = _waveRingMaterial;
-        _waveRingRenderer.shadowCastingMode = ShadowCastingMode.Off;
-        _waveRingRenderer.receiveShadows = false;
-        _waveRingRenderer.enabled = false;
-    }
-
-    private Texture2D CreateShardParticleTexture(int size)
-    {
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        tex.name = "CoreShockwaveShardTex";
-        tex.wrapMode = TextureWrapMode.Clamp;
-        Color32[] pixels = new Color32[size * size];
-
-        float half = size * 0.5f;
-        for (int y = 0; y < size; y++)
-        {
-            float ny = ((y + 0.5f) - half) / half;
-            for (int x = 0; x < size; x++)
-            {
-                float nx = ((x + 0.5f) - half) / half;
-                // Crisp glowing diamond-shard profile
-                float diamond = Mathf.Abs(nx) * 0.85f + Mathf.Abs(ny) * 1.15f;
-                float radial = Mathf.Sqrt((nx * nx) + (ny * ny));
-                float shape = Mathf.Min(diamond, radial);
-                float alpha = Mathf.Clamp01(1f - shape);
-                alpha = alpha * alpha;
-                byte aByte = (byte)Mathf.RoundToInt(alpha * 255f);
-                pixels[(y * size) + x] = new Color32(255, 255, 255, aByte);
-            }
-        }
-
-        tex.SetPixels32(pixels);
-        tex.Apply(false, true);
-        return tex;
-    }
-
-    private Material CreateParticleMaterial(Texture2D shardTex)
-    {
-        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-        if (shader == null)
-        {
-            shader = Shader.Find("Universal Render Pipeline/Unlit");
-        }
-        if (shader == null)
-        {
-            shader = Shader.Find("Sprites/Default");
-        }
-
-        Material mat = new Material(shader);
-        mat.name = "CoreShockwaveParticleMat";
-        ConfigureAlphaBlendedUnlit(mat);
-
-        if (mat.HasProperty("_BaseMap") == true)
-        {
-            mat.SetTexture("_BaseMap", shardTex);
-        }
-        if (mat.HasProperty("_MainTex") == true)
-        {
-            mat.SetTexture("_MainTex", shardTex);
-        }
-
-        SetTransparentColor(mat, Color.white);
-        return mat;
-    }
-
-    private Material CreateTransparentUnlitMaterial(string materialName)
-    {
-        Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-        if (shader == null)
-        {
-            shader = Shader.Find("Sprites/Default");
-        }
-
-        Material mat = new Material(shader);
-        mat.name = materialName;
-        ConfigureAlphaBlendedUnlit(mat);
-        SetTransparentColor(mat, new Color(0.25f, 0.85f, 1.0f, 0.45f));
-        return mat;
-    }
-
-    private void ConfigureAlphaBlendedUnlit(Material mat)
-    {
-        if (mat.HasProperty("_Surface") == true)
-        {
-            mat.SetFloat("_Surface", 1f);
-        }
-        if (mat.HasProperty("_Blend") == true)
-        {
-            mat.SetFloat("_Blend", 0f);
-        }
-        if (mat.HasProperty("_SrcBlend") == true)
-        {
-            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-        }
-        if (mat.HasProperty("_DstBlend") == true)
-        {
-            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-        }
-        if (mat.HasProperty("_ZWrite") == true)
-        {
-            mat.SetFloat("_ZWrite", 0f);
-        }
-        if (mat.HasProperty("_Cull") == true)
-        {
-            mat.SetFloat("_Cull", (float)CullMode.Off);
-        }
-
-        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        mat.renderQueue = (int)RenderQueue.Transparent + 5;
-    }
-
-    private void SetTransparentColor(Material mat, Color color)
+    private void ApplyCachedTransparentColor(
+        Material mat,
+        bool hasBaseColor,
+        bool hasLegacyColor,
+        Color color,
+        ref bool hasWritten,
+        ref Color lastColor)
     {
         if (mat == null)
         {
             return;
         }
 
-        if (mat.HasProperty("_BaseColor") == true)
+        if (hasWritten == true && BossVfxMaterialUtility.ColorsAreClose(lastColor, color, BossVfxMaterialUtility.ChangeEpsilon) == true)
         {
-            mat.SetColor("_BaseColor", color);
-        }
-        else if (mat.HasProperty("_Color") == true)
-        {
-            mat.SetColor("_Color", color);
-        }
-    }
-
-    private Mesh CreateBlastRingMesh(int segmentCount, float innerRadius, float outerRadius, float halfHeight)
-    {
-        Mesh mesh = new Mesh();
-        mesh.name = "ProceduralCoreBlastRing";
-
-        Vector3[] vertices = new Vector3[segmentCount * 4];
-        Vector3[] normals = new Vector3[segmentCount * 4];
-        int[] triangles = new int[segmentCount * 12];
-        float angleStep = (Mathf.PI * 2f) / segmentCount;
-
-        for (int i = 0; i < segmentCount; i++)
-        {
-            float angle = i * angleStep;
-            float cosA = Mathf.Cos(angle);
-            float sinA = Mathf.Sin(angle);
-            int baseV = i * 4;
-
-            // Slanted energy lip + horizontal disc
-            vertices[baseV + 0] = new Vector3(cosA * innerRadius, 0f, sinA * innerRadius);
-            vertices[baseV + 1] = new Vector3(cosA * outerRadius, halfHeight, sinA * outerRadius);
-            vertices[baseV + 2] = new Vector3(cosA * outerRadius, -halfHeight, sinA * outerRadius);
-            vertices[baseV + 3] = new Vector3(cosA * innerRadius, 0f, sinA * innerRadius);
-
-            normals[baseV + 0] = Vector3.up;
-            normals[baseV + 1] = new Vector3(cosA, 0.5f, sinA).normalized;
-            normals[baseV + 2] = new Vector3(cosA, -0.5f, sinA).normalized;
-            normals[baseV + 3] = Vector3.down;
-
-            int nextSeg = i + 1;
-            if (nextSeg >= segmentCount)
-            {
-                nextSeg = 0;
-            }
-            int nextV = nextSeg * 4;
-            int triOffset = i * 12;
-
-            triangles[triOffset + 0] = baseV + 0;
-            triangles[triOffset + 1] = nextV + 0;
-            triangles[triOffset + 2] = nextV + 1;
-            triangles[triOffset + 3] = baseV + 0;
-            triangles[triOffset + 4] = nextV + 1;
-            triangles[triOffset + 5] = baseV + 1;
-
-            triangles[triOffset + 6] = baseV + 1;
-            triangles[triOffset + 7] = nextV + 1;
-            triangles[triOffset + 8] = nextV + 2;
-            triangles[triOffset + 9] = baseV + 1;
-            triangles[triOffset + 10] = nextV + 2;
-            triangles[triOffset + 11] = baseV + 2;
+            return;
         }
 
-        mesh.vertices = vertices;
-        mesh.normals = normals;
-        mesh.triangles = triangles;
-        mesh.RecalculateBounds();
-        return mesh;
-    }
+        hasWritten = true;
+        lastColor = color;
 
-    private void DestroyMaterial(ref Material mat)
-    {
-        if (mat != null)
+        if (hasBaseColor == true)
         {
-            Object.Destroy(mat);
-            mat = null;
+            mat.SetColor(BossVfxMaterialUtility.PropBaseColor, color);
+        }
+        else if (hasLegacyColor == true)
+        {
+            mat.SetColor(BossVfxMaterialUtility.PropColor, color);
         }
     }
 }

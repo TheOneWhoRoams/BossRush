@@ -9,7 +9,6 @@ public class BossBuilderLayout
     private const float PaneBannerHeight = 28f;
 
     private RectTransform _canvasRect;
-
     private RectTransform _baseWorkspaceRect;
     private RectTransform _baseNodesContainerRect;
     private BossGraphWireLayer _baseWireLayer;
@@ -26,21 +25,7 @@ public class BossBuilderLayout
     private BlueprintSurfaceTarget _enrageSurfaceTarget;
     private UnityEngine.UI.Text _enrageBannerText;
     private GameObject _splitDividerObject;
-
-    private UnityEngine.UI.Button _backButton;
-    private UnityEngine.UI.InputField _nameInputField;
-    private UnityEngine.UI.Button _addNodeButton;
-    private UnityEngine.UI.Text _addNodeButtonLabel;
-    private UnityEngine.UI.Dropdown _enrageThresholdDropdown;
-    private UnityEngine.UI.Dropdown _enrageModifierDropdown;
-    private UnityEngine.UI.Button _mirrorToEnrageButton;
-    private UnityEngine.UI.Dropdown _healPunishDropdown;
-    private UnityEngine.UI.Dropdown _paceDropdown;
-    private UnityEngine.UI.Text _baseThreatText;
-    private UnityEngine.UI.Text _enrageThreatText;
-    private UnityEngine.UI.Button _copyJsonButton;
-    private UnityEngine.UI.Button _saveButton;
-    private UnityEngine.UI.Text _statusText;
+    private BossBuilderToolbarRefs _toolbar;
 
     public RectTransform CanvasRect { get { return _canvasRect; } }
     public RectTransform BaseWorkspaceRect { get { return _baseWorkspaceRect; } }
@@ -55,20 +40,20 @@ public class BossBuilderLayout
     public UnityEngine.UI.RawImage EnrageGridRawImage { get { return _enrageGridRawImage; } }
     public BlueprintSurfaceTarget EnrageSurfaceTarget { get { return _enrageSurfaceTarget; } }
 
-    public UnityEngine.UI.Button BackButton { get { return _backButton; } }
-    public UnityEngine.UI.InputField NameInputField { get { return _nameInputField; } }
-    public UnityEngine.UI.Button AddNodeButton { get { return _addNodeButton; } }
-    public UnityEngine.UI.Text AddNodeButtonLabel { get { return _addNodeButtonLabel; } }
-    public UnityEngine.UI.Dropdown EnrageThresholdDropdown { get { return _enrageThresholdDropdown; } }
-    public UnityEngine.UI.Dropdown EnrageModifierDropdown { get { return _enrageModifierDropdown; } }
-    public UnityEngine.UI.Button MirrorToEnrageButton { get { return _mirrorToEnrageButton; } }
-    public UnityEngine.UI.Dropdown HealPunishDropdown { get { return _healPunishDropdown; } }
-    public UnityEngine.UI.Dropdown PaceDropdown { get { return _paceDropdown; } }
-    public UnityEngine.UI.Text BaseThreatText { get { return _baseThreatText; } }
-    public UnityEngine.UI.Text EnrageThreatText { get { return _enrageThreatText; } }
-    public UnityEngine.UI.Button CopyJsonButton { get { return _copyJsonButton; } }
-    public UnityEngine.UI.Button SaveButton { get { return _saveButton; } }
-    public UnityEngine.UI.Text StatusText { get { return _statusText; } }
+    public UnityEngine.UI.Button BackButton { get { if (_toolbar == null) { return null; } return _toolbar.BackButton; } }
+    public UnityEngine.UI.InputField NameInputField { get { if (_toolbar == null) { return null; } return _toolbar.NameInputField; } }
+    public UnityEngine.UI.Button AddNodeButton { get { if (_toolbar == null) { return null; } return _toolbar.AddNodeButton; } }
+    public UnityEngine.UI.Text AddNodeButtonLabel { get { if (_toolbar == null) { return null; } return _toolbar.AddNodeButtonLabel; } }
+    public UnityEngine.UI.Dropdown EnrageThresholdDropdown { get { if (_toolbar == null) { return null; } return _toolbar.EnrageThresholdDropdown; } }
+    public UnityEngine.UI.Dropdown EnrageModifierDropdown { get { if (_toolbar == null) { return null; } return _toolbar.EnrageModifierDropdown; } }
+    public UnityEngine.UI.Button MirrorToEnrageButton { get { if (_toolbar == null) { return null; } return _toolbar.MirrorToEnrageButton; } }
+    public UnityEngine.UI.Dropdown HealPunishDropdown { get { if (_toolbar == null) { return null; } return _toolbar.HealPunishDropdown; } }
+    public UnityEngine.UI.Dropdown PaceDropdown { get { if (_toolbar == null) { return null; } return _toolbar.PaceDropdown; } }
+    public UnityEngine.UI.Text BaseThreatText { get { if (_toolbar == null) { return null; } return _toolbar.BaseThreatText; } }
+    public UnityEngine.UI.Text EnrageThreatText { get { if (_toolbar == null) { return null; } return _toolbar.EnrageThreatText; } }
+    public UnityEngine.UI.Button CopyJsonButton { get { if (_toolbar == null) { return null; } return _toolbar.CopyJsonButton; } }
+    public UnityEngine.UI.Button SaveButton { get { if (_toolbar == null) { return null; } return _toolbar.SaveButton; } }
+    public UnityEngine.UI.Text StatusText { get { if (_toolbar == null) { return null; } return _toolbar.StatusText; } }
 
     public void Build(
         Transform parent,
@@ -82,18 +67,23 @@ public class BossBuilderLayout
         GameObject canvasObject = ui.CreateOverlayCanvas("BossBuilderCanvas", parent, ReferenceWidth, ReferenceHeight);
         _canvasRect = canvasObject.GetComponent<RectTransform>();
         BuildSplitWorkspaces(canvasObject.transform, ui, textures);
-        BuildTopToolbar(canvasObject.transform, ui, dropdownBuilder, presets, workingBlueprint, defaultBlueprintName);
-        BuildStatusBar(canvasObject.transform, ui);
+        _toolbar = BossBuilderToolbarBuilder.Build(
+            canvasObject.transform,
+            ui,
+            dropdownBuilder,
+            presets,
+            workingBlueprint,
+            defaultBlueprintName,
+            TopBarHeight,
+            StatusBarHeight
+        );
 
         bool isEnrageEnabled = false;
         float initialRatio = 0.5f;
         if (workingBlueprint != null)
         {
             initialRatio = workingBlueprint.enrageHealthRatio;
-            if (initialRatio > 0.001f)
-            {
-                isEnrageEnabled = true;
-            }
+            if (initialRatio > 0.001f) { isEnrageEnabled = true; }
         }
         SetSplitMode(isEnrageEnabled, initialRatio);
     }
@@ -102,71 +92,50 @@ public class BossBuilderLayout
     {
         if (_baseWorkspaceRect != null)
         {
-            if (isEnrageEnabled == true)
+            float targetMaxX = 1f;
+            if (isEnrageEnabled == true) { targetMaxX = 0.5f; }
+
+            if (Mathf.Abs(_baseWorkspaceRect.anchorMax.x - targetMaxX) > 0.001f)
             {
                 _baseWorkspaceRect.anchorMin = new Vector2(0f, 0f);
-                _baseWorkspaceRect.anchorMax = new Vector2(0.5f, 1f);
+                _baseWorkspaceRect.anchorMax = new Vector2(targetMaxX, 1f);
+                _baseWorkspaceRect.offsetMin = Vector2.zero;
+                _baseWorkspaceRect.offsetMax = Vector2.zero;
             }
-            else
+        }
+
+        if (_enrageWorkspaceRect != null && _enrageWorkspaceRect.gameObject.activeSelf != isEnrageEnabled) { _enrageWorkspaceRect.gameObject.SetActive(isEnrageEnabled); }
+        if (_splitDividerObject != null && _splitDividerObject.activeSelf != isEnrageEnabled) { _splitDividerObject.SetActive(isEnrageEnabled); }
+
+        if (_toolbar != null)
+        {
+            if (_toolbar.MirrorToEnrageButton != null)
             {
-                _baseWorkspaceRect.anchorMin = new Vector2(0f, 0f);
-                _baseWorkspaceRect.anchorMax = new Vector2(1f, 1f);
+                if (_toolbar.MirrorToEnrageButton.gameObject.activeSelf != isEnrageEnabled) { _toolbar.MirrorToEnrageButton.gameObject.SetActive(isEnrageEnabled); }
+                _toolbar.MirrorToEnrageButton.interactable = isEnrageEnabled;
             }
-            _baseWorkspaceRect.offsetMin = Vector2.zero;
-            _baseWorkspaceRect.offsetMax = Vector2.zero;
-        }
-
-        if (_enrageWorkspaceRect != null)
-        {
-            _enrageWorkspaceRect.gameObject.SetActive(isEnrageEnabled);
-        }
-
-        if (_splitDividerObject != null)
-        {
-            _splitDividerObject.SetActive(isEnrageEnabled);
-        }
-
-        if (_mirrorToEnrageButton != null)
-        {
-            _mirrorToEnrageButton.gameObject.SetActive(isEnrageEnabled);
-            _mirrorToEnrageButton.interactable = isEnrageEnabled;
-        }
-
-        if (_enrageThreatText != null)
-        {
-            _enrageThreatText.gameObject.SetActive(isEnrageEnabled);
+            if (_toolbar.EnrageThreatText != null && _toolbar.EnrageThreatText.gameObject.activeSelf != isEnrageEnabled) { _toolbar.EnrageThreatText.gameObject.SetActive(isEnrageEnabled); }
         }
 
         if (_baseBannerText != null)
         {
-            if (isEnrageEnabled == true)
-            {
-                _baseBannerText.text = "PHASE 1  -  STANDARD MOVESET";
-            }
-            else
-            {
-                _baseBannerText.text = "BOSS MOVESET  (NO ENRAGE)";
-            }
+            string baseLabel = "BOSS MOVESET  (NO ENRAGE)";
+            if (isEnrageEnabled == true) { baseLabel = "PHASE 1  -  STANDARD MOVESET"; }
+            if (_baseBannerText.text != baseLabel) { _baseBannerText.text = baseLabel; }
         }
 
         if (_enrageBannerText != null)
         {
             int pct = Mathf.RoundToInt(enrageHealthRatio * 100f);
-            _enrageBannerText.text = "PHASE 2  -  ENRAGED MOVESET  (AT " + pct.ToString() + "% HEALTH)";
+            string enrageLabel = "PHASE 2  -  ENRAGED MOVESET  (AT " + pct.ToString() + "% HEALTH)";
+            if (_enrageBannerText.text != enrageLabel) { _enrageBannerText.text = enrageLabel; }
         }
     }
 
     public void SetEmptyHintVisibility(bool showBaseHint, bool showEnrageHint)
     {
-        if (_baseEmptyHintText != null)
-        {
-            _baseEmptyHintText.gameObject.SetActive(showBaseHint);
-        }
-
-        if (_enrageEmptyHintText != null)
-        {
-            _enrageEmptyHintText.gameObject.SetActive(showEnrageHint);
-        }
+        if (_baseEmptyHintText != null && _baseEmptyHintText.gameObject.activeSelf != showBaseHint) { _baseEmptyHintText.gameObject.SetActive(showBaseHint); }
+        if (_enrageEmptyHintText != null && _enrageEmptyHintText.gameObject.activeSelf != showEnrageHint) { _enrageEmptyHintText.gameObject.SetActive(showEnrageHint); }
     }
 
     private void BuildSplitWorkspaces(Transform canvasTransform, ProceduralUiFactory ui, BlueprintTextures textures)
@@ -180,7 +149,6 @@ public class BossBuilderLayout
         containerRect.offsetMin = new Vector2(0f, StatusBarHeight);
         containerRect.offsetMax = new Vector2(0f, -TopBarHeight);
 
-        // Left Half: Blue Phase 1 (Base) Workspace
         BuildWorkspacePane(
             "BaseWorkspace",
             containerRect,
@@ -200,7 +168,6 @@ public class BossBuilderLayout
             out _baseBannerText
         );
 
-        // Right Half: Crimson-Maroon Phase 2 (Enraged) Workspace
         BuildWorkspacePane(
             "EnrageWorkspace",
             containerRect,
@@ -220,7 +187,6 @@ public class BossBuilderLayout
             out _enrageBannerText
         );
 
-        // Sleek 4px center divider between Phase 1 and Phase 2
         RectTransform dividerRect = ui.CreatePanel("SplitDivider", containerRect, new Color(0.86f, 0.24f, 0.38f, 0.88f), false);
         dividerRect.anchorMin = new Vector2(0.5f, 0f);
         dividerRect.anchorMax = new Vector2(0.5f, 1f);
@@ -250,7 +216,6 @@ public class BossBuilderLayout
     {
         GameObject paneObj = new GameObject(paneName);
         paneObj.transform.SetParent(parent, false);
-
         paneRect = paneObj.AddComponent<RectTransform>();
         paneRect.anchorMin = anchorMin;
         paneRect.anchorMax = anchorMax;
@@ -262,29 +227,8 @@ public class BossBuilderLayout
         gridImage.color = Color.white;
         gridImage.raycastTarget = false;
 
-        // Subtle header ribbon at top of pane
-        RectTransform bannerRect = ui.CreatePanel(paneName + "_Banner", paneRect, bannerBgColor, false);
-        bannerRect.anchorMin = new Vector2(0f, 1f);
-        bannerRect.anchorMax = new Vector2(1f, 1f);
-        bannerRect.pivot = new Vector2(0.5f, 1f);
-        bannerRect.anchoredPosition = Vector2.zero;
-        bannerRect.sizeDelta = new Vector2(0f, PaneBannerHeight);
+        bannerText = BuildPaneBanner(paneName, paneRect, ui, bannerBgColor, bannerTextColor, initialBannerLabel);
 
-        GameObject bannerTextObj = new GameObject("BannerText");
-        bannerTextObj.transform.SetParent(bannerRect, false);
-        RectTransform bannerTextRect = bannerTextObj.AddComponent<RectTransform>();
-        ProceduralUiFactory.StretchFull(bannerTextRect);
-
-        bannerText = bannerTextObj.AddComponent<UnityEngine.UI.Text>();
-        bannerText.font = ui.UiFont;
-        bannerText.text = initialBannerLabel;
-        bannerText.fontSize = 13;
-        bannerText.fontStyle = FontStyle.Bold;
-        bannerText.color = bannerTextColor;
-        bannerText.alignment = TextAnchor.MiddleCenter;
-        bannerText.raycastTarget = false;
-
-        // Scrollable viewport strictly below banner
         GameObject scrollObj = new GameObject(paneName + "_ScrollView");
         scrollObj.transform.SetParent(paneRect, false);
         RectTransform scrollRectTransform = scrollObj.AddComponent<RectTransform>();
@@ -309,19 +253,10 @@ public class BossBuilderLayout
         viewportRect.offsetMax = new Vector2(-12f, 0f);
         viewportObj.AddComponent<UnityEngine.UI.RectMask2D>();
 
-        // Visible vertical scrollbar docked on right edge of workspace
-        bool isEnragePane = paneName.IndexOf("Enrage") >= 0;
-        UnityEngine.UI.Scrollbar verticalBar = BuildWorkspaceScrollbar(
-            paneName + "_Scrollbar",
-            scrollRectTransform,
-            ui,
-            isEnragePane
-        );
+        UnityEngine.UI.Scrollbar verticalBar = BuildWorkspaceScrollbar(paneName + "_Scrollbar", scrollRectTransform, ui, paneName.IndexOf("Enrage") >= 0);
 
-        // Scrollable content canvas (top-center pivot so rows grow cleanly downward)
         GameObject nodesObj = new GameObject(paneName + "_Nodes");
         nodesObj.transform.SetParent(viewportRect, false);
-
         nodesLayerRect = nodesObj.AddComponent<RectTransform>();
         nodesLayerRect.anchorMin = new Vector2(0f, 1f);
         nodesLayerRect.anchorMax = new Vector2(1f, 1f);
@@ -341,21 +276,50 @@ public class BossBuilderLayout
         scrollRect.verticalScrollbarVisibility = UnityEngine.UI.ScrollRect.ScrollbarVisibility.Permanent;
         scrollRect.verticalScrollbarSpacing = 0f;
 
-        // Wire layer behind all blocks inside scrollable content
+        wireLayer = BuildWireLayer(paneName, nodesLayerRect, ui);
+        emptyHintText = BuildEmptyHint(paneName, viewportRect, ui);
+    }
+
+    private UnityEngine.UI.Text BuildPaneBanner(string paneName, RectTransform paneRect, ProceduralUiFactory ui, Color bgColor, Color textColor, string label)
+    {
+        RectTransform bannerRect = ui.CreatePanel(paneName + "_Banner", paneRect, bgColor, false);
+        bannerRect.anchorMin = new Vector2(0f, 1f);
+        bannerRect.anchorMax = new Vector2(1f, 1f);
+        bannerRect.pivot = new Vector2(0.5f, 1f);
+        bannerRect.anchoredPosition = Vector2.zero;
+        bannerRect.sizeDelta = new Vector2(0f, PaneBannerHeight);
+
+        GameObject textObj = new GameObject("BannerText");
+        textObj.transform.SetParent(bannerRect, false);
+        ProceduralUiFactory.StretchFull(textObj.AddComponent<RectTransform>());
+
+        UnityEngine.UI.Text bannerText = textObj.AddComponent<UnityEngine.UI.Text>();
+        bannerText.font = ui.UiFont;
+        bannerText.text = label;
+        bannerText.fontSize = 13;
+        bannerText.fontStyle = FontStyle.Bold;
+        bannerText.color = textColor;
+        bannerText.alignment = TextAnchor.MiddleCenter;
+        bannerText.raycastTarget = false;
+        return bannerText;
+    }
+
+    private BossGraphWireLayer BuildWireLayer(string paneName, RectTransform nodesLayerRect, ProceduralUiFactory ui)
+    {
         GameObject wiresObj = new GameObject(paneName + "_Wires");
         wiresObj.transform.SetParent(nodesLayerRect, false);
         RectTransform wiresRect = wiresObj.AddComponent<RectTransform>();
         ProceduralUiFactory.StretchFull(wiresRect);
         wiresRect.pivot = new Vector2(0.5f, 1f);
         wiresObj.AddComponent<CanvasRenderer>();
-        wireLayer = wiresObj.AddComponent<BossGraphWireLayer>();
-        if (ui.WhiteSprite != null)
-        {
-            wireLayer.SetWireTexture(ui.WhiteSprite.texture);
-        }
+        BossGraphWireLayer wireLayer = wiresObj.AddComponent<BossGraphWireLayer>();
+        if (ui.WhiteSprite != null) { wireLayer.SetWireTexture(ui.WhiteSprite.texture); }
         wireLayer.raycastTarget = false;
+        return wireLayer;
+    }
 
-        // Subtle watermark prompt centered in viewport when pane is empty
+    private UnityEngine.UI.Text BuildEmptyHint(string paneName, RectTransform viewportRect, ProceduralUiFactory ui)
+    {
         GameObject hintObj = new GameObject(paneName + "_EmptyHint");
         hintObj.transform.SetParent(viewportRect, false);
         RectTransform hintRect = hintObj.AddComponent<RectTransform>();
@@ -365,21 +329,18 @@ public class BossBuilderLayout
         hintRect.sizeDelta = new Vector2(460f, 64f);
         hintRect.anchoredPosition = Vector2.zero;
 
-        emptyHintText = hintObj.AddComponent<UnityEngine.UI.Text>();
-        emptyHintText.font = ui.UiFont;
-        emptyHintText.text = "Right-click anywhere here to insert a Condition, Action, or Modifier block.\nConnect Condition to Action to build an active boss rule.";
-        emptyHintText.fontSize = 14;
-        emptyHintText.fontStyle = FontStyle.Italic;
-        emptyHintText.color = new Color(0.75f, 0.84f, 0.96f, 0.42f);
-        emptyHintText.alignment = TextAnchor.MiddleCenter;
-        emptyHintText.raycastTarget = false;
+        UnityEngine.UI.Text hintText = hintObj.AddComponent<UnityEngine.UI.Text>();
+        hintText.font = ui.UiFont;
+        hintText.text = "Right-click anywhere here to insert a Condition, Action, or Modifier block.\nConnect Condition to Action to build an active boss rule.";
+        hintText.fontSize = 14;
+        hintText.fontStyle = FontStyle.Italic;
+        hintText.color = new Color(0.75f, 0.84f, 0.96f, 0.42f);
+        hintText.alignment = TextAnchor.MiddleCenter;
+        hintText.raycastTarget = false;
+        return hintText;
     }
 
-    private UnityEngine.UI.Scrollbar BuildWorkspaceScrollbar(
-        string objectName,
-        Transform parent,
-        ProceduralUiFactory ui,
-        bool isEnragePane)
+    private UnityEngine.UI.Scrollbar BuildWorkspaceScrollbar(string objectName, Transform parent, ProceduralUiFactory ui, bool isEnragePane)
     {
         Color trackColor = new Color(0.05f, 0.09f, 0.16f, 0.92f);
         Color handleNormal = new Color(0.28f, 0.56f, 0.86f, 0.85f);
@@ -421,306 +382,6 @@ public class BossBuilderLayout
         colors.selectedColor = handleHover;
         colors.fadeDuration = 0.08f;
         scrollbar.colors = colors;
-
         return scrollbar;
-    }
-
-    private void BuildTopToolbar(
-        Transform canvasTransform,
-        ProceduralUiFactory ui,
-        ProceduralUiDropdownBuilder dropdownBuilder,
-        BossRulePresets presets,
-        BossBlueprintData workingBlueprint,
-        string defaultBlueprintName)
-    {
-        RectTransform topBarRect = ui.CreatePanel("TopToolbar", canvasTransform, new Color(0.08f, 0.11f, 0.18f, 0.98f), true);
-        topBarRect.anchorMin = new Vector2(0f, 1f);
-        topBarRect.anchorMax = new Vector2(1f, 1f);
-        topBarRect.pivot = new Vector2(0.5f, 1f);
-        topBarRect.anchoredPosition = Vector2.zero;
-        topBarRect.sizeDelta = new Vector2(0f, TopBarHeight);
-
-        UnityEngine.UI.HorizontalLayoutGroup barLayout = topBarRect.gameObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
-        barLayout.padding = new RectOffset(14, 14, 10, 10);
-        barLayout.spacing = 10f;
-        barLayout.childAlignment = TextAnchor.MiddleLeft;
-        barLayout.childControlWidth = true;
-        barLayout.childControlHeight = true;
-        barLayout.childForceExpandWidth = false;
-        barLayout.childForceExpandHeight = true;
-
-        _backButton = CreateToolbarButton(
-            ui,
-            "BackButton",
-            "Main Menu",
-            topBarRect,
-            104f,
-            new Color(0.18f, 0.22f, 0.30f, 1f),
-            new Color(0.26f, 0.31f, 0.42f, 1f)
-        );
-
-        _nameInputField = ui.CreateInputField(
-            "BlueprintNameInput",
-            topBarRect,
-            defaultBlueprintName,
-            "Boss name...",
-            140f,
-            32
-        );
-
-        BuildToolTray(topBarRect, ui, dropdownBuilder, presets, workingBlueprint);
-        BuildDualThreatMeters(topBarRect, ui);
-
-        _copyJsonButton = CreateToolbarButton(
-            ui,
-            "CopyJsonButton",
-            "Copy Boss Code",
-            topBarRect,
-            134f,
-            new Color(0.18f, 0.25f, 0.36f, 1f),
-            new Color(0.25f, 0.34f, 0.48f, 1f)
-        );
-
-        _saveButton = CreateToolbarButton(
-            ui,
-            "SaveButton",
-            "Save",
-            topBarRect,
-            84f,
-            new Color(0.18f, 0.52f, 0.34f, 1f),
-            new Color(0.24f, 0.65f, 0.43f, 1f)
-        );
-    }
-
-    private void BuildToolTray(
-        Transform topBarTransform,
-        ProceduralUiFactory ui,
-        ProceduralUiDropdownBuilder dropdownBuilder,
-        BossRulePresets presets,
-        BossBlueprintData workingBlueprint)
-    {
-        GameObject toolTrayObject = new GameObject("ToolTray");
-        toolTrayObject.transform.SetParent(topBarTransform, false);
-        toolTrayObject.AddComponent<RectTransform>();
-
-        UnityEngine.UI.LayoutElement trayElement = toolTrayObject.AddComponent<UnityEngine.UI.LayoutElement>();
-        trayElement.flexibleWidth = 1f;
-
-        UnityEngine.UI.HorizontalLayoutGroup trayLayout = toolTrayObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
-        trayLayout.padding = new RectOffset(6, 6, 0, 0);
-        trayLayout.spacing = 5f;
-        trayLayout.childAlignment = TextAnchor.MiddleLeft;
-        trayLayout.childControlWidth = true;
-        trayLayout.childControlHeight = true;
-        trayLayout.childForceExpandWidth = false;
-        trayLayout.childForceExpandHeight = true;
-
-        _addNodeButton = CreateToolbarButton(
-            ui,
-            "AddNodeButton",
-            "+ Insert Block",
-            toolTrayObject.transform,
-            124f,
-            new Color(0.18f, 0.36f, 0.58f, 1f),
-            new Color(0.24f, 0.46f, 0.72f, 1f)
-        );
-        _addNodeButtonLabel = _addNodeButton.GetComponentInChildren<UnityEngine.UI.Text>();
-
-        ui.CreateWidthLabel(
-            "EnrageThresholdLabel",
-            "Enrage:",
-            toolTrayObject.transform,
-            56f,
-            13,
-            FontStyle.Bold,
-            new Color(0.95f, 0.46f, 0.56f, 1f),
-            TextAnchor.MiddleRight
-        );
-
-        ProceduralDropdownStyle enrageStyle = ProceduralDropdownStyle.CreateToolbarEnrageStyle();
-
-        _enrageThresholdDropdown = dropdownBuilder.CreateDropdown(
-            "EnrageThresholdDropdown",
-            toolTrayObject.transform,
-            presets.EnrageThresholdLabels,
-            presets.GetEnrageThresholdIndex(workingBlueprint.enrageHealthRatio),
-            138f,
-            0f,
-            enrageStyle
-        );
-
-        ui.CreateWidthLabel(
-            "EnrageModifierLabel",
-            "Bonus:",
-            toolTrayObject.transform,
-            52f,
-            13,
-            FontStyle.Bold,
-            new Color(0.95f, 0.46f, 0.56f, 1f),
-            TextAnchor.MiddleRight
-        );
-
-        _enrageModifierDropdown = dropdownBuilder.CreateDropdown(
-            "EnrageModifierDropdown",
-            toolTrayObject.transform,
-            presets.EnrageModifierLabels,
-            (int)workingBlueprint.enrageModifier,
-            176f,
-            0f,
-            enrageStyle
-        );
-
-        _mirrorToEnrageButton = ui.CreateButton(
-            "MirrorToEnrageButton",
-            "Copy Phase 1 to 2",
-            toolTrayObject.transform,
-            146f,
-            0f,
-            13,
-            new Color(0.98f, 0.94f, 0.96f, 1f),
-            new Color(0.56f, 0.16f, 0.28f, 1f),
-            new Color(0.72f, 0.22f, 0.36f, 1f),
-            new Color(0.42f, 0.12f, 0.20f, 1f),
-            false
-        );
-
-        ui.CreateWidthLabel(
-            "HealPunishLabel",
-            "Healing:",
-            toolTrayObject.transform,
-            60f,
-            13,
-            FontStyle.Bold,
-            new Color(0.96f, 0.76f, 0.34f, 1f),
-            TextAnchor.MiddleRight
-        );
-
-        _healPunishDropdown = dropdownBuilder.CreateDropdown(
-            "HealPunishDropdown",
-            toolTrayObject.transform,
-            presets.HealPunishLabels,
-            (int)workingBlueprint.healPunishMode,
-            136f,
-            0f,
-            enrageStyle
-        );
-
-        ui.CreateWidthLabel(
-            "PaceLabel",
-            "Pace:",
-            toolTrayObject.transform,
-            42f,
-            13,
-            FontStyle.Bold,
-            new Color(0.48f, 0.88f, 0.96f, 1f),
-            TextAnchor.MiddleRight
-        );
-
-        BossPaceMode initialPace = BossPaceMode.Normal;
-        if (workingBlueprint != null)
-        {
-            initialPace = workingBlueprint.paceMode;
-        }
-
-        _paceDropdown = dropdownBuilder.CreateDropdown(
-            "PaceDropdown",
-            toolTrayObject.transform,
-            presets.PaceLabels,
-            presets.GetPaceIndex(initialPace),
-            154f,
-            0f,
-            enrageStyle
-        );
-    }
-
-    private void BuildDualThreatMeters(Transform topBarTransform, ProceduralUiFactory ui)
-    {
-        GameObject boxObj = new GameObject("ThreatMetersBox");
-        boxObj.transform.SetParent(topBarTransform, false);
-        boxObj.AddComponent<RectTransform>();
-
-        UnityEngine.UI.LayoutElement boxEl = boxObj.AddComponent<UnityEngine.UI.LayoutElement>();
-        boxEl.preferredWidth = 178f;
-        boxEl.minWidth = 178f;
-
-        UnityEngine.UI.VerticalLayoutGroup vLayout = boxObj.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
-        vLayout.spacing = 2f;
-        vLayout.childAlignment = TextAnchor.MiddleRight;
-        vLayout.childControlWidth = true;
-        vLayout.childControlHeight = true;
-        vLayout.childForceExpandWidth = true;
-        vLayout.childForceExpandHeight = true;
-
-        _baseThreatText = ui.CreateHeightLabel(
-            "BaseThreatText",
-            "Phase 1: 0 / 100",
-            boxObj.transform,
-            14,
-            FontStyle.Bold,
-            new Color(0.45f, 0.88f, 0.62f, 1f),
-            20f,
-            TextAnchor.MiddleRight
-        );
-
-        _enrageThreatText = ui.CreateHeightLabel(
-            "EnrageThreatText",
-            "Phase 2: 0 / 150",
-            boxObj.transform,
-            14,
-            FontStyle.Bold,
-            new Color(0.98f, 0.56f, 0.66f, 1f),
-            20f,
-            TextAnchor.MiddleRight
-        );
-    }
-
-    private void BuildStatusBar(Transform canvasTransform, ProceduralUiFactory ui)
-    {
-        RectTransform statusRect = ui.CreatePanel("StatusBar", canvasTransform, new Color(0.06f, 0.09f, 0.14f, 0.98f), false);
-        statusRect.anchorMin = new Vector2(0f, 0f);
-        statusRect.anchorMax = new Vector2(1f, 0f);
-        statusRect.pivot = new Vector2(0.5f, 0f);
-        statusRect.anchoredPosition = Vector2.zero;
-        statusRect.sizeDelta = new Vector2(0f, StatusBarHeight);
-
-        GameObject textObject = new GameObject("StatusText");
-        textObject.transform.SetParent(statusRect, false);
-
-        RectTransform textRect = textObject.AddComponent<RectTransform>();
-        textRect.anchorMin = Vector2.zero;
-        textRect.anchorMax = Vector2.one;
-        textRect.offsetMin = new Vector2(16f, 0f);
-        textRect.offsetMax = new Vector2(-16f, 0f);
-
-        _statusText = textObject.AddComponent<UnityEngine.UI.Text>();
-        _statusText.font = ui.UiFont;
-        _statusText.fontSize = 14;
-        _statusText.color = new Color(0.76f, 0.84f, 0.95f, 1f);
-        _statusText.alignment = TextAnchor.MiddleLeft;
-        _statusText.raycastTarget = false;
-    }
-
-    private UnityEngine.UI.Button CreateToolbarButton(
-        ProceduralUiFactory ui,
-        string objectName,
-        string label,
-        Transform parent,
-        float width,
-        Color normalColor,
-        Color hoverColor)
-    {
-        return ui.CreateButton(
-            objectName,
-            label,
-            parent,
-            width,
-            0f,
-            15,
-            new Color(0.95f, 0.97f, 1f, 1f),
-            normalColor,
-            hoverColor,
-            normalColor * 0.8f,
-            false
-        );
     }
 }

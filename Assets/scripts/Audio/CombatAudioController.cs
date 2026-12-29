@@ -2,9 +2,6 @@ using UnityEngine;
 
 public class CombatAudioController : MonoBehaviour
 {
-    private const int MinPoolSize = 4;
-    private const int MaxPoolSize = 32;
-
     [Header("Audio Bank")]
     [SerializeField] private CombatAudioBank audioBank;
 
@@ -17,19 +14,14 @@ public class CombatAudioController : MonoBehaviour
     [Header("Pool")]
     [SerializeField] private int oneShotPoolSize = 16;
 
+    private readonly CombatAudioChannelPool _channelPool = new CombatAudioChannelPool();
+
     private SoundCueSlot[] _cueSlots;
     private CombatAudioCategory[] _cueCategories;
     private float[] _lastPlayedTimes;
     private int[] _lastClipIndices;
 
-    private AudioSource[] _oneShotSources;
-    private CombatAudioCategory[] _oneShotCategories;
-    private int _nextPoolCursor;
-
-    private AudioSource _playerLoopSource;
     private CombatAudioCueId _activePlayerLoopCue = CombatAudioCueId.None;
-
-    private AudioSource _bossLoopSource;
     private CombatAudioCueId _activeBossLoopCue = CombatAudioCueId.None;
 
     private bool _isCombatPaused;
@@ -100,125 +92,68 @@ public class CombatAudioController : MonoBehaviour
     {
         InitializeAudioSystem();
 
-        if (_playerLoopSource == null)
+        AudioSource loopSource = _channelPool.PlayerLoopSource;
+        if (loopSource == null)
         {
             return;
         }
 
-        if (_activePlayerLoopCue == cueId && _playerLoopSource.isPlaying == true)
+        if (_activePlayerLoopCue == cueId && loopSource.isPlaying == true)
         {
             return;
         }
 
         StopPlayerLoop();
 
-        int cueIndex = (int)cueId;
-        if (IsValidCueIndex(cueIndex) == false)
+        if (StartLoopOnSource(loopSource, cueId, transform.position, false) == true)
         {
-            return;
-        }
-
-        SoundCueSlot slot = _cueSlots[cueIndex];
-        if (slot == null)
-        {
-            return;
-        }
-
-        int pickedIndex;
-        AudioClip clip = slot.PickRandomClip(_lastClipIndices[cueIndex], out pickedIndex);
-        if (clip == null)
-        {
-            return;
-        }
-
-        _lastClipIndices[cueIndex] = pickedIndex;
-        ConfigureAudioSource(_playerLoopSource, slot, _cueCategories[cueIndex], transform.position, false, 1.0f);
-        _playerLoopSource.clip = clip;
-        _playerLoopSource.loop = true;
-        _activePlayerLoopCue = cueId;
-
-        if (_isCombatPaused == false)
-        {
-            _playerLoopSource.Play();
+            _activePlayerLoopCue = cueId;
         }
     }
 
     public void StopPlayerLoop()
     {
         _activePlayerLoopCue = CombatAudioCueId.None;
-
-        if (_playerLoopSource != null)
-        {
-            _playerLoopSource.Stop();
-            _playerLoopSource.clip = null;
-        }
+        StopLoopSource(_channelPool.PlayerLoopSource);
     }
 
     public void StartBossLoop(CombatAudioCueId cueId, Vector3 worldPosition)
     {
         InitializeAudioSystem();
 
-        if (_bossLoopSource == null)
+        AudioSource loopSource = _channelPool.BossLoopSource;
+        if (loopSource == null)
         {
             return;
         }
 
-        if (_activeBossLoopCue == cueId && _bossLoopSource.isPlaying == true)
+        if (_activeBossLoopCue == cueId && loopSource.isPlaying == true)
         {
-            _bossLoopSource.transform.position = worldPosition;
+            loopSource.transform.position = worldPosition;
             return;
         }
 
         StopBossLoop();
 
-        int cueIndex = (int)cueId;
-        if (IsValidCueIndex(cueIndex) == false)
+        if (StartLoopOnSource(loopSource, cueId, worldPosition, true) == true)
         {
-            return;
-        }
-
-        SoundCueSlot slot = _cueSlots[cueIndex];
-        if (slot == null)
-        {
-            return;
-        }
-
-        int pickedIndex;
-        AudioClip clip = slot.PickRandomClip(_lastClipIndices[cueIndex], out pickedIndex);
-        if (clip == null)
-        {
-            return;
-        }
-
-        _lastClipIndices[cueIndex] = pickedIndex;
-        ConfigureAudioSource(_bossLoopSource, slot, _cueCategories[cueIndex], worldPosition, true, 1.0f);
-        _bossLoopSource.clip = clip;
-        _bossLoopSource.loop = true;
-        _activeBossLoopCue = cueId;
-
-        if (_isCombatPaused == false)
-        {
-            _bossLoopSource.Play();
+            _activeBossLoopCue = cueId;
         }
     }
 
     public void UpdateBossLoopPosition(Vector3 worldPosition)
     {
-        if (_bossLoopSource != null && _activeBossLoopCue != CombatAudioCueId.None)
+        AudioSource loopSource = _channelPool.BossLoopSource;
+        if (loopSource != null && _activeBossLoopCue != CombatAudioCueId.None)
         {
-            _bossLoopSource.transform.position = worldPosition;
+            loopSource.transform.position = worldPosition;
         }
     }
 
     public void StopBossLoop()
     {
         _activeBossLoopCue = CombatAudioCueId.None;
-
-        if (_bossLoopSource != null)
-        {
-            _bossLoopSource.Stop();
-            _bossLoopSource.clip = null;
-        }
+        StopLoopSource(_channelPool.BossLoopSource);
     }
 
     public void StopAllCombatLoops()
@@ -237,38 +172,7 @@ public class CombatAudioController : MonoBehaviour
         }
 
         _isCombatPaused = paused;
-
-        if (_oneShotSources != null)
-        {
-            for (int i = 0; i < _oneShotSources.Length; i++)
-            {
-                AudioSource source = _oneShotSources[i];
-                if (source == null)
-                {
-                    continue;
-                }
-
-                if (_oneShotCategories[i] == CombatAudioCategory.Ui)
-                {
-                    continue;
-                }
-
-                if (_isCombatPaused == true)
-                {
-                    if (source.isPlaying == true)
-                    {
-                        source.Pause();
-                    }
-                }
-                else
-                {
-                    source.UnPause();
-                }
-            }
-        }
-
-        UpdateLoopPauseState(_playerLoopSource, _activePlayerLoopCue);
-        UpdateLoopPauseState(_bossLoopSource, _activeBossLoopCue);
+        _channelPool.SetCombatAudioPaused(_isCombatPaused, _activePlayerLoopCue, _activeBossLoopCue);
     }
 
     public void RefreshBankLookup()
@@ -304,21 +208,7 @@ public class CombatAudioController : MonoBehaviour
         }
 
         RefreshBankLookup();
-
-        int clampedPool = Mathf.Clamp(oneShotPoolSize, MinPoolSize, MaxPoolSize);
-        _oneShotSources = new AudioSource[clampedPool];
-        _oneShotCategories = new CombatAudioCategory[clampedPool];
-
-        for (int i = 0; i < clampedPool; i++)
-        {
-            _oneShotSources[i] = CreateChildAudioSource("OneShotChannel_" + i.ToString());
-            _oneShotCategories[i] = CombatAudioCategory.Boss;
-        }
-
-        _playerLoopSource = CreateChildAudioSource("PlayerLoopChannel");
-        _bossLoopSource = CreateChildAudioSource("BossLoopChannel");
-
-        _nextPoolCursor = 0;
+        _channelPool.Initialize(transform, oneShotPoolSize);
         _isInitialized = true;
     }
 
@@ -343,12 +233,9 @@ public class CombatAudioController : MonoBehaviour
         }
 
         float now = Time.unscaledTime;
-        if (slot.MinCooldown > 0f)
+        if (slot.MinCooldown > 0f && (now - _lastPlayedTimes[cueIndex]) < slot.MinCooldown)
         {
-            if ((now - _lastPlayedTimes[cueIndex]) < slot.MinCooldown)
-            {
-                return;
-            }
+            return;
         }
 
         int pickedIndex;
@@ -358,8 +245,9 @@ public class CombatAudioController : MonoBehaviour
             return;
         }
 
-        int channelIndex = AcquireOneShotChannelIndex();
-        if (channelIndex < 0)
+        CombatAudioCategory category = _cueCategories[cueIndex];
+        AudioSource source = _channelPool.AcquireOneShotChannel(category);
+        if (source == null)
         {
             return;
         }
@@ -367,46 +255,75 @@ public class CombatAudioController : MonoBehaviour
         _lastPlayedTimes[cueIndex] = now;
         _lastClipIndices[cueIndex] = pickedIndex;
 
-        CombatAudioCategory category = _cueCategories[cueIndex];
-        AudioSource source = _oneShotSources[channelIndex];
-        _oneShotCategories[channelIndex] = category;
+        _channelPool.ConfigureAudioSource(
+            source,
+            slot,
+            GetCategoryVolume(category),
+            masterVolume,
+            worldPosition,
+            hasWorldPosition,
+            volumeScale
+        );
 
-        ConfigureAudioSource(source, slot, category, worldPosition, hasWorldPosition, volumeScale);
         source.loop = false;
         source.clip = clip;
         source.Play();
     }
 
-    private void ConfigureAudioSource(
-        AudioSource source,
-        SoundCueSlot slot,
-        CombatAudioCategory category,
+    private bool StartLoopOnSource(
+        AudioSource loopSource,
+        CombatAudioCueId cueId,
         Vector3 worldPosition,
-        bool hasWorldPosition,
-        float volumeScale)
+        bool hasWorldPosition)
     {
-        if (source == null || slot == null)
+        int cueIndex = (int)cueId;
+        if (IsValidCueIndex(cueIndex) == false)
         {
-            return;
+            return false;
         }
 
-        if (slot.Is3D == true && hasWorldPosition == true)
+        SoundCueSlot slot = _cueSlots[cueIndex];
+        if (slot == null)
         {
-            source.transform.position = worldPosition;
-            source.spatialBlend = 1.0f;
-            source.rolloffMode = AudioRolloffMode.Logarithmic;
-            source.minDistance = Mathf.Max(0.5f, slot.MinDistance);
-            source.maxDistance = Mathf.Max(source.minDistance + 1f, slot.MaxDistance);
-        }
-        else
-        {
-            source.spatialBlend = 0.0f;
+            return false;
         }
 
-        float categoryVolume = GetCategoryVolume(category);
-        float finalVolume = Mathf.Clamp(slot.Volume * volumeScale * categoryVolume * masterVolume, 0f, 1.5f);
-        source.volume = finalVolume;
-        source.pitch = slot.PickRandomPitch();
+        int pickedIndex;
+        AudioClip clip = slot.PickRandomClip(_lastClipIndices[cueIndex], out pickedIndex);
+        if (clip == null)
+        {
+            return false;
+        }
+
+        _lastClipIndices[cueIndex] = pickedIndex;
+        _channelPool.ConfigureAudioSource(
+            loopSource,
+            slot,
+            GetCategoryVolume(_cueCategories[cueIndex]),
+            masterVolume,
+            worldPosition,
+            hasWorldPosition,
+            1.0f
+        );
+
+        loopSource.clip = clip;
+        loopSource.loop = true;
+
+        if (_isCombatPaused == false)
+        {
+            loopSource.Play();
+        }
+
+        return true;
+    }
+
+    private void StopLoopSource(AudioSource loopSource)
+    {
+        if (loopSource != null)
+        {
+            loopSource.Stop();
+            loopSource.clip = null;
+        }
     }
 
     private float GetCategoryVolume(CombatAudioCategory category)
@@ -422,72 +339,6 @@ public class CombatAudioController : MonoBehaviour
         }
 
         return bossVolume;
-    }
-
-    private int AcquireOneShotChannelIndex()
-    {
-        if (_oneShotSources == null || _oneShotSources.Length == 0)
-        {
-            return -1;
-        }
-
-        int count = _oneShotSources.Length;
-        for (int i = 0; i < count; i++)
-        {
-            int idx = (_nextPoolCursor + i) % count;
-            AudioSource candidate = _oneShotSources[idx];
-            if (candidate != null && candidate.isPlaying == false)
-            {
-                _nextPoolCursor = (idx + 1) % count;
-                return idx;
-            }
-        }
-
-        int stealIdx = _nextPoolCursor;
-        _nextPoolCursor = (_nextPoolCursor + 1) % count;
-        return stealIdx;
-    }
-
-    private void UpdateLoopPauseState(AudioSource loopSource, CombatAudioCueId activeCue)
-    {
-        if (loopSource == null || activeCue == CombatAudioCueId.None)
-        {
-            return;
-        }
-
-        if (_isCombatPaused == true)
-        {
-            if (loopSource.isPlaying == true)
-            {
-                loopSource.Pause();
-            }
-        }
-        else
-        {
-            if (loopSource.clip != null)
-            {
-                if (loopSource.time > 0f)
-                {
-                    loopSource.UnPause();
-                }
-                else
-                {
-                    loopSource.Play();
-                }
-            }
-        }
-    }
-
-    private AudioSource CreateChildAudioSource(string channelName)
-    {
-        GameObject child = new GameObject(channelName);
-        child.transform.SetParent(transform, false);
-
-        AudioSource source = child.AddComponent<AudioSource>();
-        source.playOnAwake = false;
-        source.loop = false;
-        source.dopplerLevel = 0f;
-        return source;
     }
 
     private bool IsValidCueIndex(int cueIndex)

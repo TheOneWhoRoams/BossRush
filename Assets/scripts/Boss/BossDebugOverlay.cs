@@ -12,6 +12,7 @@ public class BossDebugOverlay
     private readonly string[] _attackLabels;
     private readonly BossCommandType[] _attackTypes;
     private readonly BossAttackModifierCatalog _modifierCatalog;
+    private readonly string[] _modSlotLabels;
     private int _selectedModifierSlot = 0;
 
     public BossDebugOverlay()
@@ -34,6 +35,14 @@ public class BossDebugOverlay
             _attackLabels[i] = FormatShortButtonLabel(labels[i]);
             _attackTypes[i] = (BossCommandType)i;
         }
+
+        _modSlotLabels = new string[]
+        {
+            "Test Mod Slot: Base (0)",
+            "Test Mod Slot: Variant #1",
+            "Test Mod Slot: Variant #2",
+            "Test Mod Slot: Variant #3"
+        };
     }
 
     public void Draw(BossTreeVisualController visuals, BossBrain brain, Transform playerTransform)
@@ -85,8 +94,8 @@ public class BossDebugOverlay
                 activeAttackLabel = "Neutral (" + brain.RemainingNeutralLockout.ToString("0.0") + "s)";
             }
 
-            punishLabel = brain.ActiveHealPunishMode.ToString();
-            paceLabel = brain.ActivePaceMode.ToString();
+            punishLabel = GetHealPunishLabel(brain.ActiveHealPunishMode);
+            paceLabel = GetPaceLabel(brain.ActivePaceMode);
         }
 
         string coreLabel = "SHIELDED";
@@ -135,10 +144,10 @@ public class BossDebugOverlay
 
         GUILayout.Label("--- Trigger Attack ---");
 
-        string modSlotLabel = "Test Mod Slot: Base (0)";
-        if (_selectedModifierSlot > 0)
+        string modSlotLabel = _modSlotLabels[0];
+        if (_selectedModifierSlot >= 0 && _selectedModifierSlot < _modSlotLabels.Length)
         {
-            modSlotLabel = "Test Mod Slot: Variant #" + _selectedModifierSlot.ToString();
+            modSlotLabel = _modSlotLabels[_selectedModifierSlot];
         }
 
         if (GUILayout.Button(modSlotLabel) == true)
@@ -221,6 +230,36 @@ public class BossDebugOverlay
                 visuals.SetPhase2(true);
             }
         }
+    }
+
+    private string GetHealPunishLabel(BossHealPunishMode mode)
+    {
+        if (mode == BossHealPunishMode.PunishInNeutral)
+        {
+            return "PunishInNeutral";
+        }
+
+        if (mode == BossHealPunishMode.Strict)
+        {
+            return "Strict";
+        }
+
+        return "Off";
+    }
+
+    private string GetPaceLabel(BossPaceMode mode)
+    {
+        if (mode == BossPaceMode.Deliberate)
+        {
+            return "Deliberate";
+        }
+
+        if (mode == BossPaceMode.Aggressive)
+        {
+            return "Aggressive";
+        }
+
+        return "Normal";
     }
 
     private string FormatShortButtonLabel(string rawLabel)

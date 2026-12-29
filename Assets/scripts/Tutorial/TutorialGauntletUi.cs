@@ -17,6 +17,10 @@ public class TutorialGauntletUi
     private UnityEngine.UI.Text _instructionText;
     private UnityEngine.UI.Text _feedbackText;
 
+    private string _lastFeedbackMessage = "";
+    private Color _lastFeedbackColor;
+    private bool _lastFeedbackVisible;
+
     public bool IsBuilt
     {
         get { return _canvasObject != null; }
@@ -72,9 +76,9 @@ public class TutorialGauntletUi
         fitter.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
 
         RectTransform topRule = ui.CreatePanel("TopAccentRule", _bannerRect, new Color(0.32f, 0.78f, 0.96f, 0.95f), false);
-        UnityEngine.UI.LayoutElement ruleEl = topRule.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
-        ruleEl.preferredHeight = 3f;
-        ruleEl.minHeight = 3f;
+        UnityEngine.UI.LayoutElement ruleElement = topRule.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+        ruleElement.preferredHeight = 3f;
+        ruleElement.minHeight = 3f;
         _accentBarImage = topRule.GetComponent<UnityEngine.UI.Image>();
 
         GameObject headerRow = ui.CreateHorizontalRow("HeaderRow", _bannerRect, 28f, 12f, Color.clear);
@@ -123,41 +127,52 @@ public class TutorialGauntletUi
             TextAnchor.MiddleLeft
         );
         _feedbackText.gameObject.SetActive(false);
+        _lastFeedbackVisible = false;
+        _lastFeedbackMessage = "";
     }
 
     public void SetStep(int stepNumber, int totalSteps, string title, string instruction, Color accentColor)
     {
         if (_stepBadgeText != null)
         {
+            string badgeLabel = "TUTORIAL";
             if (stepNumber > 0 && totalSteps > 0)
             {
-                _stepBadgeText.text = "STEP " + stepNumber.ToString() + " / " + totalSteps.ToString();
+                badgeLabel = "STEP " + stepNumber.ToString() + " / " + totalSteps.ToString();
             }
-            else
+
+            if (_stepBadgeText.text != badgeLabel)
             {
-                _stepBadgeText.text = "TUTORIAL";
+                _stepBadgeText.text = badgeLabel;
             }
-            _stepBadgeText.color = accentColor;
+            if (_stepBadgeText.color != accentColor)
+            {
+                _stepBadgeText.color = accentColor;
+            }
         }
 
-        if (_titleText != null)
+        if (_titleText != null && _titleText.text != title)
         {
             _titleText.text = title;
         }
 
-        if (_instructionText != null)
+        if (_instructionText != null && _instructionText.text != instruction)
         {
             _instructionText.text = instruction;
         }
 
-        if (_accentBarImage != null)
+        if (_accentBarImage != null && _accentBarImage.color != accentColor)
         {
             _accentBarImage.color = accentColor;
         }
 
         if (_cardOutline != null)
         {
-            _cardOutline.effectColor = new Color(accentColor.r, accentColor.g, accentColor.b, 0.78f);
+            Color outlineColor = new Color(accentColor.r, accentColor.g, accentColor.b, 0.78f);
+            if (_cardOutline.effectColor != outlineColor)
+            {
+                _cardOutline.effectColor = outlineColor;
+            }
         }
 
         ClearFeedback();
@@ -172,20 +187,50 @@ public class TutorialGauntletUi
 
         if (string.IsNullOrEmpty(message) == true)
         {
-            _feedbackText.gameObject.SetActive(false);
+            ClearFeedback();
             return;
         }
 
-        _feedbackText.text = message;
-        _feedbackText.color = color;
-        _feedbackText.gameObject.SetActive(true);
+        if (_lastFeedbackVisible == true && _lastFeedbackMessage == message && _lastFeedbackColor == color)
+        {
+            return;
+        }
+
+        _lastFeedbackMessage = message;
+        _lastFeedbackColor = color;
+        _lastFeedbackVisible = true;
+
+        if (_feedbackText.text != message)
+        {
+            _feedbackText.text = message;
+        }
+        if (_feedbackText.color != color)
+        {
+            _feedbackText.color = color;
+        }
+        if (_feedbackText.gameObject.activeSelf == false)
+        {
+            _feedbackText.gameObject.SetActive(true);
+        }
     }
 
     public void ClearFeedback()
     {
-        if (_feedbackText != null)
+        if (_feedbackText == null)
         {
-            _feedbackText.text = "";
+            return;
+        }
+
+        if (_lastFeedbackVisible == false && _lastFeedbackMessage == "")
+        {
+            return;
+        }
+
+        _lastFeedbackVisible = false;
+        _lastFeedbackMessage = "";
+        _feedbackText.text = "";
+        if (_feedbackText.gameObject.activeSelf == true)
+        {
             _feedbackText.gameObject.SetActive(false);
         }
     }

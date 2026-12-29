@@ -6,6 +6,7 @@ public class TutorialTargetCrystal : MonoBehaviour, IDamageable
     private const float SpinSpeedDeg = 55f;
     private const float BobAmplitude = 0.16f;
     private const float BobFrequency = 2.4f;
+    private const float FlashDuration = 0.22f;
 
     private PlayerCombat _playerCombat;
     private Transform _playerTransform;
@@ -15,10 +16,11 @@ public class TutorialTargetCrystal : MonoBehaviour, IDamageable
     private Color _flashColor = Color.white;
     private Vector3 _anchorPosition;
     private float _flashTimer;
+    private bool _isFlashing;
     private float _age;
     private bool _isShattered;
 
-    public event Action<bool, bool, bool> OnCrystalHit; // isLight, isChargedHeavy, isRanged
+    public event Action<bool, bool, bool> OnCrystalHit;
 
     public void Initialize(PlayerCombat playerCombat, Transform playerTransform, Vector3 startPos, Color baseColor)
     {
@@ -35,7 +37,7 @@ public class TutorialTargetCrystal : MonoBehaviour, IDamageable
     {
         _anchorPosition = newPos;
         _baseColor = newColor;
-        if (_crystalMaterial != null)
+        if (_crystalMaterial != null && _isFlashing == false)
         {
             _crystalMaterial.color = newColor;
         }
@@ -93,7 +95,8 @@ public class TutorialTargetCrystal : MonoBehaviour, IDamageable
             }
         }
 
-        _flashTimer = 0.22f;
+        _flashTimer = FlashDuration;
+        _isFlashing = true;
         if (isChargedHeavy == true)
         {
             _flashColor = new Color(1.0f, 0.86f, 0.30f, 1f);
@@ -133,16 +136,17 @@ public class TutorialTargetCrystal : MonoBehaviour, IDamageable
             _visualRoot.Rotate(Vector3.up, SpinSpeedDeg * dt, Space.World);
         }
 
-        if (_crystalMaterial != null)
+        if (_crystalMaterial != null && _isFlashing == true)
         {
             if (_flashTimer > 0f)
             {
                 _flashTimer = _flashTimer - dt;
-                float t = Mathf.Clamp01(_flashTimer / 0.22f);
+                float t = Mathf.Clamp01(_flashTimer / FlashDuration);
                 _crystalMaterial.color = Color.Lerp(_baseColor, _flashColor, t);
             }
             else
             {
+                _isFlashing = false;
                 _crystalMaterial.color = _baseColor;
             }
         }
@@ -183,26 +187,40 @@ public class TutorialTargetCrystal : MonoBehaviour, IDamageable
         _crystalMaterial = new Material(unlitShader);
         _crystalMaterial.color = _baseColor;
 
-        GameObject core = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        core.name = "CrystalCore";
-        core.layer = enemyLayer;
-        core.transform.SetParent(_visualRoot, false);
-        core.transform.localScale = new Vector3(0.82f, 1.45f, 0.82f);
-        core.transform.localRotation = Quaternion.Euler(24f, 45f, 24f);
-        Destroy(core.GetComponent<Collider>());
-        Renderer coreRenderer = core.GetComponent<Renderer>();
-        coreRenderer.sharedMaterial = _crystalMaterial;
-        coreRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        CreateCrystalPart(
+            "CrystalCore",
+            PrimitiveType.Cube,
+            enemyLayer,
+            new Vector3(0.82f, 1.45f, 0.82f),
+            Quaternion.Euler(24f, 45f, 24f)
+        );
 
-        GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        ring.name = "CrystalHalo";
-        ring.layer = enemyLayer;
-        ring.transform.SetParent(_visualRoot, false);
-        ring.transform.localScale = new Vector3(1.45f, 0.05f, 1.45f);
-        ring.transform.localRotation = Quaternion.Euler(18f, 0f, 12f);
-        Destroy(ring.GetComponent<Collider>());
-        Renderer ringRenderer = ring.GetComponent<Renderer>();
-        ringRenderer.sharedMaterial = _crystalMaterial;
-        ringRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        CreateCrystalPart(
+            "CrystalHalo",
+            PrimitiveType.Cylinder,
+            enemyLayer,
+            new Vector3(1.45f, 0.05f, 1.45f),
+            Quaternion.Euler(18f, 0f, 12f)
+        );
+    }
+
+    private void CreateCrystalPart(
+        string partName,
+        PrimitiveType primitiveType,
+        int targetLayer,
+        Vector3 localScale,
+        Quaternion localRotation)
+    {
+        GameObject part = GameObject.CreatePrimitive(primitiveType);
+        part.name = partName;
+        part.layer = targetLayer;
+        part.transform.SetParent(_visualRoot, false);
+        part.transform.localScale = localScale;
+        part.transform.localRotation = localRotation;
+        Destroy(part.GetComponent<Collider>());
+
+        Renderer partRenderer = part.GetComponent<Renderer>();
+        partRenderer.sharedMaterial = _crystalMaterial;
+        partRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 }

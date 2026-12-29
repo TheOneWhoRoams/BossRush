@@ -11,10 +11,6 @@ public enum BossTreeVisualState
 
 public class BossTreeStaggerRig
 {
-    private const float CoreDropEnd = 0.42f;
-    private const float CoreBounce1End = 0.70f;
-    private const float CoreBounce2End = 0.88f;
-    private const float CoreBounce3End = 0.98f;
     private const float SquashDecayDuration = 0.11f;
 
     private BossTreeVisualState _state = BossTreeVisualState.Idle;
@@ -78,7 +74,16 @@ public class BossTreeStaggerRig
         float floorY,
         BossTreeBarkOrbitRig barkOrbitRig)
     {
-        ComputeStaggerDirections(ownerTransform, trunkAnchor, corePivot, coreRestWorldPos, instigator, coreBounceAngleOffset);
+        BossTreeStaggerMotion.ComputeStaggerDirections(
+            ownerTransform,
+            trunkAnchor,
+            corePivot,
+            coreRestWorldPos,
+            instigator,
+            coreBounceAngleOffset,
+            out _fallDirXZ,
+            out _bounceDirXZ
+        );
 
         _state = BossTreeVisualState.StaggerFalling;
         _staggerElapsed = 0f;
@@ -161,9 +166,13 @@ public class BossTreeStaggerRig
     {
         _staggerElapsed = _staggerElapsed + dt;
 
-        UpdateUpperTrunkCollapse(
+        Vector3 trunkImpactPos;
+        bool inRebound = BossTreeStaggerMotion.EvaluateUpperTrunkCollapse(
             _staggerElapsed,
             upperTrunkPivot,
+            _fallDirXZ,
+            _upperFallStartPos,
+            _upperFallStartRot,
             upperRestWorldPos,
             upperRestWorldRot,
             floorY,
@@ -171,25 +180,50 @@ public class BossTreeStaggerRig
             upperFallGroundedY,
             upperDropDuration,
             upperTipDuration,
-            upperReboundDuration
+            upperReboundDuration,
+            out trunkImpactPos
         );
 
-        UpdateCorePingPongBounce(
+        if (inRebound == true && _hasTriggeredTrunkImpact == false)
+        {
+            _hasTriggeredTrunkImpact = true;
+            if (OnTrunkCollapseImpact != null)
+            {
+                OnTrunkCollapseImpact.Invoke(trunkImpactPos);
+            }
+        }
+
+        int bounceIndex;
+        float bounceStrength;
+        Vector3 bounceImpactPos;
+        BossTreeStaggerMotion.EvaluateCorePingPongBounce(
             _staggerElapsed,
             dt,
             corePivot,
+            _bounceDirXZ,
+            _coreFallStartPos,
             coreRestWorldPos,
-            coreRestScale,
             floorY,
             coreDropRadius,
             coreVisualRadius,
             bounce1Height,
             bounce2Height,
-            bounce3Height
+            bounce3Height,
+            ref _coreRollAngle,
+            out bounceIndex,
+            out bounceStrength,
+            out bounceImpactPos
         );
 
+        if (bounceIndex > 0)
+        {
+            TriggerBounceSquashOnce(bounceIndex, bounceStrength, bounceImpactPos);
+        }
+
+        UpdateCoreSquash(dt, corePivot, coreRestScale);
+
         float upperTotal = upperDropDuration + upperTipDuration + upperReboundDuration;
-        float maxFallDuration = Mathf.Max(upperTotal, CoreBounce3End);
+        float maxFallDuration = Mathf.Max(upperTotal, BossTreeStaggerMotion.CoreBounce3End);
 
         if (_staggerElapsed >= maxFallDuration)
         {
@@ -273,205 +307,6 @@ public class BossTreeStaggerRig
         }
 
         return false;
-    }
-
-    private void ComputeStaggerDirections(
-        Transform ownerTransform,
-        Transform trunkAnchor,
-        Transform corePivot,
-        Vector3 coreRestWorldPos,
-        Transform instigator,
-        float coreBounceAngleOffset)
-    {
-        Vector3 bossCenter = ownerTransform.position;
-        if (trunkAnchor != null)
-        {
-            bossCenter = trunkAnchor.position;
-        }
-        else if (corePivot != null)
-        {
-            bossCenter = coreRestWorldPos;
-        }
-
-        Vector3 awayFromPlayer = Vector3.forward;
-        if (instigator != null)
-        {
-            Vector3 delta = bossCenter - instigator.position;
-            delta.y = 0f;
-            if (delta.sqrMagnitude > 0.001f)
-            {
-                awayFromPlayer = delta.normalized;
-            }
-        }
-
-        _fallDirXZ = awayFromPlayer;
-        Quaternion sidewaysRot = Quaternion.AngleAxis(coreBounceAngleOffset, Vector3.up);
-        _bounceDirXZ = (sidewaysRot * _fallDirXZ).normalized;
-    }
-
-    private void UpdateUpperTrunkCollapse(
-        float elapsed,
-        Transform upperTrunkPivot,
-        Vector3 upperRestWorldPos,
-        Quaternion upperRestWorldRot,
-        float floorY,
-        float upperFallOutwardOffset,
-        float upperFallGroundedY,
-        float upperDropDuration,
-        float upperTipDuration,
-        float upperReboundDuration)
-    {
-        if (upperTrunkPivot == null)
-        {
-            return;
-        }
-
-        Vector3 tiltAxis = Vector3.Cross(Vector3.up, _fallDirXZ).normalized;
-        Vector3 dropPos = new Vector3(upperRestWorldPos.x, 3.55f, upperRestWorldPos.z);
-        Vector3 finalPos = new Vector3(
-            upperRestWorldPos.x + (_fallDirXZ.x * upperFallOutwardOffset),
-            floorY + upperFallGroundedY,
-            upperRestWorldPos.z + (_fallDirXZ.z * upperFallOutwardOffset)
-        );
-        Quaternion finalRot = Quaternion.AngleAxis(90f, tiltAxis) * upperRestWorldRot;
-
-        float tipEnd = upperDropDuration + upperTipDuration;
-        float reboundEnd = tipEnd + upperReboundDuration;
-
-        if (elapsed < upperDropDuration)
-        {
-            float u = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, upperDropDuration));
-            float gravityEase = u * u;
-            upperTrunkPivot.position = Vector3.Lerp(_upperFallStartPos, dropPos, gravityEase);
-            upperTrunkPivot.rotation = Quaternion.Slerp(_upperFallStartRot, Quaternion.AngleAxis(5f, tiltAxis) * upperRestWorldRot, u);
-        }
-        else if (elapsed < tipEnd)
-        {
-            float u = Mathf.Clamp01((elapsed - upperDropDuration) / Mathf.Max(0.01f, upperTipDuration));
-            float accelEase = u * u;
-            float angle = Mathf.Lerp(5f, 90f, accelEase);
-
-            upperTrunkPivot.position = Vector3.Lerp(dropPos, finalPos, accelEase);
-            upperTrunkPivot.rotation = Quaternion.AngleAxis(angle, tiltAxis) * upperRestWorldRot;
-        }
-        else if (elapsed < reboundEnd)
-        {
-            if (_hasTriggeredTrunkImpact == false)
-            {
-                _hasTriggeredTrunkImpact = true;
-                if (OnTrunkCollapseImpact != null)
-                {
-                    OnTrunkCollapseImpact.Invoke(finalPos);
-                }
-            }
-
-            float u = Mathf.Clamp01((elapsed - tipEnd) / Mathf.Max(0.01f, upperReboundDuration));
-            float thudArc = Mathf.Sin(u * Mathf.PI);
-            float reboundAngle = 90f - (thudArc * 5.5f);
-            Vector3 reboundPos = finalPos + new Vector3(0f, thudArc * 0.16f, 0f);
-
-            upperTrunkPivot.position = reboundPos;
-            upperTrunkPivot.rotation = Quaternion.AngleAxis(reboundAngle, tiltAxis) * upperRestWorldRot;
-        }
-        else
-        {
-            upperTrunkPivot.position = finalPos;
-            upperTrunkPivot.rotation = finalRot;
-        }
-    }
-
-    private void UpdateCorePingPongBounce(
-        float elapsed,
-        float dt,
-        Transform corePivot,
-        Vector3 coreRestWorldPos,
-        Vector3 coreRestScale,
-        float floorY,
-        float coreDropRadius,
-        float coreVisualRadius,
-        float bounce1Height,
-        float bounce2Height,
-        float bounce3Height)
-    {
-        if (corePivot == null)
-        {
-            return;
-        }
-
-        float groundY = floorY + coreVisualRadius;
-        float startY = _coreFallStartPos.y;
-        float horizDistance = 0f;
-        float posY = groundY;
-        float rollSpeed = 0f;
-
-        if (elapsed < CoreDropEnd)
-        {
-            float u = Mathf.Clamp01(elapsed / CoreDropEnd);
-            horizDistance = Mathf.Lerp(0f, 0.60f, u) * coreDropRadius;
-            posY = Mathf.Lerp(startY, groundY, u * u);
-            rollSpeed = 420f;
-        }
-        else if (elapsed < CoreBounce1End)
-        {
-            float u = Mathf.Clamp01((elapsed - CoreDropEnd) / (CoreBounce1End - CoreDropEnd));
-            horizDistance = Mathf.Lerp(0.60f, 0.86f, u) * coreDropRadius;
-            posY = groundY + (4f * bounce1Height * u * (1f - u));
-            rollSpeed = 320f;
-            Vector3 impactPos = new Vector3(
-                coreRestWorldPos.x + (_bounceDirXZ.x * (0.60f * coreDropRadius)),
-                groundY,
-                coreRestWorldPos.z + (_bounceDirXZ.z * (0.60f * coreDropRadius))
-            );
-            TriggerBounceSquashOnce(1, 1.0f, impactPos);
-        }
-        else if (elapsed < CoreBounce2End)
-        {
-            float u = Mathf.Clamp01((elapsed - CoreBounce1End) / (CoreBounce2End - CoreBounce1End));
-            horizDistance = Mathf.Lerp(0.86f, 0.96f, u) * coreDropRadius;
-            posY = groundY + (4f * bounce2Height * u * (1f - u));
-            rollSpeed = 190f;
-            Vector3 impactPos = new Vector3(
-                coreRestWorldPos.x + (_bounceDirXZ.x * (0.86f * coreDropRadius)),
-                groundY,
-                coreRestWorldPos.z + (_bounceDirXZ.z * (0.86f * coreDropRadius))
-            );
-            TriggerBounceSquashOnce(2, 0.62f, impactPos);
-        }
-        else if (elapsed < CoreBounce3End)
-        {
-            float u = Mathf.Clamp01((elapsed - CoreBounce2End) / (CoreBounce3End - CoreBounce2End));
-            horizDistance = Mathf.Lerp(0.96f, 1.0f, u) * coreDropRadius;
-            posY = groundY + (4f * bounce3Height * u * (1f - u));
-            rollSpeed = 75f;
-            Vector3 impactPos = new Vector3(
-                coreRestWorldPos.x + (_bounceDirXZ.x * (0.96f * coreDropRadius)),
-                groundY,
-                coreRestWorldPos.z + (_bounceDirXZ.z * (0.96f * coreDropRadius))
-            );
-            TriggerBounceSquashOnce(3, 0.30f, impactPos);
-        }
-        else
-        {
-            horizDistance = coreDropRadius;
-            posY = groundY;
-            rollSpeed = 0f;
-        }
-
-        Vector3 targetPos = new Vector3(
-            coreRestWorldPos.x + (_bounceDirXZ.x * horizDistance),
-            posY,
-            coreRestWorldPos.z + (_bounceDirXZ.z * horizDistance)
-        );
-        corePivot.position = targetPos;
-
-        if (rollSpeed > 0f)
-        {
-            _coreRollAngle = _coreRollAngle + (rollSpeed * dt);
-            Vector3 rollAxis = Vector3.Cross(Vector3.up, _bounceDirXZ).normalized;
-            corePivot.rotation = Quaternion.AngleAxis(_coreRollAngle, rollAxis);
-        }
-
-        UpdateCoreSquash(dt, corePivot, coreRestScale);
     }
 
     private void TriggerBounceSquashOnce(int bounceIndex, float strength, Vector3 impactWorldPos)

@@ -1,0 +1,215 @@
+using UnityEngine;
+
+public class MainMenuViewRefs
+{
+    public Transform CanvasTransform;
+    public UnityEngine.UI.Button PlayButton;
+    public UnityEngine.UI.Button CreateButton;
+    public UnityEngine.UI.Button LoadButton;
+    public UnityEngine.UI.Button TutorialButton;
+    public UnityEngine.UI.Button ExitButton;
+    public UnityEngine.UI.Text LoadedRulesetText;
+    public UnityEngine.UI.Image LoadedRulesetBackground;
+    public UnityEngine.UI.Text StatusText;
+}
+
+public static class MainMenuViewBuilder
+{
+    private const float ReferenceWidth = 1920f;
+    private const float ReferenceHeight = 1080f;
+    private const float CardWidth = 440f;
+    private const float ButtonHeight = 56f;
+    private const int TitleFontSize = 44;
+    private const int SubtitleFontSize = 18;
+    private const int ButtonFontSize = 22;
+    private const int StatusFontSize = 15;
+
+    public static MainMenuViewRefs Build(Transform parent, ProceduralUiFactory ui)
+    {
+        MainMenuViewRefs refs = new MainMenuViewRefs();
+
+        GameObject canvasObject = ui.CreateOverlayCanvas("MainMenuCanvas", parent, ReferenceWidth, ReferenceHeight);
+        refs.CanvasTransform = canvasObject.transform;
+
+        RectTransform backdropRect = ui.CreatePanel("Backdrop", refs.CanvasTransform, new Color(0.07f, 0.08f, 0.11f, 1f), false);
+        ProceduralUiFactory.StretchFull(backdropRect);
+
+        RectTransform cardRect = CreateMenuCard(backdropRect, ui);
+        CreateTitleBlock(cardRect, ui);
+        ui.CreateVerticalSpacer(cardRect, 12f);
+
+        refs.PlayButton = CreateMenuButton(
+            ui,
+            "PlayButton",
+            "Play",
+            cardRect,
+            new Color(0.76f, 0.22f, 0.20f, 1f),
+            new Color(0.88f, 0.28f, 0.26f, 1f),
+            new Color(0.58f, 0.15f, 0.14f, 1f)
+        );
+
+        BuildLoadedRulesetIndicator(cardRect, ui, refs);
+        ui.CreateVerticalSpacer(cardRect, 14f);
+
+        refs.CreateButton = CreateMenuButton(
+            ui,
+            "CreateButton",
+            "Create",
+            cardRect,
+            new Color(0.18f, 0.22f, 0.29f, 1f),
+            new Color(0.25f, 0.30f, 0.39f, 1f),
+            new Color(0.13f, 0.16f, 0.22f, 1f)
+        );
+
+        refs.LoadButton = CreateMenuButton(
+            ui,
+            "LoadButton",
+            "Load",
+            cardRect,
+            new Color(0.18f, 0.22f, 0.29f, 1f),
+            new Color(0.25f, 0.30f, 0.39f, 1f),
+            new Color(0.13f, 0.16f, 0.22f, 1f)
+        );
+
+        refs.TutorialButton = CreateMenuButton(
+            ui,
+            "TutorialButton",
+            "Tutorial",
+            cardRect,
+            new Color(0.14f, 0.34f, 0.44f, 1f),
+            new Color(0.20f, 0.46f, 0.58f, 1f),
+            new Color(0.10f, 0.25f, 0.33f, 1f)
+        );
+
+        refs.ExitButton = CreateMenuButton(
+            ui,
+            "ExitButton",
+            "Exit",
+            cardRect,
+            new Color(0.14f, 0.16f, 0.21f, 1f),
+            new Color(0.22f, 0.25f, 0.32f, 1f),
+            new Color(0.10f, 0.12f, 0.16f, 1f)
+        );
+
+        ui.CreateVerticalSpacer(cardRect, 6f);
+        refs.StatusText = ui.CreateHeightLabel(
+            "StatusText",
+            "",
+            cardRect,
+            StatusFontSize,
+            FontStyle.Normal,
+            new Color(0.75f, 0.80f, 0.88f, 1f),
+            26f,
+            TextAnchor.MiddleCenter
+        );
+
+        return refs;
+    }
+
+    private static RectTransform CreateMenuCard(Transform parent, ProceduralUiFactory ui)
+    {
+        RectTransform cardRect = ui.CreatePanel("MenuCard", parent, new Color(0.11f, 0.13f, 0.18f, 0.96f), false);
+        cardRect.anchorMin = new Vector2(0.5f, 0.5f);
+        cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+        cardRect.pivot = new Vector2(0.5f, 0.5f);
+        cardRect.anchoredPosition = Vector2.zero;
+        cardRect.sizeDelta = new Vector2(CardWidth, 0f);
+
+        UnityEngine.UI.VerticalLayoutGroup layout = cardRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
+        layout.padding = new RectOffset(32, 32, 36, 32);
+        layout.spacing = 12f;
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+
+        UnityEngine.UI.ContentSizeFitter fitter = cardRect.gameObject.AddComponent<UnityEngine.UI.ContentSizeFitter>();
+        fitter.horizontalFit = UnityEngine.UI.ContentSizeFitter.FitMode.Unconstrained;
+        fitter.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
+
+        return cardRect;
+    }
+
+    private static void CreateTitleBlock(Transform parent, ProceduralUiFactory ui)
+    {
+        ui.CreateHeightLabel(
+            "TitleText",
+            "BOSSRUSH",
+            parent,
+            TitleFontSize,
+            FontStyle.Bold,
+            new Color(0.95f, 0.96f, 0.98f, 1f),
+            56f,
+            TextAnchor.MiddleCenter
+        );
+
+        ui.CreateHeightLabel(
+            "SubtitleText",
+            "Boss Encounter Builder",
+            parent,
+            SubtitleFontSize,
+            FontStyle.Normal,
+            new Color(0.62f, 0.68f, 0.78f, 1f),
+            26f,
+            TextAnchor.MiddleCenter
+        );
+    }
+
+    private static void BuildLoadedRulesetIndicator(Transform parent, ProceduralUiFactory ui, MainMenuViewRefs refs)
+    {
+        GameObject indicatorObject = new GameObject("LoadedRulesetIndicator");
+        indicatorObject.transform.SetParent(parent, false);
+        indicatorObject.AddComponent<RectTransform>();
+
+        UnityEngine.UI.LayoutElement element = indicatorObject.AddComponent<UnityEngine.UI.LayoutElement>();
+        element.preferredHeight = 36f;
+        element.minHeight = 36f;
+
+        refs.LoadedRulesetBackground = indicatorObject.AddComponent<UnityEngine.UI.Image>();
+        refs.LoadedRulesetBackground.sprite = ui.WhiteSprite;
+        refs.LoadedRulesetBackground.color = new Color(0.14f, 0.17f, 0.23f, 0.90f);
+        refs.LoadedRulesetBackground.raycastTarget = false;
+
+        GameObject textObject = new GameObject("LoadedRulesetText");
+        textObject.transform.SetParent(indicatorObject.transform, false);
+        RectTransform textRect = textObject.AddComponent<RectTransform>();
+        textRect.anchorMin = Vector2.zero;
+        textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = new Vector2(12f, 0f);
+        textRect.offsetMax = new Vector2(-12f, 0f);
+
+        refs.LoadedRulesetText = textObject.AddComponent<UnityEngine.UI.Text>();
+        refs.LoadedRulesetText.font = ui.UiFont;
+        refs.LoadedRulesetText.text = "Loaded: Default (Corrupted Tree)";
+        refs.LoadedRulesetText.fontSize = 15;
+        refs.LoadedRulesetText.fontStyle = FontStyle.Bold;
+        refs.LoadedRulesetText.alignment = TextAnchor.MiddleCenter;
+        refs.LoadedRulesetText.color = new Color(0.68f, 0.74f, 0.84f, 1f);
+        refs.LoadedRulesetText.raycastTarget = false;
+    }
+
+    private static UnityEngine.UI.Button CreateMenuButton(
+        ProceduralUiFactory ui,
+        string objectName,
+        string labelText,
+        Transform parent,
+        Color normalColor,
+        Color highlightedColor,
+        Color pressedColor)
+    {
+        return ui.CreateButton(
+            objectName,
+            labelText,
+            parent,
+            0f,
+            ButtonHeight,
+            ButtonFontSize,
+            new Color(0.95f, 0.96f, 0.98f, 1f),
+            normalColor,
+            highlightedColor,
+            pressedColor,
+            true
+        );
+    }
+}

@@ -18,10 +18,12 @@ public class Resources : MonoBehaviour, IDamageable
 
     [Header("Misc")]
     [SerializeField] private float flaskCount = 5f;
+#pragma warning disable CS0414
     [SerializeField] private float flaskRestoreAmount = 40f;
+#pragma warning restore CS0414
 
     [Header("Debug")]
-    [SerializeField] private bool logDamage = true;
+    [SerializeField] private bool logDamage = false;
 
     private float _currentHealth;
     private float _currentFlasks;
@@ -126,7 +128,7 @@ public class Resources : MonoBehaviour, IDamageable
     {
         if (_regenTimer > 0f)
         {
-            _regenTimer -= Time.deltaTime;
+            _regenTimer = _regenTimer - Time.deltaTime;
             return;
         }
 
@@ -252,7 +254,7 @@ public class Resources : MonoBehaviour, IDamageable
 
         if (logDamage == true)
         {
-            Debug.Log(gameObject.name + " took " + amount + " damage. HP: " + _currentHealth + "/" + maxHealth);
+            Debug.Log(gameObject.name + " took " + amount.ToString("F0") + " damage. HP: " + _currentHealth.ToString("F0") + "/" + maxHealth.ToString("F0"));
         }
 
         if (OnHealthChanged != null)
@@ -268,6 +270,7 @@ public class Resources : MonoBehaviour, IDamageable
             }
         }
     }
+
     public void Heal(float amount)
     {
         if (IsDead() == true)
@@ -284,7 +287,7 @@ public class Resources : MonoBehaviour, IDamageable
 
         if (logDamage == true)
         {
-            Debug.Log(gameObject.name + " healed for " + amount + ". HP: " + _currentHealth + "/" + maxHealth);
+            Debug.Log(gameObject.name + " healed for " + amount.ToString("F0") + ". HP: " + _currentHealth.ToString("F0") + "/" + maxHealth.ToString("F0"));
         }
 
         if (OnHealthChanged != null)
@@ -292,6 +295,7 @@ public class Resources : MonoBehaviour, IDamageable
             OnHealthChanged.Invoke(_currentHealth, maxHealth);
         }
     }
+
     public void SpendStamina(float amount)
     {
         // Intentionally allowed to go negative (Soulslike stamina debt) so actions work with a sliver of stamina left

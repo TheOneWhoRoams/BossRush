@@ -1,18 +1,12 @@
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 public class BossBloomFlowerPool
 {
-    private const int PetalsPerFlower = 5;
-    private const float OuterSocketMinDistance = 16f;
+    private const int PetalsPerFlower = BossBloomFlowerBuilder.PetalsPerFlower;
     private const float StowedDepthOffset = -1.35f;
 
     private GameObject _poolRoot;
-    private Material _stemBarkMat;
-    private Material _petalMat;
-    private Material _budGlowMat;
-    private Material _outerFollowUpGlowMat;
+    private readonly BossBloomFlowerBuilder _builder = new BossBloomFlowerBuilder();
 
     private Vector3[] _outerSocketPositions;
     private Vector3[] _innerSocketPositions;
@@ -77,8 +71,8 @@ public class BossBloomFlowerPool
             _poolRoot.transform.SetParent(parentTransform, true);
         }
 
-        CreateMaterials();
-        CategorizeSpawnSockets(spawnPoints, trunkCenterXZ, floorY);
+        _builder.CreateMaterials();
+        _builder.CategorizeSpawnSockets(spawnPoints, trunkCenterXZ, floorY, out _outerSocketPositions, out _innerSocketPositions);
 
         int poolCount = OuterSocketCount + InnerSocketCount;
         if (poolCount < 6)
@@ -94,7 +88,7 @@ public class BossBloomFlowerPool
 
         for (int i = 0; i < poolCount; i++)
         {
-            BuildSingleFlower(i);
+            _builder.BuildSingleFlower(i, _poolRoot.transform, _flowerRoots, _flowerPetals, _flowerBuds, _flowerBudRenderers);
         }
 
         StowAllFlowers();
@@ -194,10 +188,10 @@ public class BossBloomFlowerPool
         Renderer budRenderer = _flowerBudRenderers[flowerIndex];
         if (budRenderer != null)
         {
-            Material targetMat = _budGlowMat;
+            Material targetMat = _builder.BudGlowMat;
             if (useFollowUpAmberGlow == true)
             {
-                targetMat = _outerFollowUpGlowMat;
+                targetMat = _builder.OuterFollowUpGlowMat;
             }
 
             if (budRenderer.sharedMaterial != targetMat)
@@ -205,7 +199,7 @@ public class BossBloomFlowerPool
                 budRenderer.sharedMaterial = targetMat;
             }
 
-            ApplyGlowIntensity(targetMat, useFollowUpAmberGlow, glowIntensity);
+            _builder.ApplyGlowIntensity(useFollowUpAmberGlow, glowIntensity);
         }
     }
 
@@ -249,206 +243,12 @@ public class BossBloomFlowerPool
             _poolRoot = null;
         }
 
-        DestroyMaterial(ref _stemBarkMat);
-        DestroyMaterial(ref _petalMat);
-        DestroyMaterial(ref _budGlowMat);
-        DestroyMaterial(ref _outerFollowUpGlowMat);
+        _builder.DisposeMaterials();
 
         _flowerRoots = null;
         _flowerPetals = null;
         _flowerBuds = null;
         _flowerBudRenderers = null;
         _flowerActive = null;
-    }
-
-    private void CategorizeSpawnSockets(Transform[] spawnPoints, Vector3 trunkCenterXZ, float floorY)
-    {
-        List<Vector3> outerList = new List<Vector3>();
-        List<Vector3> innerList = new List<Vector3>();
-
-        if (spawnPoints != null)
-        {
-            for (int i = 0; i < spawnPoints.Length; i++)
-            {
-                Transform pt = spawnPoints[i];
-                if (pt == null)
-                {
-                    continue;
-                }
-
-                Vector3 groundPos = new Vector3(pt.position.x, floorY, pt.position.z);
-                float dx = groundPos.x - trunkCenterXZ.x;
-                float dz = groundPos.z - trunkCenterXZ.z;
-                float dist = Mathf.Sqrt((dx * dx) + (dz * dz));
-
-                if (dist >= OuterSocketMinDistance)
-                {
-                    outerList.Add(groundPos);
-                }
-                else
-                {
-                    innerList.Add(groundPos);
-                }
-            }
-        }
-
-        // Fallback ring if a custom scene has no Bloom/SpawnPoints authored
-        if (outerList.Count == 0)
-        {
-            for (int i = 0; i < 6; i++)
-            {
-                float angle = (Mathf.PI * 2f / 6f) * i;
-                outerList.Add(new Vector3(
-                    trunkCenterXZ.x + (Mathf.Cos(angle) * 22f),
-                    floorY,
-                    trunkCenterXZ.z + (Mathf.Sin(angle) * 22f)
-                ));
-            }
-        }
-
-        _outerSocketPositions = outerList.ToArray();
-        _innerSocketPositions = innerList.ToArray();
-    }
-
-    private void BuildSingleFlower(int index)
-    {
-        GameObject flowerObj = new GameObject("CorruptedFlower_" + index.ToString());
-        flowerObj.transform.SetParent(_poolRoot.transform, false);
-        _flowerRoots[index] = flowerObj.transform;
-
-        // Gnarled woody calyx base
-        Transform stem = CreatePrimitive("Stem", PrimitiveType.Cylinder, flowerObj.transform, _stemBarkMat);
-        stem.localPosition = new Vector3(0f, 0.24f, 0f);
-        stem.localScale = new Vector3(0.62f, 0.26f, 0.62f);
-
-        Transform calyx = CreatePrimitive("Calyx", PrimitiveType.Cube, flowerObj.transform, _stemBarkMat);
-        calyx.localPosition = new Vector3(0f, 0.44f, 0f);
-        calyx.localRotation = Quaternion.Euler(0f, 22f, 0f);
-        calyx.localScale = new Vector3(0.76f, 0.22f, 0.76f);
-
-        // 5 unfolding corrupted petals arranged around calyx rim
-        Transform[] petals = new Transform[PetalsPerFlower];
-        for (int p = 0; p < PetalsPerFlower; p++)
-        {
-            GameObject pivotObj = new GameObject("PetalPivot_" + p.ToString());
-            pivotObj.transform.SetParent(flowerObj.transform, false);
-            pivotObj.transform.localPosition = new Vector3(0f, 0.48f, 0f);
-
-            Transform petalBlade = CreatePrimitive("PetalBlade", PrimitiveType.Cube, pivotObj.transform, _petalMat);
-            petalBlade.localPosition = new Vector3(0f, 0.08f, 0.46f);
-            petalBlade.localScale = new Vector3(0.42f, 0.10f, 0.88f);
-
-            Transform petalTip = CreatePrimitive("PetalTip", PrimitiveType.Cube, pivotObj.transform, _stemBarkMat);
-            petalTip.localPosition = new Vector3(0f, 0.12f, 0.96f);
-            petalTip.localRotation = Quaternion.Euler(-18f, 0f, 0f);
-            petalTip.localScale = new Vector3(0.24f, 0.08f, 0.36f);
-
-            petals[p] = pivotObj.transform;
-        }
-
-        _flowerPetals[index] = petals;
-
-        // Glowing central crimson bud
-        Transform bud = CreatePrimitive("FlowerBud", PrimitiveType.Sphere, flowerObj.transform, _budGlowMat);
-        bud.localPosition = new Vector3(0f, 0.62f, 0f);
-        bud.localScale = new Vector3(0.55f, 0.55f, 0.55f);
-        _flowerBuds[index] = bud;
-        _flowerBudRenderers[index] = bud.GetComponent<Renderer>();
-    }
-
-    private void CreateMaterials()
-    {
-        Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
-        if (litShader == null)
-        {
-            litShader = Shader.Find("Standard");
-        }
-
-        _stemBarkMat = new Material(litShader);
-        _stemBarkMat.name = "Bloom_StemBarkMat";
-        SetBaseColor(_stemBarkMat, new Color(0.14f, 0.12f, 0.14f, 1f));
-
-        _petalMat = new Material(litShader);
-        _petalMat.name = "Bloom_PetalMat";
-        SetBaseColor(_petalMat, new Color(0.34f, 0.08f, 0.24f, 1f));
-
-        _budGlowMat = new Material(litShader);
-        _budGlowMat.name = "Bloom_CrimsonBudMat";
-        _budGlowMat.EnableKeyword("_EMISSION");
-        ApplyGlowIntensity(_budGlowMat, false, 1.8f);
-
-        _outerFollowUpGlowMat = new Material(litShader);
-        _outerFollowUpGlowMat.name = "Bloom_OuterRuptureGlowMat";
-        _outerFollowUpGlowMat.EnableKeyword("_EMISSION");
-        ApplyGlowIntensity(_outerFollowUpGlowMat, true, 2.2f);
-    }
-
-    private void ApplyGlowIntensity(Material mat, bool isAmberFollowUp, float intensity)
-    {
-        if (mat == null)
-        {
-            return;
-        }
-
-        Color baseCol = new Color(0.86f, 0.04f, 0.06f, 1f);
-        if (isAmberFollowUp == true)
-        {
-            baseCol = new Color(1.0f, 0.36f, 0.06f, 1f);
-        }
-
-        SetBaseColor(mat, baseCol);
-        if (mat.HasProperty("_EmissionColor") == true)
-        {
-            mat.SetColor("_EmissionColor", baseCol * intensity);
-        }
-    }
-
-    private void SetBaseColor(Material mat, Color color)
-    {
-        if (mat == null)
-        {
-            return;
-        }
-
-        if (mat.HasProperty("_BaseColor") == true)
-        {
-            mat.SetColor("_BaseColor", color);
-        }
-        else if (mat.HasProperty("_Color") == true)
-        {
-            mat.SetColor("_Color", color);
-        }
-    }
-
-    private Transform CreatePrimitive(string objectName, PrimitiveType type, Transform parent, Material mat)
-    {
-        GameObject obj = GameObject.CreatePrimitive(type);
-        obj.name = objectName;
-        obj.transform.SetParent(parent, false);
-
-        Collider col = obj.GetComponent<Collider>();
-        if (col != null)
-        {
-            Object.Destroy(col);
-        }
-
-        Renderer r = obj.GetComponent<Renderer>();
-        if (r != null)
-        {
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-        }
-
-        return obj.transform;
-    }
-
-    private void DestroyMaterial(ref Material mat)
-    {
-        if (mat != null)
-        {
-            Object.Destroy(mat);
-            mat = null;
-        }
     }
 }

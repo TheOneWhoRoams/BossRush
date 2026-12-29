@@ -8,9 +8,7 @@ public class VineLashComboCommand : IBossCommand
     private const float MinLash1Windup = 0.58f;
     private const float Lash2WindupBase = 0.62f;
     private const float MinLash2Windup = 0.52f;
-    private const float LashSwingDuration = 0.20f;
     private const float LashSweepHalfArc = 62f;
-    private const float VineRetractDuration = 0.12f;
     private const float SlamOvershootBeyondVine = 2.2f;
     private const float TruncatedRecoveryDuration = 0.42f;
     private const float VineInnerOffset = 1.15f;
@@ -72,8 +70,8 @@ public class VineLashComboCommand : IBossCommand
             float lash1Windup = Mathf.Max(MinLash1Windup, Lash1WindupBase * speedScale);
             float lash2Windup = Mathf.Max(MinLash2Windup, Lash2WindupBase * speedScale);
 
-            float lash1CenterYaw = ComputeYawTowardPlayer(trunkCenterXZ, context.PlayerTransform);
-            IEnumerator lash1 = ExecuteSingleLash(
+            float lash1CenterYaw = VineLashFinisherHelper.ComputeYawTowardPlayer(trunkCenterXZ, context.PlayerTransform);
+            IEnumerator lash1 = VineLashSwipeHelper.ExecuteSingleLash(
                 context,
                 rigs,
                 trunkCenterXZ,
@@ -82,15 +80,20 @@ public class VineLashComboCommand : IBossCommand
                 lash1CenterYaw + LashSweepHalfArc,
                 lash1Windup,
                 vineReach,
-                true
+                VineInnerOffset,
+                true,
+                _damage,
+                _poiseDamage,
+                _knockbackForce,
+                _knockbackUpwardForce
             );
             while (lash1.MoveNext() == true)
             {
                 yield return lash1.Current;
             }
 
-            float lash2CenterYaw = ComputeYawTowardPlayer(trunkCenterXZ, context.PlayerTransform);
-            IEnumerator lash2 = ExecuteSingleLash(
+            float lash2CenterYaw = VineLashFinisherHelper.ComputeYawTowardPlayer(trunkCenterXZ, context.PlayerTransform);
+            IEnumerator lash2 = VineLashSwipeHelper.ExecuteSingleLash(
                 context,
                 rigs,
                 trunkCenterXZ,
@@ -99,14 +102,25 @@ public class VineLashComboCommand : IBossCommand
                 lash2CenterYaw - LashSweepHalfArc,
                 lash2Windup,
                 vineReach,
-                false
+                VineInnerOffset,
+                false,
+                _damage,
+                _poiseDamage,
+                _knockbackForce,
+                _knockbackUpwardForce
             );
             while (lash2.MoveNext() == true)
             {
                 yield return lash2.Current;
             }
 
-            IEnumerator retract = RetractVine(rigs, trunkCenterXZ, floorY, lash2CenterYaw - LashSweepHalfArc, vineReach);
+            IEnumerator retract = VineLashSwipeHelper.RetractVine(
+                rigs,
+                trunkCenterXZ,
+                floorY,
+                lash2CenterYaw - LashSweepHalfArc,
+                vineReach
+            );
             while (retract.MoveNext() == true)
             {
                 yield return retract.Current;
@@ -179,6 +193,8 @@ public class VineLashComboCommand : IBossCommand
             return;
         }
 
+        context.SetInterruptibleRecovery(false);
+        context.StopBossAudioLoop();
         context.SetTelegraphVisualEnabled(false);
 
         if (context.AttackRigs != null)
@@ -201,183 +217,6 @@ public class VineLashComboCommand : IBossCommand
                 treeVisuals.SetCoreExposed(false);
             }
         }
-    }
-
-    private IEnumerator ExecuteSingleLash(
-        BossContext context,
-        BossCombatAttackRigs rigs,
-        Vector3 trunkCenterXZ,
-        float floorY,
-        float startYaw,
-        float endYaw,
-        float windupDuration,
-        float vineReach,
-        bool flashTrunkRunes)
-    {
-        if (rigs != null)
-        {
-            rigs.SetVineLashVisible(true);
-        }
-
-        if (flashTrunkRunes == true)
-        {
-            context.SetTelegraphVisualEnabled(true);
-        }
-
-        context.PlayAudioAt(CombatAudioCueId.BossVineCoilTelegraph, context.CoreWorldPosition);
-
-        float swingDirectionSign = 1f;
-        if (endYaw < startYaw)
-        {
-            swingDirectionSign = -1f;
-        }
-
-        float windupElapsed = 0f;
-        Color telegraphColor = new Color(0.82f, 0.04f, 0.04f, 1f);
-        while (windupElapsed < windupDuration)
-        {
-            windupElapsed = windupElapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(windupElapsed / Mathf.Max(0.05f, windupDuration));
-            float extension = Mathf.Lerp(0.35f, 1.0f, progress);
-            float coilBend = -swingDirectionSign * Mathf.Lerp(0.40f, 1.05f, progress);
-
-            if (rigs != null)
-            {
-                rigs.UpdateVineLashVisual(
-                    trunkCenterXZ,
-                    floorY,
-                    startYaw,
-                    vineReach,
-                    extension,
-                    coilBend,
-                    telegraphColor,
-                    Mathf.Lerp(1.1f, 2.2f, progress)
-                );
-            }
-
-            yield return null;
-        }
-
-        if (flashTrunkRunes == true)
-        {
-            context.SetTelegraphVisualEnabled(false);
-        }
-
-        BossCombatHitHelper.ClearHitTargets(context);
-        context.PlayAudioAt(CombatAudioCueId.BossVineWhip, context.CoreWorldPosition);
-        float swingElapsed = 0f;
-        Color activeColor = new Color(0.88f, 0.03f, 0.04f, 1f);
-        while (swingElapsed < LashSwingDuration)
-        {
-            swingElapsed = swingElapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(swingElapsed / LashSwingDuration);
-            float currentYaw = Mathf.Lerp(startYaw, endYaw, progress);
-            float whipBend = Mathf.Lerp(-swingDirectionSign * 0.95f, swingDirectionSign * 0.55f, progress);
-
-            if (rigs != null)
-            {
-                rigs.UpdateVineLashVisual(
-                    trunkCenterXZ,
-                    floorY,
-                    currentYaw,
-                    vineReach,
-                    1.0f,
-                    whipBend,
-                    activeColor,
-                    1.8f
-                );
-            }
-
-            ApplyVineHitCheck(context, trunkCenterXZ, floorY, currentYaw, vineReach);
-            yield return null;
-        }
-    }
-
-    private IEnumerator RetractVine(
-        BossCombatAttackRigs rigs,
-        Vector3 trunkCenterXZ,
-        float floorY,
-        float endYaw,
-        float vineReach)
-    {
-        float elapsed = 0f;
-        Color fadeColor = new Color(0.50f, 0.03f, 0.04f, 1f);
-
-        while (elapsed < VineRetractDuration)
-        {
-            elapsed = elapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(elapsed / VineRetractDuration);
-
-            if (rigs != null)
-            {
-                rigs.UpdateVineLashVisual(
-                    trunkCenterXZ,
-                    floorY,
-                    endYaw,
-                    vineReach,
-                    1.0f - progress,
-                    Mathf.Lerp(-0.45f, 0.0f, progress),
-                    fadeColor,
-                    Mathf.Lerp(1.2f, 0.15f, progress)
-                );
-            }
-
-            yield return null;
-        }
-
-        if (rigs != null)
-        {
-            rigs.SetVineLashVisible(false);
-        }
-    }
-
-    private void ApplyVineHitCheck(
-        BossContext context,
-        Vector3 trunkCenterXZ,
-        float floorY,
-        float yawDegrees,
-        float vineReach)
-    {
-        Quaternion rot = Quaternion.Euler(0f, yawDegrees, 0f);
-        Vector3 forward = rot * Vector3.forward;
-        float midZ = VineInnerOffset + (vineReach * 0.5f);
-
-        Vector3 boxCenter = new Vector3(
-            trunkCenterXZ.x + (forward.x * midZ),
-            floorY + 1.0f,
-            trunkCenterXZ.z + (forward.z * midZ)
-        );
-        Vector3 halfExtents = new Vector3(0.45f, 0.75f, vineReach * 0.5f);
-
-        BossCombatHitHelper.ApplyOverlapBoxHit(
-            context,
-            boxCenter,
-            halfExtents,
-            rot,
-            trunkCenterXZ,
-            _damage * 0.65f,
-            _poiseDamage * 0.35f,
-            _knockbackForce * 0.35f,
-            _knockbackUpwardForce * 0.25f,
-            true
-        );
-    }
-
-    private float ComputeYawTowardPlayer(Vector3 trunkCenterXZ, Transform playerTransform)
-    {
-        if (playerTransform == null)
-        {
-            return 0f;
-        }
-
-        Vector3 delta = playerTransform.position - trunkCenterXZ;
-        delta.y = 0f;
-        if (delta.sqrMagnitude < 0.001f)
-        {
-            return 0f;
-        }
-
-        return Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg;
     }
 
     private float ClampNonNegative(float value)

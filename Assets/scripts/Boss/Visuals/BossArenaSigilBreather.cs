@@ -17,6 +17,21 @@ public class BossArenaSigilBreather
     private Material _sigilRuntimeMat;
     private float _breathPhase;
 
+    private bool _hasInnerColor;
+    private bool _hasMidColor;
+    private bool _hasOuterColor;
+    private bool _hasEmissionBoost;
+    private bool _hasBreathPhase;
+    private bool _hasBreathRipple;
+
+    private bool _hasWrittenProps;
+    private Color _lastInnerColor;
+    private Color _lastMidColor;
+    private Color _lastOuterColor;
+    private float _lastEmission;
+    private float _lastBreathPhase;
+    private float _lastRipple;
+
     public bool IsInitialized
     {
         get { return _sigilRuntimeMat != null; }
@@ -39,6 +54,14 @@ public class BossArenaSigilBreather
         _sigilRuntimeMat = new Material(_origSigilMat);
         _sigilRuntimeMat.name = _origSigilMat.name + "_RuntimeBreath";
         _sigilRenderer.sharedMaterial = _sigilRuntimeMat;
+
+        _hasInnerColor = _sigilRuntimeMat.HasProperty(PropInnerColor);
+        _hasMidColor = _sigilRuntimeMat.HasProperty(PropMidColor);
+        _hasOuterColor = _sigilRuntimeMat.HasProperty(PropOuterColor);
+        _hasEmissionBoost = _sigilRuntimeMat.HasProperty(PropEmissionBoost);
+        _hasBreathPhase = _sigilRuntimeMat.HasProperty(PropAmbientBreathPhase);
+        _hasBreathRipple = _sigilRuntimeMat.HasProperty(PropAmbientBreathRipple);
+        _hasWrittenProps = false;
     }
 
     public void ApplyRuntimeMaterial()
@@ -69,6 +92,7 @@ public class BossArenaSigilBreather
 
         _origSigilMat = null;
         _sigilRenderer = null;
+        _hasWrittenProps = false;
     }
 
     public void Tick(
@@ -150,30 +174,51 @@ public class BossArenaSigilBreather
             outerCol = Color.Lerp(outerCol, flareAccent, flareShift);
         }
 
-        if (_sigilRuntimeMat.HasProperty(PropInnerColor) == true)
+        ApplySigilProperties(innerCol, midCol, outerCol, finalEmission, _breathPhase, finalRipple);
+    }
+
+    private void ApplySigilProperties(
+        Color innerCol,
+        Color midCol,
+        Color outerCol,
+        float finalEmission,
+        float breathPhase,
+        float finalRipple)
+    {
+        float eps = BossVfxMaterialUtility.ChangeEpsilon;
+
+        if (_hasInnerColor == true && (_hasWrittenProps == false || BossVfxMaterialUtility.ColorsAreClose(_lastInnerColor, innerCol, eps) == false))
         {
             _sigilRuntimeMat.SetColor(PropInnerColor, innerCol);
+            _lastInnerColor = innerCol;
         }
-        if (_sigilRuntimeMat.HasProperty(PropMidColor) == true)
+        if (_hasMidColor == true && (_hasWrittenProps == false || BossVfxMaterialUtility.ColorsAreClose(_lastMidColor, midCol, eps) == false))
         {
             _sigilRuntimeMat.SetColor(PropMidColor, midCol);
+            _lastMidColor = midCol;
         }
-        if (_sigilRuntimeMat.HasProperty(PropOuterColor) == true)
+        if (_hasOuterColor == true && (_hasWrittenProps == false || BossVfxMaterialUtility.ColorsAreClose(_lastOuterColor, outerCol, eps) == false))
         {
             _sigilRuntimeMat.SetColor(PropOuterColor, outerCol);
+            _lastOuterColor = outerCol;
         }
-        if (_sigilRuntimeMat.HasProperty(PropEmissionBoost) == true)
+        if (_hasEmissionBoost == true && (_hasWrittenProps == false || BossVfxMaterialUtility.FloatsAreClose(_lastEmission, finalEmission, eps) == false))
         {
             _sigilRuntimeMat.SetFloat(PropEmissionBoost, finalEmission);
+            _lastEmission = finalEmission;
         }
-        if (_sigilRuntimeMat.HasProperty(PropAmbientBreathPhase) == true)
+        if (_hasBreathPhase == true && (_hasWrittenProps == false || BossVfxMaterialUtility.FloatsAreClose(_lastBreathPhase, breathPhase, eps) == false))
         {
-            _sigilRuntimeMat.SetFloat(PropAmbientBreathPhase, _breathPhase);
+            _sigilRuntimeMat.SetFloat(PropAmbientBreathPhase, breathPhase);
+            _lastBreathPhase = breathPhase;
         }
-        if (_sigilRuntimeMat.HasProperty(PropAmbientBreathRipple) == true)
+        if (_hasBreathRipple == true && (_hasWrittenProps == false || BossVfxMaterialUtility.FloatsAreClose(_lastRipple, finalRipple, eps) == false))
         {
             _sigilRuntimeMat.SetFloat(PropAmbientBreathRipple, finalRipple);
+            _lastRipple = finalRipple;
         }
+
+        _hasWrittenProps = true;
     }
 
     private float SmoothStep01(float value)

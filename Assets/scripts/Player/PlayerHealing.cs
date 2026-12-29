@@ -145,14 +145,21 @@ public class PlayerHealing : MonoBehaviour
             flaskVisual.gameObject.SetActive(true);
         }
 
-        yield return new WaitForSeconds(healDelay);
+        float delayElapsed = 0f;
+        while (delayElapsed < healDelay)
+        {
+            delayElapsed = delayElapsed + Time.deltaTime;
+            yield return null;
+        }
 
         _resources.Heal(healAmount);
 
         float remainingTime = healDuration - healDelay;
-        if (remainingTime > 0f)
+        float remainingElapsed = 0f;
+        while (remainingElapsed < remainingTime)
         {
-            yield return new WaitForSeconds(remainingTime);
+            remainingElapsed = remainingElapsed + Time.deltaTime;
+            yield return null;
         }
 
         if (flaskVisual != null)

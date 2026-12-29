@@ -58,9 +58,11 @@ public class StageResetManager : MonoBehaviour
 
     private IEnumerator ResetStageRoutine()
     {
-        if (resetDelay > 0f)
+        float elapsed = 0f;
+        while (elapsed < resetDelay)
         {
-            yield return new WaitForSeconds(resetDelay);
+            elapsed = elapsed + Time.deltaTime;
+            yield return null;
         }
 
         ReloadActiveScene();

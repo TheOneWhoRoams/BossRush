@@ -16,6 +16,7 @@ public class BossGraphWireLayer : MaskableGraphic
     private const int CurveSegments = 20;
     private const float ArrowLength = 12f;
     private const float ArrowHalfWidth = 6.5f;
+    private const float PositionEpsilonSq = 0.04f;
 
     private Texture _wireTexture;
     private readonly List<BossGraphWireVisual> _wires = new List<BossGraphWireVisual>();
@@ -39,8 +40,18 @@ public class BossGraphWireLayer : MaskableGraphic
         }
     }
 
+    protected override void Awake()
+    {
+        base.Awake();
+        raycastTarget = false;
+    }
+
     public void SetWireTexture(Texture wireTexture)
     {
+        if (_wireTexture == wireTexture)
+        {
+            return;
+        }
         _wireTexture = wireTexture;
         SetMaterialDirty();
     }
@@ -73,6 +84,14 @@ public class BossGraphWireLayer : MaskableGraphic
 
     public void SetPreviewWire(Vector2 start, Vector2 end, Color wireColor)
     {
+        if (_hasPreviewWire == true
+            && (_previewWire.Start - start).sqrMagnitude <= PositionEpsilonSq
+            && (_previewWire.End - end).sqrMagnitude <= PositionEpsilonSq
+            && _previewWire.WireColor == wireColor)
+        {
+            return;
+        }
+
         _hasPreviewWire = true;
         _previewWire.Start = start;
         _previewWire.End = end;
@@ -93,7 +112,6 @@ public class BossGraphWireLayer : MaskableGraphic
     public void CommitChanges()
     {
         SetVerticesDirty();
-        SetMaterialDirty();
     }
 
     protected override void OnPopulateMesh(VertexHelper vh)

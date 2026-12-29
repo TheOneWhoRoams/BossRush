@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 public class PlayerRangedVisuals
 {
@@ -207,9 +208,15 @@ public class PlayerRangedVisuals
         }
 
         Renderer beamRenderer = beamObj.GetComponent<Renderer>();
-        if (beamRenderer != null && shotBeamMaterial != null)
+        if (beamRenderer != null)
         {
-            beamRenderer.sharedMaterial = shotBeamMaterial;
+            if (shotBeamMaterial != null)
+            {
+                beamRenderer.sharedMaterial = shotBeamMaterial;
+            }
+
+            beamRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            beamRenderer.receiveShadows = false;
         }
 
         beamObj.SetActive(false);

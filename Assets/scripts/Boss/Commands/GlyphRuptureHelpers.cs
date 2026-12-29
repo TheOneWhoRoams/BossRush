@@ -106,10 +106,11 @@ public static class GlyphRuptureHelpers
         context.StartBossAudioLoop(CombatAudioCueId.BossRuneChargeLoop, origin);
 
         float elapsed = 0f;
+        float safeWindup = Mathf.Max(0.05f, effectiveWindup);
         while (elapsed < effectiveWindup)
         {
             elapsed = elapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(elapsed / Mathf.Max(0.05f, effectiveWindup));
+            float progress = Mathf.Clamp01(elapsed / safeWindup);
             float reveal = Mathf.Lerp(InitialRuneReveal, 1.02f, progress);
             context.UpdateShockwaveRuneVisual(origin, innerRadius, reveal, 1.0f, 0.0f);
 
@@ -268,10 +269,11 @@ public static class GlyphRuptureHelpers
         }
 
         float telegraphElapsed = 0f;
+        float safeTelegraph = Mathf.Max(0.1f, telegraphDuration);
         while (telegraphElapsed < telegraphDuration)
         {
             telegraphElapsed = telegraphElapsed + Time.deltaTime;
-            float progress = Mathf.Clamp01(telegraphElapsed / Mathf.Max(0.1f, telegraphDuration));
+            float progress = Mathf.Clamp01(telegraphElapsed / safeTelegraph);
 
             if (fadeInnerRuneDuringTelegraph == true)
             {

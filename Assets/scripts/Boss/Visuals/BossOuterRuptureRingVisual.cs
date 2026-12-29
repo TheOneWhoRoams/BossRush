@@ -18,6 +18,11 @@ public class BossOuterRuptureRingVisual
     private float _cachedInnerRadius = -1f;
     private float _cachedOuterRadius = -1f;
 
+    private bool _hasBaseColorProp;
+    private bool _hasLegacyColorProp;
+    private bool _hasAppliedColor;
+    private Color _lastAppliedColor;
+
     public void Initialize(Transform parentTransform, string ownerName)
     {
         Dispose();
@@ -111,17 +116,7 @@ public class BossOuterRuptureRingVisual
         _outerRingObject.transform.position = new Vector3(origin.x, groundY, origin.z);
         _outerRingObject.transform.localScale = new Vector3(1f, safeHeight, 1f);
 
-        if (_outerRingMaterial != null)
-        {
-            if (_outerRingMaterial.HasProperty("_BaseColor") == true)
-            {
-                _outerRingMaterial.SetColor("_BaseColor", ringColor);
-            }
-            else if (_outerRingMaterial.HasProperty("_Color") == true)
-            {
-                _outerRingMaterial.SetColor("_Color", ringColor);
-            }
-        }
+        ApplyRingColor(ringColor);
     }
 
     public void Dispose()
@@ -132,11 +127,7 @@ public class BossOuterRuptureRingVisual
             _outerRingMesh = null;
         }
 
-        if (_outerRingMaterial != null)
-        {
-            Object.Destroy(_outerRingMaterial);
-            _outerRingMaterial = null;
-        }
+        BossVfxMaterialUtility.DestroyMaterial(ref _outerRingMaterial);
 
         if (_outerRingObject != null)
         {
@@ -150,61 +141,49 @@ public class BossOuterRuptureRingVisual
         _outerRingTriangles = null;
         _cachedInnerRadius = -1f;
         _cachedOuterRadius = -1f;
+        _hasAppliedColor = false;
+    }
+
+    private void ApplyRingColor(Color ringColor)
+    {
+        if (_outerRingMaterial == null)
+        {
+            return;
+        }
+
+        if (_hasAppliedColor == true
+            && BossVfxMaterialUtility.ColorsAreClose(_lastAppliedColor, ringColor, BossVfxMaterialUtility.ChangeEpsilon) == true)
+        {
+            return;
+        }
+
+        _hasAppliedColor = true;
+        _lastAppliedColor = ringColor;
+
+        if (_hasBaseColorProp == true)
+        {
+            _outerRingMaterial.SetColor(BossVfxMaterialUtility.PropBaseColor, ringColor);
+        }
+        else if (_hasLegacyColorProp == true)
+        {
+            _outerRingMaterial.SetColor(BossVfxMaterialUtility.PropColor, ringColor);
+        }
     }
 
     private Material CreateOuterRingMaterial()
     {
-        Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
-        if (unlitShader == null)
-        {
-            unlitShader = Shader.Find("Universal Render Pipeline/Lit");
-        }
-        if (unlitShader == null)
-        {
-            unlitShader = Shader.Find("Sprites/Default");
-        }
-
+        Shader unlitShader = BossVfxMaterialUtility.FindUnlitShader(true);
         Material mat = new Material(unlitShader);
         mat.name = "OuterRuptureRingMat";
 
-        if (mat.HasProperty("_Surface") == true)
-        {
-            mat.SetFloat("_Surface", 1f);
-        }
-        if (mat.HasProperty("_Blend") == true)
-        {
-            mat.SetFloat("_Blend", 0f);
-        }
-        if (mat.HasProperty("_SrcBlend") == true)
-        {
-            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-        }
-        if (mat.HasProperty("_DstBlend") == true)
-        {
-            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-        }
-        if (mat.HasProperty("_ZWrite") == true)
-        {
-            mat.SetFloat("_ZWrite", 0f);
-        }
-        if (mat.HasProperty("_Cull") == true)
-        {
-            mat.SetFloat("_Cull", (float)CullMode.Off);
-        }
+        BossVfxMaterialUtility.ConfigureAlphaBlendedUnlit(mat, true, 0);
 
-        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        mat.renderQueue = (int)RenderQueue.Transparent;
+        _hasBaseColorProp = mat.HasProperty(BossVfxMaterialUtility.PropBaseColor);
+        _hasLegacyColorProp = mat.HasProperty(BossVfxMaterialUtility.PropColor);
+        _hasAppliedColor = false;
 
         Color initialColor = new Color(1.0f, 0.36f, 0.05f, 0.35f);
-        if (mat.HasProperty("_BaseColor") == true)
-        {
-            mat.SetColor("_BaseColor", initialColor);
-        }
-        else if (mat.HasProperty("_Color") == true)
-        {
-            mat.SetColor("_Color", initialColor);
-        }
-
+        BossVfxMaterialUtility.SetPrimaryColor(mat, initialColor);
         return mat;
     }
 
@@ -222,7 +201,6 @@ public class BossOuterRuptureRingVisual
             int nextV = nextSegment * 6;
             int triOffset = i * 24;
 
-            // Lip top face
             _outerRingTriangles[triOffset + 0] = baseV + 1;
             _outerRingTriangles[triOffset + 1] = nextV + 1;
             _outerRingTriangles[triOffset + 2] = nextV + 2;
@@ -230,7 +208,6 @@ public class BossOuterRuptureRingVisual
             _outerRingTriangles[triOffset + 4] = nextV + 2;
             _outerRingTriangles[triOffset + 5] = baseV + 2;
 
-            // Lip outer wall
             _outerRingTriangles[triOffset + 6] = baseV + 2;
             _outerRingTriangles[triOffset + 7] = nextV + 2;
             _outerRingTriangles[triOffset + 8] = nextV + 3;
@@ -238,7 +215,6 @@ public class BossOuterRuptureRingVisual
             _outerRingTriangles[triOffset + 10] = nextV + 3;
             _outerRingTriangles[triOffset + 11] = baseV + 3;
 
-            // Lip inner wall facing safe circle
             _outerRingTriangles[triOffset + 12] = baseV + 0;
             _outerRingTriangles[triOffset + 13] = nextV + 0;
             _outerRingTriangles[triOffset + 14] = nextV + 1;
@@ -246,7 +222,6 @@ public class BossOuterRuptureRingVisual
             _outerRingTriangles[triOffset + 16] = nextV + 1;
             _outerRingTriangles[triOffset + 17] = baseV + 1;
 
-            // Flat annular floor danger band
             _outerRingTriangles[triOffset + 18] = baseV + 4;
             _outerRingTriangles[triOffset + 19] = nextV + 4;
             _outerRingTriangles[triOffset + 20] = nextV + 5;

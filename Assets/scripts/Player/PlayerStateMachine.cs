@@ -75,6 +75,7 @@ public class PlayerStateMachine : MonoBehaviour
     {
         get { return _currentState == PlayerState.Shooting; }
     }
+
     public bool IsHealing
     {
         get { return _currentState == PlayerState.Healing; }

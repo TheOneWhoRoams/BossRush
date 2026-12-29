@@ -1,68 +1,5 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
-
-[Serializable]
-public class BossSelectionWeights
-{
-    [Header("Mode")]
-    public bool useWeightedSelection = true;
-
-    [Header("Per-Attack Base Weights")]
-    [Min(0f)] public float vineLashWeight = 1.30f;
-    [Min(0f)] public float rootSweepWeight = 1.05f;
-    [Min(0f)] public float focusLensWeight = 1.00f;
-    [Min(0f)] public float glyphRuptureWeight = 0.85f;
-    [Min(0f)] public float bloomWeight = 0.45f;
-    [Min(0f)] public float radialShockwaveWeight = 0.90f;
-
-    [Header("Priority & Anti-Spam")]
-    [Range(0.1f, 1.0f)] public float priorityRankFalloff = 0.78f;
-    [Range(0f, 1.0f)] public float consecutiveRepeatMultiplier = 0.20f;
-    [Range(0f, 1.0f)] public float bloomActiveHazardMultiplier = 0.15f;
-    [Min(1)] public int bloomHardSuppressVolatileCount = 3;
-    [Min(1)] public int bloomHardSuppressMineCount = 4;
-
-    public float GetBaseWeight(BossCommandType commandType)
-    {
-        if (commandType == BossCommandType.VineLashCombo)
-        {
-            return ClampNonNegative(vineLashWeight);
-        }
-
-        if (commandType == BossCommandType.RootSweep)
-        {
-            return ClampNonNegative(rootSweepWeight);
-        }
-
-        if (commandType == BossCommandType.FocusLens)
-        {
-            return ClampNonNegative(focusLensWeight);
-        }
-
-        if (commandType == BossCommandType.GlyphRupture)
-        {
-            return ClampNonNegative(glyphRuptureWeight);
-        }
-
-        if (commandType == BossCommandType.Bloom)
-        {
-            return ClampNonNegative(bloomWeight);
-        }
-
-        return ClampNonNegative(radialShockwaveWeight);
-    }
-
-    private float ClampNonNegative(float value)
-    {
-        if (value < 0f)
-        {
-            return 0f;
-        }
-
-        return value;
-    }
-}
 
 public class BossRuleSelector
 {
@@ -105,6 +42,50 @@ public class BossRuleSelector
         _eligibleRules.Clear();
         _eligibleWeights.Clear();
 
+        float totalWeight = CollectEligibleRules(
+            compiledRules,
+            context,
+            currentTime,
+            useEnragedRulesOnly,
+            weights,
+            hasLastCommand,
+            lastCommandType
+        );
+
+        int eligibleCount = _eligibleRules.Count;
+        if (eligibleCount == 0 || totalWeight <= 0f)
+        {
+            return null;
+        }
+
+        if (eligibleCount == 1)
+        {
+            return _eligibleRules[0];
+        }
+
+        return RollWeightedCandidate(totalWeight, eligibleCount);
+    }
+
+    public float EvaluateRuleWeightPreview(
+        ConditionalCommand rule,
+        int phaseRank,
+        BossContext context,
+        BossSelectionWeights weights,
+        bool hasLastCommand,
+        BossCommandType lastCommandType)
+    {
+        return ComputeRuleWeight(rule, phaseRank, context, weights, hasLastCommand, lastCommandType);
+    }
+
+    private float CollectEligibleRules(
+        List<ConditionalCommand> compiledRules,
+        BossContext context,
+        float currentTime,
+        bool useEnragedRulesOnly,
+        BossSelectionWeights weights,
+        bool hasLastCommand,
+        BossCommandType lastCommandType)
+    {
         float totalWeight = 0f;
         int phaseRank = 0;
 
@@ -148,17 +129,11 @@ public class BossRuleSelector
             totalWeight = totalWeight + ruleWeight;
         }
 
-        int eligibleCount = _eligibleRules.Count;
-        if (eligibleCount == 0 || totalWeight <= 0f)
-        {
-            return null;
-        }
+        return totalWeight;
+    }
 
-        if (eligibleCount == 1)
-        {
-            return _eligibleRules[0];
-        }
-
+    private ConditionalCommand RollWeightedCandidate(float totalWeight, int eligibleCount)
+    {
         float roll = UnityEngine.Random.Range(0f, totalWeight);
         float cumulative = 0f;
 
@@ -172,17 +147,6 @@ public class BossRuleSelector
         }
 
         return _eligibleRules[eligibleCount - 1];
-    }
-
-    public float EvaluateRuleWeightPreview(
-        ConditionalCommand rule,
-        int phaseRank,
-        BossContext context,
-        BossSelectionWeights weights,
-        bool hasLastCommand,
-        BossCommandType lastCommandType)
-    {
-        return ComputeRuleWeight(rule, phaseRank, context, weights, hasLastCommand, lastCommandType);
     }
 
     private ConditionalCommand SelectStrictPriority(
@@ -329,21 +293,18 @@ public class BossRuleSelector
             }
         }
 
-        BossVolatilePool volatilePool = context.VolatilePool;
-        BossBloomVariantHazards variantHazards = context.BloomVariantHazards;
-
         int activeVolatiles = 0;
-        if (volatilePool != null)
+        if (context.VolatilePool != null)
         {
-            activeVolatiles = volatilePool.ActiveCount;
+            activeVolatiles = context.VolatilePool.ActiveCount;
         }
 
         int activeMines = 0;
         bool hasPursuitOrb = false;
-        if (variantHazards != null)
+        if (context.BloomVariantHazards != null)
         {
-            activeMines = variantHazards.ActiveMineCount;
-            hasPursuitOrb = variantHazards.HasActivePursuitOrb;
+            activeMines = context.BloomVariantHazards.ActiveMineCount;
+            hasPursuitOrb = context.BloomVariantHazards.HasActivePursuitOrb;
         }
 
         if (modifier == BossAttackModifier.Bloom_PursuitOrb)

@@ -3,19 +3,14 @@ using UnityEngine.Rendering;
 
 public class BossAttackVisuals
 {
-    private const int RuneTextureResolution = 1024;
     // Sit 4mm above PermanentCarvedSigil (0.064m) with higher renderQueue (2990 > 2985) for zero parallax drift & zero z-fighting
     private const float RuneFloorHeightOffset = 0.068f;
+    private const float FloatChangeEpsilon = 0.0005f;
 
     private static readonly int RevealProgressId = Shader.PropertyToID("_RevealProgress");
     private static readonly int FadeAlphaId = Shader.PropertyToID("_FadeAlpha");
     private static readonly int FlashAmountId = Shader.PropertyToID("_FlashAmount");
-    private static readonly int SlabMaskTexId = Shader.PropertyToID("_SlabMaskTex");
-    private static readonly int SlabCenterXZId = Shader.PropertyToID("_SlabCenterXZ");
-    private static readonly int SlabWorldRadiusId = Shader.PropertyToID("_SlabWorldRadius");
-    private static readonly int UseSlabMaskId = Shader.PropertyToID("_UseSlabMask");
     private static readonly int ActiveBlastFractionId = Shader.PropertyToID("_ActiveBlastFraction");
-    private static readonly int UnlitGroovePreviewId = Shader.PropertyToID("_UnlitGroovePreview");
 
     private GameObject _shockwaveRuneObject;
     private Mesh _shockwaveRuneMesh;
@@ -28,6 +23,11 @@ public class BossAttackVisuals
     private float _permanentSlabRadius;
     private BossOuterRuptureRingVisual _outerRingVisual;
     private BossCoreShockwaveVfx _coreShockwaveVfx;
+
+    private float _lastActiveBlastFraction = -1f;
+    private float _lastRevealProgress = -1f;
+    private float _lastFadeAlpha = -1f;
+    private float _lastFlashAmount = -1f;
 
     public Transform ShockwaveRingTransform
     {
@@ -47,6 +47,16 @@ public class BossAttackVisuals
         get { return _shockwaveRuneRenderer; }
     }
 
+    public Texture SharedRuneTexture
+    {
+        get { return _shockwaveRuneTexture; }
+    }
+
+    public static Mesh CreateUnitXZQuadMesh(string meshName)
+    {
+        return BossFloorSigilSyncHelper.CreateUnitXZQuadMesh(meshName);
+    }
+
     public void InitializeShockwaveVisual(
         Transform parentTransform,
         string ownerName,
@@ -64,10 +74,20 @@ public class BossAttackVisuals
         MeshFilter meshFilter = _shockwaveRuneObject.AddComponent<MeshFilter>();
         MeshRenderer meshRenderer = _shockwaveRuneObject.AddComponent<MeshRenderer>();
 
-        _shockwaveRuneMesh = CreateFloorQuadMesh();
+        _shockwaveRuneMesh = BossFloorSigilSyncHelper.CreateUnitXZQuadMesh("ProceduralFloorRuneQuad");
         meshFilter.sharedMesh = _shockwaveRuneMesh;
 
-        _shockwaveRuneMaterial = CreateFloorRuneMaterial(shockwaveMaterial, telegraphRenderers);
+        BossFloorSigilSyncResult sync = BossFloorSigilSyncHelper.CreateFloorRuneMaterial(shockwaveMaterial, telegraphRenderers);
+        _shockwaveRuneMaterial = sync.Material;
+        _shockwaveRuneTexture = sync.RuneTexture;
+        _ownsShockwaveRuneTexture = sync.OwnsRuneTexture;
+        _hasPermanentArenaSigil = sync.HasPermanentArenaSigil;
+        _permanentSigilCenterXZ = sync.PermanentSigilCenterXZ;
+        _permanentSlabRadius = sync.PermanentSlabRadius;
+        _lastRevealProgress = 0f;
+        _lastFadeAlpha = 0f;
+        _lastFlashAmount = 0f;
+        _lastActiveBlastFraction = 1.0f;
 
         if (_shockwaveRuneMaterial != null)
         {
@@ -77,7 +97,6 @@ public class BossAttackVisuals
         meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
         meshRenderer.receiveShadows = false;
         meshRenderer.enabled = false;
-
         _shockwaveRuneRenderer = meshRenderer;
 
         _outerRingVisual = new BossOuterRuptureRingVisual();
@@ -89,12 +108,10 @@ public class BossAttackVisuals
 
     public void SetShockwaveRuneEnabled(bool isEnabled)
     {
-        if (_shockwaveRuneRenderer == null)
+        if (_shockwaveRuneRenderer != null)
         {
-            return;
+            _shockwaveRuneRenderer.enabled = isEnabled;
         }
-
-        _shockwaveRuneRenderer.enabled = isEnabled;
     }
 
     public void UpdateShockwaveRuneVisual(
@@ -139,23 +156,15 @@ public class BossAttackVisuals
         _shockwaveRuneObject.transform.rotation = Quaternion.identity;
         _shockwaveRuneObject.transform.localScale = new Vector3(quadWorldRadius, 1f, quadWorldRadius);
 
-        if (_shockwaveRuneMaterial != null)
-        {
-            _shockwaveRuneMaterial.SetFloat(ActiveBlastFractionId, activeBlastFraction);
-            _shockwaveRuneMaterial.SetFloat(RevealProgressId, Mathf.Clamp(revealProgress, 0f, 1.25f));
-            _shockwaveRuneMaterial.SetFloat(FadeAlphaId, Mathf.Clamp01(fadeAlpha));
-            _shockwaveRuneMaterial.SetFloat(FlashAmountId, Mathf.Clamp01(flashAmount));
-        }
+        ApplyShockwaveMaterialUniforms(activeBlastFraction, revealProgress, fadeAlpha, flashAmount);
     }
 
     public void SetOuterRingEnabled(bool isEnabled)
     {
-        if (_outerRingVisual == null)
+        if (_outerRingVisual != null)
         {
-            return;
+            _outerRingVisual.SetEnabled(isEnabled);
         }
-
-        _outerRingVisual.SetEnabled(isEnabled);
     }
 
     public void UpdateOuterRingVisual(
@@ -166,29 +175,18 @@ public class BossAttackVisuals
         float heightScale,
         Color ringColor)
     {
-        if (_outerRingVisual == null)
+        if (_outerRingVisual != null)
         {
-            return;
+            _outerRingVisual.UpdateVisual(origin, groundY, innerRadius, outerRadius, heightScale, ringColor);
         }
-
-        _outerRingVisual.UpdateVisual(
-            origin,
-            groundY,
-            innerRadius,
-            outerRadius,
-            heightScale,
-            ringColor
-        );
     }
 
     public void TriggerCoreShockwaveBurst(Vector3 coreWorldPosition, float blastRadius, float arenaFloorY)
     {
-        if (_coreShockwaveVfx == null)
+        if (_coreShockwaveVfx != null)
         {
-            return;
+            _coreShockwaveVfx.TriggerCoreBurst(coreWorldPosition, blastRadius, arenaFloorY);
         }
-
-        _coreShockwaveVfx.TriggerCoreBurst(coreWorldPosition, blastRadius, arenaFloorY);
     }
 
     public void TickVfx(float dt)
@@ -233,6 +231,10 @@ public class BossAttackVisuals
 
         _hasPermanentArenaSigil = false;
         _permanentSlabRadius = 0f;
+        _lastActiveBlastFraction = -1f;
+        _lastRevealProgress = -1f;
+        _lastFadeAlpha = -1f;
+        _lastFlashAmount = -1f;
 
         if (_shockwaveRuneObject != null)
         {
@@ -255,152 +257,43 @@ public class BossAttackVisuals
         _shockwaveRuneRenderer = null;
     }
 
-    private Material CreateFloorRuneMaterial(Material fallbackMaterial, Renderer[] telegraphRenderers)
+    private void ApplyShockwaveMaterialUniforms(
+        float activeBlastFraction,
+        float revealProgress,
+        float fadeAlpha,
+        float flashAmount)
     {
-        Shader runeShader = Shader.Find("BossRush/BossFloorRuneShockwave");
-        if (runeShader != null)
+        if (_shockwaveRuneMaterial == null)
         {
-            Material mat = new Material(runeShader);
-            mat.name = "BossFloorRuneShockwaveMat";
-            mat.renderQueue = 2990;
-            mat.SetFloat(RevealProgressId, 0f);
-            mat.SetFloat(FadeAlphaId, 0f);
-            mat.SetFloat(FlashAmountId, 0f);
-            mat.SetFloat(ActiveBlastFractionId, 1.0f);
-
-            bool syncedWithArena = TrySyncWithPermanentArenaSigil(mat);
-            if (syncedWithArena == false)
-            {
-                _shockwaveRuneTexture = BossFloorRuneTextureGenerator.Generate(RuneTextureResolution);
-                _ownsShockwaveRuneTexture = true;
-                mat.SetTexture("_MainTex", _shockwaveRuneTexture);
-            }
-
-            return mat;
+            return;
         }
 
-        if (fallbackMaterial != null)
+        float clampedReveal = Mathf.Clamp(revealProgress, 0f, 1.25f);
+        float clampedFade = Mathf.Clamp01(fadeAlpha);
+        float clampedFlash = Mathf.Clamp01(flashAmount);
+
+        if (Mathf.Abs(activeBlastFraction - _lastActiveBlastFraction) > FloatChangeEpsilon)
         {
-            return new Material(fallbackMaterial);
+            _shockwaveRuneMaterial.SetFloat(ActiveBlastFractionId, activeBlastFraction);
+            _lastActiveBlastFraction = activeBlastFraction;
         }
 
-        if (telegraphRenderers != null)
+        if (Mathf.Abs(clampedReveal - _lastRevealProgress) > FloatChangeEpsilon)
         {
-            for (int i = 0; i < telegraphRenderers.Length; i++)
-            {
-                Renderer current = telegraphRenderers[i];
-                if (current != null && current.sharedMaterial != null)
-                {
-                    return new Material(current.sharedMaterial);
-                }
-            }
+            _shockwaveRuneMaterial.SetFloat(RevealProgressId, clampedReveal);
+            _lastRevealProgress = clampedReveal;
         }
 
-        return null;
-    }
-
-    private bool TrySyncWithPermanentArenaSigil(Material targetMat)
-    {
-        _hasPermanentArenaSigil = false;
-        _permanentSlabRadius = 0f;
-        _permanentSigilCenterXZ = Vector3.zero;
-
-        if (targetMat == null)
+        if (Mathf.Abs(clampedFade - _lastFadeAlpha) > FloatChangeEpsilon)
         {
-            return false;
+            _shockwaveRuneMaterial.SetFloat(FadeAlphaId, clampedFade);
+            _lastFadeAlpha = clampedFade;
         }
 
-        GameObject permanentSigilObj = GameObject.Find("World/CavernArena/PermanentCarvedSigil");
-        if (permanentSigilObj == null)
+        if (Mathf.Abs(clampedFlash - _lastFlashAmount) > FloatChangeEpsilon)
         {
-            targetMat.SetFloat(UseSlabMaskId, 0f);
-            return false;
+            _shockwaveRuneMaterial.SetFloat(FlashAmountId, clampedFlash);
+            _lastFlashAmount = clampedFlash;
         }
-
-        MeshRenderer permanentRenderer = permanentSigilObj.GetComponent<MeshRenderer>();
-        if (permanentRenderer == null || permanentRenderer.sharedMaterial == null)
-        {
-            targetMat.SetFloat(UseSlabMaskId, 0f);
-            return false;
-        }
-
-        Material sourceMat = permanentRenderer.sharedMaterial;
-        Texture sharedRuneTex = sourceMat.GetTexture("_MainTex");
-        if (sharedRuneTex != null)
-        {
-            _shockwaveRuneTexture = sharedRuneTex as Texture2D;
-            _ownsShockwaveRuneTexture = false;
-            targetMat.SetTexture("_MainTex", sharedRuneTex);
-        }
-
-        if (sourceMat.HasProperty(SlabMaskTexId) == true)
-        {
-            Texture maskTex = sourceMat.GetTexture(SlabMaskTexId);
-            if (maskTex != null)
-            {
-                Vector4 slabCenter = sourceMat.GetVector(SlabCenterXZId);
-                float slabRadius = sourceMat.GetFloat(SlabWorldRadiusId);
-
-                targetMat.SetTexture(SlabMaskTexId, maskTex);
-                targetMat.SetVector(SlabCenterXZId, slabCenter);
-                targetMat.SetFloat(SlabWorldRadiusId, slabRadius);
-                targetMat.SetFloat(UseSlabMaskId, 1.0f);
-                // Permanent carved decal already shows dormant stone grooves; avoid double-darkening ahead of the wave
-                targetMat.SetFloat(UnlitGroovePreviewId, 0.0f);
-
-                _hasPermanentArenaSigil = true;
-                _permanentSigilCenterXZ = new Vector3(slabCenter.x, 0f, slabCenter.y);
-                _permanentSlabRadius = slabRadius;
-            }
-            else
-            {
-                targetMat.SetFloat(UseSlabMaskId, 0f);
-            }
-        }
-        else
-        {
-            targetMat.SetFloat(UseSlabMaskId, 0f);
-        }
-
-        return sharedRuneTex != null;
-    }
-
-    private Mesh CreateFloorQuadMesh()
-    {
-        Mesh mesh = new Mesh();
-        mesh.name = "ProceduralFloorRuneQuad";
-
-        Vector3[] vertices = new Vector3[4];
-        vertices[0] = new Vector3(-1f, 0f, -1f);
-        vertices[1] = new Vector3(-1f, 0f, 1f);
-        vertices[2] = new Vector3(1f, 0f, 1f);
-        vertices[3] = new Vector3(1f, 0f, -1f);
-
-        Vector3[] normals = new Vector3[4];
-        normals[0] = Vector3.up;
-        normals[1] = Vector3.up;
-        normals[2] = Vector3.up;
-        normals[3] = Vector3.up;
-
-        Vector2[] uvs = new Vector2[4];
-        uvs[0] = new Vector2(0f, 0f);
-        uvs[1] = new Vector2(0f, 1f);
-        uvs[2] = new Vector2(1f, 1f);
-        uvs[3] = new Vector2(1f, 0f);
-
-        int[] triangles = new int[6];
-        triangles[0] = 0;
-        triangles[1] = 1;
-        triangles[2] = 2;
-        triangles[3] = 0;
-        triangles[4] = 2;
-        triangles[5] = 3;
-
-        mesh.vertices = vertices;
-        mesh.normals = normals;
-        mesh.uv = uvs;
-        mesh.triangles = triangles;
-        mesh.RecalculateBounds();
-        return mesh;
     }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using UnityEngine;
 
 [RequireComponent(typeof(CharacterController))]
@@ -41,59 +40,25 @@ public class PlayerMotor : MonoBehaviour
     [SerializeField] private float knockbackAirDrag = 2f;
     [SerializeField] private Color staggerTintColor = Color.red;
 
-    private const float MovementThreshold = 0.01f;
-    private const float GroundedStickVelocity = -2f;
-
     private Resources _resources;
     private CharacterController _controller;
     private ReadInput _input;
     private PlayerStateMachine _stateMachine;
 
-    private Vector3 _airVelocity;
-    private Vector3 _knockbackVelocity;
-    private float _verticalVelocity;
-    private bool _isInRollIFrames;
-    private bool _isInRollRecovery;
-    private float _rollLeapProgress;
-    private float _rollRecoveryProgress;
-    private float _bufferedRollExpireTime;
+    private readonly PlayerLocomotionMotor _locomotionMotor = new PlayerLocomotionMotor();
+    private readonly PlayerRollController _rollController = new PlayerRollController();
+    private readonly PlayerKnockbackStaggerHelper _staggerHelper = new PlayerKnockbackStaggerHelper();
 
-    public bool IsInRollIFrames
-    {
-        get { return _isInRollIFrames; }
-    }
+    public bool IsInRollIFrames { get { return _rollController.IsInRollIFrames; } }
+    public bool IsInRollRecovery { get { return _rollController.IsInRollRecovery; } }
+    public float RollLeapProgress { get { return _rollController.RollLeapProgress; } }
+    public float RollRecoveryProgress { get { return _rollController.RollRecoveryProgress; } }
+    public float MoveSpeed { get { return moveSpeed; } }
+    public float SprintSpeed { get { return sprintSpeed; } }
 
-    public bool IsInRollRecovery
-    {
-        get { return _isInRollRecovery; }
-    }
-
-    public float RollLeapProgress
-    {
-        get { return _rollLeapProgress; }
-    }
-
-    public float RollRecoveryProgress
-    {
-        get { return _rollRecoveryProgress; }
-    }
-
-    public float MoveSpeed
-    {
-        get { return moveSpeed; }
-    }
-
-    public float SprintSpeed
-    {
-        get { return sprintSpeed; }
-    }
+    internal float VerticalVelocity { get { return _locomotionMotor.VerticalVelocity; } }
 
     public event Action OnRollSkidStarted;
-
-    private Renderer[] _visualRenderers;
-    private MaterialPropertyBlock _staggerPropertyBlock;
-    private int _baseColorPropertyId;
-    private int _legacyColorPropertyId;
 
     private void Awake()
     {
@@ -107,7 +72,7 @@ public class PlayerMotor : MonoBehaviour
             cameraTransform = Camera.main.transform;
         }
 
-        InitializeStaggerVisuals();
+        _staggerHelper.Initialize(visualModel);
     }
 
     private void OnEnable()
@@ -125,10 +90,10 @@ public class PlayerMotor : MonoBehaviour
         _resources.OnDied -= HandleDied;
         _resources.OnPoiseBroken -= HandlePoiseBroken;
 
-        _knockbackVelocity = Vector3.zero;
-        _bufferedRollExpireTime = 0f;
-        ResetRollStateAndVisualModel();
-        ClearStaggerVisual();
+        _staggerHelper.ResetKnockback();
+        _rollController.ClearBuffer();
+        _rollController.ResetStateAndVisualModel(visualModel);
+        _staggerHelper.ClearStaggerVisual();
     }
 
     private void Update()
@@ -138,61 +103,54 @@ public class PlayerMotor : MonoBehaviour
             return;
         }
 
-        HandleGravity();
+        float dt = Time.deltaTime;
+        _locomotionMotor.ApplyGravity(_controller, gravity, dt);
 
         if (_stateMachine.IsStaggered == true)
         {
-            HandleStaggerMovement();
+            _staggerHelper.StepStaggerMovement(
+                dt, _locomotionMotor.VerticalVelocity, knockbackGroundDrag, knockbackAirDrag, _controller
+            );
             return;
         }
 
-        if (TryConsumeBufferedRoll() == true)
+        if (TryConsumeBufferedRollNow() == true)
         {
             return;
         }
 
         if (_stateMachine.CurrentState == PlayerState.Airborne)
         {
-            HandleAirborneMovement();
+            _locomotionMotor.StepAirborneMovement(_controller, _stateMachine, dt);
             return;
         }
 
         if (_stateMachine.IsShooting == true)
         {
-            HandleShootingMovement();
+            _locomotionMotor.StepShootingMovement(
+                transform, cameraTransform, _controller, _input.MoveInput, shootMoveSpeed, rotationSpeed, dt
+            );
             return;
         }
+
         if (_stateMachine.IsHealing == true)
         {
-            HandleHealingMovement();
+            _locomotionMotor.StepHealingMovement(
+                transform, cameraTransform, _controller, _input.MoveInput, healMoveSpeed, rotationSpeed, dt
+            );
             return;
         }
 
         if (_stateMachine.CanMoveXZ == true)
         {
-            HandleGroundMovement();
+            _locomotionMotor.StepGroundMovement(
+                transform, cameraTransform, _controller, _input, _stateMachine, _resources,
+                moveSpeed, sprintSpeed, sprintStaminaCostPerSecond, rotationSpeed, dt
+            );
         }
         else if (_stateMachine.CurrentState == PlayerState.Attacking)
         {
-            HandleAttackAirborneGravity();
-        }
-    }
-
-    private void HandleAttackAirborneGravity()
-    {
-        if (_controller.isGrounded == true && _verticalVelocity <= 0f)
-        {
-            _airVelocity = Vector3.zero;
-            return;
-        }
-
-        Vector3 finalVelocity = _airVelocity;
-        finalVelocity.y = _verticalVelocity;
-        _controller.Move(finalVelocity * Time.deltaTime);
-
-        if (_controller.isGrounded == true && _verticalVelocity <= 0f)
-        {
-            _airVelocity = Vector3.zero;
+            _locomotionMotor.StepAttackAirborneGravity(_controller, dt);
         }
     }
 
@@ -208,31 +166,29 @@ public class PlayerMotor : MonoBehaviour
             return;
         }
 
-        Vector3 flatDirection = horizontalDirection;
-        flatDirection.y = 0f;
+        float verticalVelocity = _locomotionMotor.VerticalVelocity;
+        _staggerHelper.ApplyKnockback(horizontalDirection, horizontalForce, upwardForce, transform, ref verticalVelocity);
+        _locomotionMotor.VerticalVelocity = verticalVelocity;
+    }
 
-        if (flatDirection.sqrMagnitude < MovementThreshold)
+    internal void NotifyRollSkidStarted()
+    {
+        if (OnRollSkidStarted != null)
         {
-            flatDirection = -transform.forward;
-            flatDirection.y = 0f;
+            OnRollSkidStarted.Invoke();
+        }
+    }
+
+    internal bool TryConsumeBufferedRollNow()
+    {
+        bool canStart = _rollController.CanStartRoll(_stateMachine, _controller, _resources);
+        if (_rollController.TryConsumeBufferedRoll(canStart) == false)
+        {
+            return false;
         }
 
-        if (flatDirection.sqrMagnitude >= MovementThreshold)
-        {
-            flatDirection.Normalize();
-        }
-
-        if (horizontalForce < 0f)
-        {
-            horizontalForce = 0f;
-        }
-
-        _knockbackVelocity = flatDirection * horizontalForce;
-
-        if (upwardForce > 0f)
-        {
-            _verticalVelocity = upwardForce;
-        }
+        StartRollFromCurrentInput();
+        return true;
     }
 
     private void HandlePoiseBroken()
@@ -243,440 +199,57 @@ public class PlayerMotor : MonoBehaviour
         }
 
         StopAllCoroutines();
-        _airVelocity = Vector3.zero;
-        _bufferedRollExpireTime = 0f;
+        _locomotionMotor.ResetAirVelocity();
+        _rollController.ClearBuffer();
         _resources.IsInvulnerable = false;
-        ResetRollStateAndVisualModel();
+        _rollController.ResetStateAndVisualModel(visualModel);
 
         _stateMachine.SetState(PlayerState.Staggered);
-        ApplyStaggerVisual();
-        StartCoroutine(StaggerRoutine());
-    }
-
-    private IEnumerator StaggerRoutine()
-    {
-        float duration = staggerDuration;
-        if (duration < 0f)
-        {
-            duration = 0f;
-        }
-
-        float elapsed = 0f;
-        while (elapsed < duration)
-        {
-            elapsed = elapsed + Time.deltaTime;
-            yield return null;
-        }
-
-        ClearStaggerVisual();
-        _knockbackVelocity = Vector3.zero;
-        _resources.RestorePoise();
-        _stateMachine.EndStagger(_controller.isGrounded);
-    }
-
-    private void HandleStaggerMovement()
-    {
-        Vector3 finalVelocity = _knockbackVelocity;
-        finalVelocity.y = _verticalVelocity;
-
-        _controller.Move(finalVelocity * Time.deltaTime);
-
-        float drag;
-        bool isOnGround = _controller.isGrounded == true && _verticalVelocity <= 0f;
-        if (isOnGround == true)
-        {
-            drag = knockbackGroundDrag;
-        }
-        else
-        {
-            drag = knockbackAirDrag;
-        }
-
-        _knockbackVelocity = Vector3.MoveTowards(_knockbackVelocity, Vector3.zero, drag * Time.deltaTime);
-    }
-
-    private void InitializeStaggerVisuals()
-    {
-        _staggerPropertyBlock = new MaterialPropertyBlock();
-        _baseColorPropertyId = Shader.PropertyToID("_BaseColor");
-        _legacyColorPropertyId = Shader.PropertyToID("_Color");
-
-        if (visualModel != null)
-        {
-            _visualRenderers = visualModel.GetComponentsInChildren<Renderer>(true);
-        }
-        else
-        {
-            _visualRenderers = new Renderer[0];
-        }
-    }
-
-    private void ApplyStaggerVisual()
-    {
-        if (_visualRenderers == null || _staggerPropertyBlock == null)
-        {
-            return;
-        }
-
-        _staggerPropertyBlock.Clear();
-        _staggerPropertyBlock.SetColor(_baseColorPropertyId, staggerTintColor);
-        _staggerPropertyBlock.SetColor(_legacyColorPropertyId, staggerTintColor);
-
-        for (int i = 0; i < _visualRenderers.Length; i++)
-        {
-            Renderer currentRenderer = _visualRenderers[i];
-            if (currentRenderer != null)
-            {
-                currentRenderer.SetPropertyBlock(_staggerPropertyBlock);
-            }
-        }
-    }
-
-    private void ClearStaggerVisual()
-    {
-        if (_visualRenderers == null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < _visualRenderers.Length; i++)
-        {
-            Renderer currentRenderer = _visualRenderers[i];
-            if (currentRenderer != null)
-            {
-                currentRenderer.SetPropertyBlock(null);
-            }
-        }
+        _staggerHelper.ApplyStaggerVisual(staggerTintColor);
+        StartCoroutine(_staggerHelper.RunStaggerRoutine(staggerDuration, _resources, _stateMachine, _controller));
     }
 
     private void HandleDied()
     {
         StopAllCoroutines();
-        _airVelocity = Vector3.zero;
-        _knockbackVelocity = Vector3.zero;
-        _verticalVelocity = 0f;
-        _bufferedRollExpireTime = 0f;
+        _locomotionMotor.ResetAllVelocities();
+        _staggerHelper.ResetKnockback();
+        _rollController.ClearBuffer();
         _resources.IsInvulnerable = false;
-        ResetRollStateAndVisualModel();
-        ClearStaggerVisual();
-    }
-
-    private void HandleHealingMovement()
-    {
-        Vector3 moveDirection = GetCameraRelativeMoveDir();
-        bool isMoving = moveDirection.sqrMagnitude > MovementThreshold;
-
-        if (isMoving == true)
-        {
-            RotateTowardsDirection(moveDirection);
-        }
-
-        Vector3 finalVelocity = moveDirection * healMoveSpeed;
-        finalVelocity.y = _verticalVelocity;
-
-        _controller.Move(finalVelocity * Time.deltaTime);
-    }
-    private bool CanStartRoll()
-    {
-        if (_stateMachine.CanRoll == false)
-        {
-            return false;
-        }
-
-        if (_controller.isGrounded == false)
-        {
-            return false;
-        }
-
-        if (_resources.HasStamina() == false)
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    private bool CanStartJump()
-    {
-        if (_stateMachine.CanJump == false)
-        {
-            return false;
-        }
-
-        if (_controller.isGrounded == false)
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    private void HandleAirborneMovement()
-    {
-        Vector3 finalVelocity = _airVelocity;
-        finalVelocity.y = _verticalVelocity;
-
-        _controller.Move(finalVelocity * Time.deltaTime);
-
-        bool hasLanded = _controller.isGrounded == true && _verticalVelocity <= 0f;
-        if (hasLanded == true)
-        {
-            _airVelocity = Vector3.zero;
-            _stateMachine.SetState(PlayerState.Idle);
-        }
-    }
-
-    private void HandleShootingMovement()
-    {
-        Vector3 moveDirection = GetCameraRelativeMoveDir();
-
-        if (cameraTransform != null)
-        {
-            Vector3 cameraForward = cameraTransform.forward;
-            cameraForward.y = 0f;
-
-            if (cameraForward.sqrMagnitude > MovementThreshold)
-            {
-                RotateTowardsDirection(cameraForward);
-            }
-        }
-
-        Vector3 finalVelocity = moveDirection * shootMoveSpeed;
-        finalVelocity.y = _verticalVelocity;
-
-        _controller.Move(finalVelocity * Time.deltaTime);
-    }
-
-    private void HandleGroundMovement()
-    {
-        Vector3 moveDirection = GetCameraRelativeMoveDir();
-        bool isMoving = moveDirection.sqrMagnitude > MovementThreshold;
-        float activeSpeed = moveSpeed;
-
-        if (isMoving == true)
-        {
-            bool wantsSprint = _input.IsSprintHeld == true && _stateMachine.CanSprint(_resources.CurrentStamina) == true;
-            if (wantsSprint == true)
-            {
-                _stateMachine.SetState(PlayerState.Sprinting);
-                _resources.SpendStamina(sprintStaminaCostPerSecond * Time.deltaTime);
-                activeSpeed = sprintSpeed;
-            }
-            else
-            {
-                _stateMachine.SetState(PlayerState.Moving);
-            }
-
-            RotateTowardsDirection(moveDirection);
-        }
-        else
-        {
-            _stateMachine.SetState(PlayerState.Idle);
-        }
-
-        Vector3 finalVelocity = moveDirection * activeSpeed;
-        finalVelocity.y = _verticalVelocity;
-
-        _controller.Move(finalVelocity * Time.deltaTime);
-    }
-
-    private void HandleRoll()
-    {
-        if (CanStartRoll() == true)
-        {
-            _bufferedRollExpireTime = 0f;
-            StartRollFromCurrentInput();
-            return;
-        }
-
-        if (rollInputBufferDuration > 0f && _stateMachine.IsDead == false && _stateMachine.IsStaggered == false)
-        {
-            _bufferedRollExpireTime = Time.time + rollInputBufferDuration;
-        }
-    }
-
-    private bool TryConsumeBufferedRoll()
-    {
-        if (_bufferedRollExpireTime <= 0f)
-        {
-            return false;
-        }
-
-        if (Time.time > _bufferedRollExpireTime)
-        {
-            _bufferedRollExpireTime = 0f;
-            return false;
-        }
-
-        if (CanStartRoll() == false)
-        {
-            return false;
-        }
-
-        _bufferedRollExpireTime = 0f;
-        StartRollFromCurrentInput();
-        return true;
-    }
-
-    private void StartRollFromCurrentInput()
-    {
-        Vector3 rollDirection = GetCameraRelativeMoveDir();
-
-        // Roll forward if no movement keys are held
-        if (rollDirection.sqrMagnitude < MovementThreshold)
-        {
-            rollDirection = transform.forward;
-        }
-
-        rollDirection.Normalize();
-        transform.rotation = Quaternion.LookRotation(rollDirection);
-
-        StartCoroutine(RollRoutine(rollDirection));
-    }
-
-    private IEnumerator RollRoutine(Vector3 rollDirection)
-    {
-        _stateMachine.SetState(PlayerState.Rolling);
-        _resources.SpendStamina(rollStaminaCost);
-        _resources.IsInvulnerable = true;
-
-        float totalDuration = rollDuration;
-        if (totalDuration < 0.1f)
-        {
-            totalDuration = 0.1f;
-        }
-
-        float leapDuration = Mathf.Clamp(iFrameDuration, 0.05f, totalDuration);
-        float recoveryDuration = totalDuration - leapDuration;
-
-        // Phase 1: Front-loaded tucked leap (exact i-frame window)
-        _isInRollIFrames = true;
-        _isInRollRecovery = false;
-        _rollLeapProgress = 0f;
-        _rollRecoveryProgress = 0f;
-
-        float leapElapsed = 0f;
-        while (leapElapsed < leapDuration)
-        {
-            float dt = Time.deltaTime;
-            leapElapsed = leapElapsed + dt;
-            float leapT = Mathf.Clamp01(leapElapsed / leapDuration);
-            _rollLeapProgress = leapT;
-
-            float speedMultiplier = Mathf.Lerp(rollLeapStartMultiplier, rollLeapEndMultiplier, leapT);
-            Vector3 velocity = rollDirection * (rollSpeed * speedMultiplier);
-            velocity.y = _verticalVelocity;
-            _controller.Move(velocity * dt);
-
-            yield return null;
-        }
-
-        // Exact frame i-frames end: plant feet into grounded skid-recovery
-        _resources.IsInvulnerable = false;
-        _isInRollIFrames = false;
-        _rollLeapProgress = 1f;
-
-        // Phase 2: Grounded skid deceleration & stand-up recovery (vulnerable)
-        if (recoveryDuration > 0.001f)
-        {
-            _isInRollRecovery = true;
-            _rollRecoveryProgress = 0f;
-
-            if (OnRollSkidStarted != null)
-            {
-                OnRollSkidStarted.Invoke();
-            }
-
-            float recoveryElapsed = 0f;
-            while (recoveryElapsed < recoveryDuration)
-            {
-                float dt = Time.deltaTime;
-                recoveryElapsed = recoveryElapsed + dt;
-                float recT = Mathf.Clamp01(recoveryElapsed / recoveryDuration);
-                _rollRecoveryProgress = recT;
-
-                float decay = 1f - recT;
-                float speedMultiplier = rollRecoveryStartMultiplier * decay * (1f - (0.20f * recT));
-                Vector3 velocity = rollDirection * (rollSpeed * speedMultiplier);
-                velocity.y = _verticalVelocity;
-                _controller.Move(velocity * dt);
-
-                yield return null;
-            }
-        }
-
-        ResetRollStateAndVisualModel();
-        _stateMachine.SetState(PlayerState.Idle);
-        TryConsumeBufferedRoll();
-    }
-
-    private void ResetRollStateAndVisualModel()
-    {
-        _isInRollIFrames = false;
-        _isInRollRecovery = false;
-        _rollLeapProgress = 0f;
-        _rollRecoveryProgress = 0f;
-
-        if (visualModel != null)
-        {
-            visualModel.localPosition = Vector3.zero;
-            visualModel.localRotation = Quaternion.identity;
-            visualModel.localScale = Vector3.one;
-        }
-    }
-
-    private void HandleGravity()
-    {
-        // Small downward push keeps CharacterController.isGrounded reliably snapped to the floor
-        if (_controller.isGrounded == true && _verticalVelocity < 0f)
-        {
-            _verticalVelocity = GroundedStickVelocity;
-        }
-
-        _verticalVelocity += gravity * Time.deltaTime;
+        _rollController.ResetStateAndVisualModel(visualModel);
+        _staggerHelper.ClearStaggerVisual();
     }
 
     private void HandleJump()
     {
-        if (CanStartJump() == false)
-        {
-            return;
-        }
-
-        Vector3 moveDirection = GetCameraRelativeMoveDir();
-        _airVelocity = moveDirection * horizontalJumpForce;
-
-        // Standard physics formula (v = sqrt(-2 * g * h)) to reach exact jumpHeight
-        _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
-
-        _stateMachine.SetState(PlayerState.Airborne);
+        _locomotionMotor.TryJump(
+            _stateMachine, _controller, cameraTransform, _input.MoveInput,
+            horizontalJumpForce, jumpHeight, gravity
+        );
     }
 
-    private void RotateTowardsDirection(Vector3 direction)
+    private void HandleRoll()
     {
-        Quaternion targetRotation = Quaternion.LookRotation(direction);
-        float turnStep = rotationSpeed * Time.deltaTime;
-        transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, turnStep);
+        bool canStart = _rollController.CanStartRoll(_stateMachine, _controller, _resources);
+        if (_rollController.HandleRollInput(canStart, rollInputBufferDuration, _stateMachine) == true)
+        {
+            StartRollFromCurrentInput();
+        }
     }
 
-    private Vector3 GetCameraRelativeMoveDir()
+    private void StartRollFromCurrentInput()
     {
-        if (cameraTransform == null)
-        {
-            return Vector3.zero;
-        }
+        Vector3 moveDir = _locomotionMotor.GetCameraRelativeMoveDir(cameraTransform, _input.MoveInput);
+        Vector3 rollDirection = _rollController.ResolveRollDirection(moveDir, transform.forward);
+        transform.rotation = Quaternion.LookRotation(rollDirection);
 
-        Vector2 moveInput = _input.MoveInput;
+        PlayerRollConfig config = new PlayerRollConfig(
+            rollSpeed, rollDuration, iFrameDuration, rollStaminaCost,
+            rollLeapStartMultiplier, rollLeapEndMultiplier, rollRecoveryStartMultiplier
+        );
 
-        Vector3 cameraForward = cameraTransform.forward;
-        Vector3 cameraRight = cameraTransform.right;
-        cameraForward.y = 0f;
-        cameraRight.y = 0f;
-
-        Vector3 forwardMovement = cameraForward.normalized * moveInput.y;
-        Vector3 rightMovement = cameraRight.normalized * moveInput.x;
-        Vector3 combinedDirection = forwardMovement + rightMovement;
-
-        return Vector3.ClampMagnitude(combinedDirection, 1f);
+        StartCoroutine(_rollController.RunRollRoutine(
+            this, rollDirection, _stateMachine, _resources, _controller, visualModel, config
+        ));
     }
 }
