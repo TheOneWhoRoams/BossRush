@@ -1,9 +1,12 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 public static class GameSettingsService
 {
     public const float DefaultMasterVolume = 0.65f;
+    public const float DefaultSfxVolume = 1.00f;
+    public const float DefaultAmbienceVolume = 0.75f;
     public const float MinMouseSensitivity = 0.05f;
     public const float MaxMouseSensitivity = 0.40f;
     public const float DefaultMouseSensitivity = 0.15f;
@@ -11,12 +14,22 @@ public static class GameSettingsService
     public const bool DefaultVSyncEnabled = true;
 
     private const string KeyMasterVolume = "BossRush_MasterVolume";
+    private const string KeySfxVolume = "BossRush_SfxVolume";
+    private const string KeyAmbienceVolume = "BossRush_AmbienceVolume";
     private const string KeyMouseSensitivity = "BossRush_MouseSensitivity";
     private const string KeyVSync = "BossRush_VSync";
     private const string KeyDisplayMode = "BossRush_DisplayMode";
     private const string KeyResolutionWidth = "BossRush_ResWidth";
     private const string KeyResolutionHeight = "BossRush_ResHeight";
     private const string KeyHasCustomDisplay = "BossRush_HasCustomDisplay";
+
+    public static event Action OnAudioVolumesChanged;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticEvents()
+    {
+        OnAudioVolumesChanged = null;
+    }
 
     public static float GetMasterVolume()
     {
@@ -30,6 +43,43 @@ public static class GameSettingsService
         PlayerPrefs.SetFloat(KeyMasterVolume, clamped);
         PlayerPrefs.Save();
         AudioListener.volume = clamped;
+        NotifyAudioVolumesChanged();
+    }
+
+    public static float GetSfxVolume()
+    {
+        float value = PlayerPrefs.GetFloat(KeySfxVolume, DefaultSfxVolume);
+        return Mathf.Clamp01(value);
+    }
+
+    public static void SetSfxVolume(float volume)
+    {
+        float clamped = Mathf.Clamp01(volume);
+        PlayerPrefs.SetFloat(KeySfxVolume, clamped);
+        PlayerPrefs.Save();
+        NotifyAudioVolumesChanged();
+    }
+
+    public static float GetAmbienceVolume()
+    {
+        float value = PlayerPrefs.GetFloat(KeyAmbienceVolume, DefaultAmbienceVolume);
+        return Mathf.Clamp01(value);
+    }
+
+    public static void SetAmbienceVolume(float volume)
+    {
+        float clamped = Mathf.Clamp01(volume);
+        PlayerPrefs.SetFloat(KeyAmbienceVolume, clamped);
+        PlayerPrefs.Save();
+        NotifyAudioVolumesChanged();
+    }
+
+    private static void NotifyAudioVolumesChanged()
+    {
+        if (OnAudioVolumesChanged != null)
+        {
+            OnAudioVolumesChanged.Invoke();
+        }
     }
 
     public static float GetMouseSensitivity()
@@ -47,7 +97,7 @@ public static class GameSettingsService
         CameraHandler targetCamera = activeCamera;
         if (targetCamera == null)
         {
-            targetCamera = Object.FindAnyObjectByType<CameraHandler>();
+            targetCamera = UnityEngine.Object.FindAnyObjectByType<CameraHandler>();
         }
         if (targetCamera != null)
         {
@@ -209,6 +259,7 @@ public static class GameSettingsService
     public static void ApplyAllSavedSettings(CameraHandler activeCamera)
     {
         AudioListener.volume = GetMasterVolume();
+        NotifyAudioVolumesChanged();
 
         int vSyncCount = 0;
         if (GetVSyncEnabled() == true)
@@ -240,6 +291,8 @@ public static class GameSettingsService
     public static void ResetToDefaults(CameraHandler activeCamera)
     {
         SetMasterVolume(DefaultMasterVolume);
+        SetSfxVolume(DefaultSfxVolume);
+        SetAmbienceVolume(DefaultAmbienceVolume);
         SetMouseSensitivity(DefaultMouseSensitivity, activeCamera);
         SetVSyncEnabled(DefaultVSyncEnabled);
 

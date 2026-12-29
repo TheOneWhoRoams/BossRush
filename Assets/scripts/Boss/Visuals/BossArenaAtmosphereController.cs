@@ -44,11 +44,17 @@ public class BossArenaAtmosphereController : MonoBehaviour
     private float _bloomFlareDuration = 0.95f;
 
     private readonly BossArenaAtmosphereVisuals _visuals = new BossArenaAtmosphereVisuals();
+    private readonly ArenaAmbiencePlayer _ambiencePlayer = new ArenaAmbiencePlayer();
     private BossArenaSigilBreather _sigilBreather;
 
     public float EclipseProgress
     {
         get { return _eclipseProgress; }
+    }
+
+    public ArenaAmbiencePlayer AmbiencePlayer
+    {
+        get { return _ambiencePlayer; }
     }
 
     private void Awake()
@@ -68,6 +74,7 @@ public class BossArenaAtmosphereController : MonoBehaviour
             _sigilBreather = new BossArenaSigilBreather();
         }
         _sigilBreather.Initialize(permanentSigilRenderer);
+        _ambiencePlayer.Initialize(transform);
 
         ApplyEclipseState(true);
         TickArenaSurfacePulses(0f);
@@ -90,6 +97,7 @@ public class BossArenaAtmosphereController : MonoBehaviour
         {
             _sigilBreather.ApplyRuntimeMaterial();
         }
+        _ambiencePlayer.SetActive(true);
 
         ApplyEclipseState(true);
     }
@@ -108,12 +116,14 @@ public class BossArenaAtmosphereController : MonoBehaviour
         {
             _sigilBreather.RestoreOriginalMaterial();
         }
+        _ambiencePlayer.SetActive(false);
 
         _visuals.RestoreInitialEnvironment(directionalLight);
     }
 
     private void OnDestroy()
     {
+        _ambiencePlayer.Dispose();
         _visuals.RestoreInitialEnvironment(directionalLight);
         _visuals.RestoreAndDestroyMaterials();
 
@@ -145,6 +155,7 @@ public class BossArenaAtmosphereController : MonoBehaviour
         }
 
         TickArenaSurfacePulses(dt);
+        _ambiencePlayer.Tick(_eclipseProgress);
     }
 
     public void TriggerBloomWallFlare(float duration)

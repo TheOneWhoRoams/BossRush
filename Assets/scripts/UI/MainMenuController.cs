@@ -92,10 +92,12 @@ public class MainMenuController : MonoBehaviour
     {
         if (string.IsNullOrEmpty(playSceneName) == true)
         {
+            UiAudioService.PlayError();
             SetStatusMessage("Play scene name is not configured.");
             return;
         }
 
+        UiAudioService.PlayConfirm();
         BossSession existingSession = BossSession.Instance;
         if (existingSession != null)
         {
@@ -109,10 +111,12 @@ public class MainMenuController : MonoBehaviour
     {
         if (string.IsNullOrEmpty(playSceneName) == true)
         {
+            UiAudioService.PlayError();
             SetStatusMessage("Play scene name is not configured.");
             return;
         }
 
+        UiAudioService.PlayConfirm();
         BossSession session = BossSession.GetOrCreate();
         session.SetTutorialMode(true);
         SceneManager.LoadScene(playSceneName);
@@ -122,10 +126,12 @@ public class MainMenuController : MonoBehaviour
     {
         if (string.IsNullOrEmpty(createSceneName) == true)
         {
+            UiAudioService.PlayError();
             SetStatusMessage("Create scene name is not configured.");
             return;
         }
 
+        UiAudioService.PlayClick();
         BossSession existingSession = BossSession.Instance;
         if (existingSession != null)
         {
@@ -137,6 +143,7 @@ public class MainMenuController : MonoBehaviour
 
     public void HandleLoadClicked()
     {
+        UiAudioService.PlayClick();
         if (_loadModal != null)
         {
             _loadModal.Open();
@@ -145,6 +152,7 @@ public class MainMenuController : MonoBehaviour
 
     public void HandleSettingsClicked()
     {
+        UiAudioService.PlayClick();
         if (_settingsModal != null)
         {
             _settingsModal.Open();
@@ -186,6 +194,7 @@ public class MainMenuController : MonoBehaviour
 
     private void HandleRefreshListClicked()
     {
+        UiAudioService.PlayClick();
         if (_loadModal != null)
         {
             _loadModal.PopulateSavedFilesList();
@@ -195,6 +204,7 @@ public class MainMenuController : MonoBehaviour
 
     private void HandleOpenFolderClicked()
     {
+        UiAudioService.PlayClick();
         string folderPath = _storage.GetBlueprintsDirectory();
         if (Directory.Exists(folderPath) == false)
         {
@@ -222,12 +232,15 @@ public class MainMenuController : MonoBehaviour
         bool parsed = _storage.TryFromJson(clipboardText, out parsedBlueprint, out errorMessage);
         if (parsed == false)
         {
+            UiAudioService.PlayError();
             if (_loadModal != null)
             {
                 _loadModal.SetStatus("Clipboard error: " + errorMessage);
             }
             return;
         }
+
+        UiAudioService.PlaySave();
 
         string displayName = parsedBlueprint.blueprintName;
         if (string.IsNullOrWhiteSpace(displayName) == true)
@@ -249,6 +262,7 @@ public class MainMenuController : MonoBehaviour
 
     private void HandleUseDefaultClicked()
     {
+        UiAudioService.PlayClick();
         BossSession existingSession = BossSession.Instance;
         if (existingSession != null)
         {
@@ -271,6 +285,7 @@ public class MainMenuController : MonoBehaviour
         bool loaded = _storage.TryLoadFromFile(fileName, out loadedBlueprint, out errorMessage);
         if (loaded == false)
         {
+            UiAudioService.PlayError();
             if (_loadModal != null)
             {
                 _loadModal.SetStatus(errorMessage);
@@ -278,6 +293,7 @@ public class MainMenuController : MonoBehaviour
             return;
         }
 
+        UiAudioService.PlaySave();
         BossSession session = BossSession.GetOrCreate();
         session.SetActiveBlueprint(loadedBlueprint, fileName);
 
@@ -297,12 +313,15 @@ public class MainMenuController : MonoBehaviour
         bool loaded = _storage.TryLoadFromFile(fileName, out loadedBlueprint, out errorMessage);
         if (loaded == false)
         {
+            UiAudioService.PlayError();
             if (_loadModal != null)
             {
                 _loadModal.SetStatus(errorMessage);
             }
             return;
         }
+
+        UiAudioService.PlayConfirm();
 
         BossSession session = BossSession.GetOrCreate();
         session.SetActiveBlueprint(loadedBlueprint, fileName);

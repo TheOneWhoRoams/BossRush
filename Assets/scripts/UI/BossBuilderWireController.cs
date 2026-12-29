@@ -242,6 +242,7 @@ public class BossBuilderWireController
         NotifyCompileAndRefresh();
         if (removed > 0)
         {
+            UiAudioService.PlayClick();
             SetStatus("Disconnected " + BossBuilderSettingsHandler.FormatCount(removed, "wire", "wires") + " from pin.");
         }
     }
@@ -257,12 +258,14 @@ public class BossBuilderWireController
     {
         if (pinA.RulePhase != pinB.RulePhase)
         {
+            UiAudioService.PlayError();
             SetStatus("Connect blocks inside the same phase (Phase 1 or Phase 2).");
             return;
         }
 
         if (ArePinsCompatible(pinA, pinB) == false)
         {
+            UiAudioService.PlayError();
             SetStatus("Incompatible pins: connect THEN to IF, or WITH to ATTACK.");
             return;
         }
@@ -302,6 +305,7 @@ public class BossBuilderWireController
         blueprint.graphLinks.Add(newLink);
 
         NotifyCompileAndRefresh();
+        UiAudioService.PlayWireSnap();
         if (outputPin.LinkKind == BossGraphLinkKind.ConditionToAction)
         {
             SetStatus("Connected Condition to Action. Your English boss rule is now active!");

@@ -208,6 +208,7 @@ public class BossBuilderUnsavedModal
 
     private void HandleSaveAndLeavePressed()
     {
+        UiAudioService.PlayConfirm();
         Close();
         if (_onSaveAndLeave != null)
         {
@@ -217,6 +218,7 @@ public class BossBuilderUnsavedModal
 
     private void HandleDiscardPressed()
     {
+        UiAudioService.PlayError();
         Close();
         if (_onDiscard != null)
         {
@@ -226,6 +228,7 @@ public class BossBuilderUnsavedModal
 
     private void HandleCancelPressed()
     {
+        UiAudioService.PlayClick();
         Close();
     }
 }

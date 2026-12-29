@@ -252,6 +252,7 @@ public class BossBuilderSettingsHandler
         bool saved = _storage.TrySaveToFile(blueprint, out savedPath, out errorMessage);
         if (saved == true)
         {
+            UiAudioService.PlaySave();
             string savedFileName = Path.GetFileName(savedPath);
             BossSession session = BossSession.GetOrCreate();
             session.SetActiveBlueprint(blueprint, savedFileName);
@@ -266,6 +267,7 @@ public class BossBuilderSettingsHandler
             return true;
         }
 
+        UiAudioService.PlayError();
         SetStatus("Save failed: " + errorMessage);
         return false;
     }
@@ -274,6 +276,7 @@ public class BossBuilderSettingsHandler
     {
         BossBlueprintData blueprint = _session.WorkingBlueprint;
         GUIUtility.systemCopyBuffer = _storage.ToJson(blueprint);
+        UiAudioService.PlayConfirm();
         SetStatus("Copied boss code (" + FormatCount(blueprint.rules.Count, "active rule", "active rules") + ") to the clipboard.");
     }
 
@@ -282,6 +285,7 @@ public class BossBuilderSettingsHandler
         BossBlueprintData blueprint = _session.WorkingBlueprint;
         if (blueprint == null || blueprint.enrageHealthRatio <= 0.001f)
         {
+            UiAudioService.PlayError();
             SetStatus("Choose an Enrage health threshold first to copy Phase 1 blocks into Phase 2.");
             return false;
         }
@@ -289,11 +293,13 @@ public class BossBuilderSettingsHandler
         int phase1Count = _session.CountBlocksInPhase(BossRulePhase.Always);
         if (phase1Count == 0)
         {
+            UiAudioService.PlayError();
             SetStatus("Insert at least one Phase 1 (blue) block before copying to Phase 2.");
             return false;
         }
 
         _session.MirrorPhase1ToPhase2();
+        UiAudioService.PlayConfirm();
         SetStatus("Copied " + FormatCount(phase1Count, "block", "blocks") + " and their links from Phase 1 to Phase 2.");
         return true;
     }

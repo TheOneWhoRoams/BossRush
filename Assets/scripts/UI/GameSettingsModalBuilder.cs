@@ -7,6 +7,10 @@ public class GameSettingsModalRefs
     public RectTransform CardRect;
     public UnityEngine.UI.Slider VolumeSlider;
     public UnityEngine.UI.Text VolumeValueText;
+    public UnityEngine.UI.Slider SfxVolumeSlider;
+    public UnityEngine.UI.Text SfxVolumeValueText;
+    public UnityEngine.UI.Slider AmbienceVolumeSlider;
+    public UnityEngine.UI.Text AmbienceVolumeValueText;
     public UnityEngine.UI.Slider SensitivitySlider;
     public UnityEngine.UI.Text SensitivityValueText;
     public UnityEngine.UI.Dropdown ResolutionDropdown;
@@ -68,6 +72,28 @@ public static class GameSettingsModalBuilder
             1f,
             out refs.VolumeSlider,
             out refs.VolumeValueText
+        );
+
+        BuildSliderRow(
+            refs.CardRect,
+            ui,
+            "SfxVolumeRow",
+            "SFX Volume",
+            0f,
+            1f,
+            out refs.SfxVolumeSlider,
+            out refs.SfxVolumeValueText
+        );
+
+        BuildSliderRow(
+            refs.CardRect,
+            ui,
+            "AmbienceVolumeRow",
+            "Ambience Volume",
+            0f,
+            1f,
+            out refs.AmbienceVolumeSlider,
+            out refs.AmbienceVolumeValueText
         );
 
         BuildSliderRow(

@@ -144,6 +144,7 @@ public class BossBuilderController : MonoBehaviour
 
     public void HandleBackClicked()
     {
+        UiAudioService.PlayClick();
         _wireController.CancelActiveWireConnection("");
         if (_settingsHandler != null && _settingsHandler.HasUnsavedChanges() == true && _unsavedModal != null)
         {
@@ -155,6 +156,7 @@ public class BossBuilderController : MonoBehaviour
 
     public void HandleInsertButtonClicked()
     {
+        UiAudioService.PlayClick();
         if (_layout != null && _layout.TooltipOverlay != null) { _layout.TooltipOverlay.Hide(); }
         _wireController.CancelActiveWireConnection("");
         if (_contextMenu == null || _layout == null || _layout.AddNodeButton == null) { return; }
@@ -267,6 +269,7 @@ public class BossBuilderController : MonoBehaviour
     {
         _session.InsertBlock(phase, blockType, localPos);
         CompileAndRefreshGraph();
+        UiAudioService.PlayClick();
         string article = "a ";
         if (blockType == BossGraphBlockType.Action) { article = "an "; }
         SetStatus("Inserted " + article + blockType.ToString() + " block. Drag or click pins to connect blocks into a complete English rule.");
@@ -276,6 +279,7 @@ public class BossBuilderController : MonoBehaviour
     {
         _session.InsertFightStartTrigger(localPos);
         CompileAndRefreshGraph();
+        UiAudioService.PlayClick();
         SetStatus("Inserted an On Fight Start trigger. Connect THEN to an Action block to pick the boss's opening attack.");
     }
 
@@ -283,6 +287,7 @@ public class BossBuilderController : MonoBehaviour
     {
         _session.InsertEnrageTrigger(localPos);
         CompileAndRefreshGraph();
+        UiAudioService.PlayClick();
         SetStatus("Inserted an On Enrage trigger. Connect THEN to an Action block to pick the boss's Phase 2 opening attack.");
     }
 
@@ -290,6 +295,7 @@ public class BossBuilderController : MonoBehaviour
     {
         _session.TidyPhaseLayout(phase);
         CompileAndRefreshGraph();
+        UiAudioService.PlayClick();
         SetStatus("Tidied the workspace layout.");
     }
 
@@ -298,6 +304,7 @@ public class BossBuilderController : MonoBehaviour
         if (_session.DuplicateBlock(blockId) == true)
         {
             CompileAndRefreshGraph();
+            UiAudioService.PlayClick();
             SetStatus("Duplicated block.");
         }
     }
@@ -324,6 +331,7 @@ public class BossBuilderController : MonoBehaviour
         _session.WorkingBlueprint.graphBlocks.Remove(view.BlockData);
         _session.DestroyBlockView(view);
         CompileAndRefreshGraph();
+        UiAudioService.PlayClick();
         SetStatus("Deleted block.");
     }
 

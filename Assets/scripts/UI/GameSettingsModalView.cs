@@ -28,6 +28,16 @@ public class GameSettingsModalView
         get { if (_refs == null) { return null; } return _refs.VolumeSlider; }
     }
 
+    public UnityEngine.UI.Slider SfxVolumeSlider
+    {
+        get { if (_refs == null) { return null; } return _refs.SfxVolumeSlider; }
+    }
+
+    public UnityEngine.UI.Slider AmbienceVolumeSlider
+    {
+        get { if (_refs == null) { return null; } return _refs.AmbienceVolumeSlider; }
+    }
+
     public UnityEngine.UI.Slider SensitivitySlider
     {
         get { if (_refs == null) { return null; } return _refs.SensitivitySlider; }
@@ -116,7 +126,15 @@ public class GameSettingsModalView
 
         float volume = GameSettingsService.GetMasterVolume();
         if (_refs.VolumeSlider != null) { _refs.VolumeSlider.SetValueWithoutNotify(volume); }
-        UpdateVolumeText(volume);
+        UpdatePercentText(_refs.VolumeValueText, volume);
+
+        float sfxVolume = GameSettingsService.GetSfxVolume();
+        if (_refs.SfxVolumeSlider != null) { _refs.SfxVolumeSlider.SetValueWithoutNotify(sfxVolume); }
+        UpdatePercentText(_refs.SfxVolumeValueText, sfxVolume);
+
+        float ambienceVolume = GameSettingsService.GetAmbienceVolume();
+        if (_refs.AmbienceVolumeSlider != null) { _refs.AmbienceVolumeSlider.SetValueWithoutNotify(ambienceVolume); }
+        UpdatePercentText(_refs.AmbienceVolumeValueText, ambienceVolume);
 
         float sensitivity = GameSettingsService.GetMouseSensitivity();
         if (_refs.SensitivitySlider != null) { _refs.SensitivitySlider.SetValueWithoutNotify(sensitivity); }
@@ -156,20 +174,38 @@ public class GameSettingsModalView
         if (_refs == null) { return; }
 
         if (_refs.VolumeSlider != null) { _refs.VolumeSlider.onValueChanged.AddListener(HandleVolumeChanged); }
+        if (_refs.SfxVolumeSlider != null) { _refs.SfxVolumeSlider.onValueChanged.AddListener(HandleSfxVolumeChanged); }
+        if (_refs.AmbienceVolumeSlider != null) { _refs.AmbienceVolumeSlider.onValueChanged.AddListener(HandleAmbienceVolumeChanged); }
         if (_refs.SensitivitySlider != null) { _refs.SensitivitySlider.onValueChanged.AddListener(HandleSensitivityChanged); }
         if (_refs.ResolutionDropdown != null) { _refs.ResolutionDropdown.onValueChanged.AddListener(HandleResolutionChanged); }
         if (_refs.DisplayModeDropdown != null) { _refs.DisplayModeDropdown.onValueChanged.AddListener(HandleDisplayModeChanged); }
         if (_refs.VSyncButton != null) { _refs.VSyncButton.onClick.AddListener(HandleVSyncClicked); }
         if (_refs.ResetButton != null) { _refs.ResetButton.onClick.AddListener(HandleResetClicked); }
-        if (_refs.CloseButton != null) { _refs.CloseButton.onClick.AddListener(Close); }
+        if (_refs.CloseButton != null) { _refs.CloseButton.onClick.AddListener(HandleCloseClicked); }
     }
 
     private void HandleVolumeChanged(float newValue)
     {
         if (_isSuppressingCallbacks == true) { return; }
         GameSettingsService.SetMasterVolume(newValue);
-        UpdateVolumeText(newValue);
+        UpdatePercentText(_refs.VolumeValueText, newValue);
         SetStatus("Master Volume set to " + Mathf.RoundToInt(newValue * 100f).ToString() + "%.");
+    }
+
+    private void HandleSfxVolumeChanged(float newValue)
+    {
+        if (_isSuppressingCallbacks == true) { return; }
+        GameSettingsService.SetSfxVolume(newValue);
+        UpdatePercentText(_refs.SfxVolumeValueText, newValue);
+        SetStatus("SFX Volume set to " + Mathf.RoundToInt(newValue * 100f).ToString() + "%.");
+    }
+
+    private void HandleAmbienceVolumeChanged(float newValue)
+    {
+        if (_isSuppressingCallbacks == true) { return; }
+        GameSettingsService.SetAmbienceVolume(newValue);
+        UpdatePercentText(_refs.AmbienceVolumeValueText, newValue);
+        SetStatus("Ambience Volume set to " + Mathf.RoundToInt(newValue * 100f).ToString() + "%.");
     }
 
     private void HandleSensitivityChanged(float newValue)
@@ -201,6 +237,7 @@ public class GameSettingsModalView
         Vector2Int selected = _resolutions[resIdx];
         int modeIdx = Mathf.Clamp(_refs.DisplayModeDropdown.value, 0, 2);
         GameSettingsService.ApplyDisplaySettings(selected.x, selected.y, modeIdx);
+        UiAudioService.PlayClick();
         SetStatus("Display updated: " + selected.x.ToString() + " x " + selected.y.ToString() + ".");
     }
 
@@ -209,6 +246,7 @@ public class GameSettingsModalView
         _vSyncEnabled = _vSyncEnabled == false;
         GameSettingsService.SetVSyncEnabled(_vSyncEnabled);
         RefreshVSyncButtonVisual();
+        UiAudioService.PlayClick();
         if (_vSyncEnabled == true) { SetStatus("VSync enabled."); }
         else { SetStatus("VSync disabled."); }
     }
@@ -217,14 +255,21 @@ public class GameSettingsModalView
     {
         GameSettingsService.ResetToDefaults(_cameraHandler);
         RefreshControlsFromSaved();
+        UiAudioService.PlayConfirm();
         SetStatus("Restored default settings.");
     }
 
-    private void UpdateVolumeText(float volume)
+    private void HandleCloseClicked()
     {
-        if (_refs != null && _refs.VolumeValueText != null)
+        UiAudioService.PlayClick();
+        Close();
+    }
+
+    private void UpdatePercentText(UnityEngine.UI.Text targetText, float volume)
+    {
+        if (targetText != null)
         {
-            _refs.VolumeValueText.text = Mathf.RoundToInt(Mathf.Clamp01(volume) * 100f).ToString() + "%";
+            targetText.text = Mathf.RoundToInt(Mathf.Clamp01(volume) * 100f).ToString() + "%";
         }
     }
 

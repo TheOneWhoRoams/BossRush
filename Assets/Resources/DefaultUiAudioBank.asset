@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ffa02b5909e47e248b8ae58cf6241ed7, type: 3}
+  m_Name: DefaultUiAudioBank
+  m_EditorClassIdentifier: Assembly-CSharp::UiAudioBank
+  clickClip: {fileID: 8300000, guid: df0af147f21bdd246a010b849abbc1dc, type: 3}
+  clickVolume: 0.55
+  confirmClip: {fileID: 8300000, guid: b3a24844e0542474fafcf718e2c07695, type: 3}
+  confirmVolume: 0.62
+  wireSnapClip: {fileID: 8300000, guid: b3a24844e0542474fafcf718e2c07695, type: 3}
+  wireSnapVolume: 0.56
+  errorClip: {fileID: 8300000, guid: b4503e00133f2484c928f9af65551a3e, type: 3}
+  errorVolume: 0.58
+  saveChimeClip: {fileID: 8300000, guid: 176a443b5a53e9d44b5070033b9dcd22, type: 3}
+  saveChimeVolume: 0.66
+  caveAmbienceClip: {fileID: 8300000, guid: ecda33dd0f84ab24b88329234b228504, type: 3}
+  caveAmbienceVolume: 0.3
+  eclipseAmbienceClip: {fileID: 8300000, guid: c52997eac1cd12d449ef4bad1c5ecff8, type: 3}
+  eclipseAmbienceVolume: 0.4
+  pausedAmbienceMultiplier: 0.38

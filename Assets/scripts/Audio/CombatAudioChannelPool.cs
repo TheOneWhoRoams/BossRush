@@ -11,6 +11,8 @@ public class CombatAudioChannelPool
 
     private AudioSource _playerLoopSource;
     private AudioSource _bossLoopSource;
+    private float _playerLoopBaseVolume;
+    private float _bossLoopBaseVolume;
     private bool _playerLoopPausedByMenu;
     private bool _bossLoopPausedByMenu;
 
@@ -94,9 +96,31 @@ public class CombatAudioChannelPool
             source.spatialBlend = 0.0f;
         }
 
-        float finalVolume = Mathf.Clamp(slot.Volume * volumeScale * categoryVolume * masterVolume, 0f, 1.5f);
-        source.volume = finalVolume;
+        float baseVolume = Mathf.Clamp(slot.Volume * volumeScale * categoryVolume * masterVolume, 0f, 1.5f);
+        if (source == _playerLoopSource)
+        {
+            _playerLoopBaseVolume = baseVolume;
+        }
+        else if (source == _bossLoopSource)
+        {
+            _bossLoopBaseVolume = baseVolume;
+        }
+
+        source.volume = Mathf.Clamp(baseVolume * GameSettingsService.GetSfxVolume(), 0f, 1.5f);
         source.pitch = slot.PickRandomPitch();
+    }
+
+    public void RefreshLiveLoopVolumes()
+    {
+        float sfxScale = GameSettingsService.GetSfxVolume();
+        if (_playerLoopSource != null)
+        {
+            _playerLoopSource.volume = Mathf.Clamp(_playerLoopBaseVolume * sfxScale, 0f, 1.5f);
+        }
+        if (_bossLoopSource != null)
+        {
+            _bossLoopSource.volume = Mathf.Clamp(_bossLoopBaseVolume * sfxScale, 0f, 1.5f);
+        }
     }
 
     public void SetCombatAudioPaused(

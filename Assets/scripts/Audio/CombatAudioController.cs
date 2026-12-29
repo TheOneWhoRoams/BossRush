@@ -62,9 +62,21 @@ public class CombatAudioController : MonoBehaviour
         InitializeAudioSystem();
     }
 
+    private void OnEnable()
+    {
+        GameSettingsService.OnAudioVolumesChanged += HandleAudioVolumesChanged;
+        _channelPool.RefreshLiveLoopVolumes();
+    }
+
     private void OnDisable()
     {
+        GameSettingsService.OnAudioVolumesChanged -= HandleAudioVolumesChanged;
         StopAllCombatLoops();
+    }
+
+    private void HandleAudioVolumesChanged()
+    {
+        _channelPool.RefreshLiveLoopVolumes();
     }
 
     public void SetAudioBank(CombatAudioBank bank)

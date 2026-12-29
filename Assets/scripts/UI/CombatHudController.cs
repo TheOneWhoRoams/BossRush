@@ -238,11 +238,11 @@ public class CombatHudController : MonoBehaviour
         }
     }
 
-    public void HandleResumeClicked() { SetPauseOpen(false); }
-    public void HandleRetryClicked() { if (_overlayController != null) { _overlayController.ReloadCurrentEncounter(); } }
-    public void HandleEditBossClicked() { if (_overlayController != null) { _overlayController.NavigateToBuilder(builderSceneName); } }
-    public void HandleSettingsClicked() { if (_settingsModal != null) { _settingsModal.Open(); } }
-    public void HandleMainMenuClicked() { if (_overlayController != null) { _overlayController.NavigateToMainMenu(mainMenuSceneName); } }
+    public void HandleResumeClicked() { UiAudioService.PlayClick(); SetPauseOpen(false); }
+    public void HandleRetryClicked() { UiAudioService.PlayConfirm(); if (_overlayController != null) { _overlayController.ReloadCurrentEncounter(); } }
+    public void HandleEditBossClicked() { UiAudioService.PlayClick(); if (_overlayController != null) { _overlayController.NavigateToBuilder(builderSceneName); } }
+    public void HandleSettingsClicked() { UiAudioService.PlayClick(); if (_settingsModal != null) { _settingsModal.Open(); } }
+    public void HandleMainMenuClicked() { UiAudioService.PlayClick(); if (_overlayController != null) { _overlayController.NavigateToMainMenu(mainMenuSceneName); } }
 
     private void BeginTutorialMode()
     {
