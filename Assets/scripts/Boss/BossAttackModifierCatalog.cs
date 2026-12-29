@@ -50,8 +50,8 @@ public class BossAttackModifierDefinition
 
 public class BossAttackModifierCatalog
 {
-    private const string BaseModifierLabel = "None (Base)";
-    private const string BaseModifierHint = "Standard attack behavior";
+    private const string BaseModifierLabel = "None (Standard)";
+    private const string BaseModifierHint = "Uses the standard attack behavior.";
 
     private readonly List<BossAttackModifierDefinition> _definitions;
 
@@ -184,28 +184,28 @@ public class BossAttackModifierCatalog
     private void RegisterAllModifiers()
     {
         // Vine Lash Combo
-        Register(BossCommandType.VineLashCombo, BossAttackModifier.VineLash_TrunkSpin90, "90 deg Trunk Spin (+6)", 6, "Replaces slam with a 360 deg sideways spin");
-        Register(BossCommandType.VineLashCombo, BossAttackModifier.VineLash_TruncatedMixUp, "Truncated Mix-Up (+2)", 2, "Stops after Lash 2 with fast recovery");
-        Register(BossCommandType.VineLashCombo, BossAttackModifier.VineLash_StandaloneSlam, "Standalone Slam (-4)", -4, "Skips lashes; fires delayed slam directly");
+        Register(BossCommandType.VineLashCombo, BossAttackModifier.VineLash_TrunkSpin90, "Sideways Trunk Spin (+6)", 6, "Replaces the final slam with a full-circle sideways spin.");
+        Register(BossCommandType.VineLashCombo, BossAttackModifier.VineLash_TruncatedMixUp, "Shortened Combo (+2)", 2, "Stops after the second lash and recovers quickly.");
+        Register(BossCommandType.VineLashCombo, BossAttackModifier.VineLash_StandaloneSlam, "Direct Slam (-4)", -4, "Skips the vine lashes and uses a delayed slam directly.");
 
         // Root Sweep
-        Register(BossCommandType.RootSweep, BossAttackModifier.RootSweep_EchoingStrike, "Echoing Strike (+8)", 8, "Fires a delayed 2nd sweep along same path");
-        Register(BossCommandType.RootSweep, BossAttackModifier.RootSweep_HighSweep, "High Sweep (+6)", 6, "Ground roots + twin Core anti-air beams (cannot jump; must roll)");
+        Register(BossCommandType.RootSweep, BossAttackModifier.RootSweep_EchoingStrike, "Echoing Strike (+8)", 8, "Sends a delayed second sweep along the same path.");
+        Register(BossCommandType.RootSweep, BossAttackModifier.RootSweep_HighSweep, "High Sweep (+6)", 6, "Adds twin energy beams above the roots so the player must dodge.");
 
         // Focus Lens
-        Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_ChargeMixUp, "Charge Mix-Up (+5)", 5, "Delayed charge hold to punish early rolls");
-        Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_BurstFire, "Burst Fire (+10)", 10, "Custom multi-shot cadence (e.g. quick -> delayed)");
-        Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_ChasingBeam, "Chasing Beam (+10)", 10, "Mid/Far: sweeping beam with fixed turn rate");
+        Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_ChargeMixUp, "Delayed Shot (+5)", 5, "Holds the charge longer to catch early dodges.");
+        Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_BurstFire, "Multi-Shot Burst (+10)", 10, "Fires several shots in a custom rhythm to disrupt dodging.");
+        Register(BossCommandType.FocusLens, BossAttackModifier.FocusLens_ChasingBeam, "Chasing Beam (+10)", 10, "At medium or far range, sweeps a steady tracking beam across the arena.");
 
         // Bloom
-        Register(BossCommandType.Bloom, BossAttackModifier.Bloom_Staggered, "Staggered Bloom (+4)", 4, "Flowers bloom sequentially one-by-one");
-        Register(BossCommandType.Bloom, BossAttackModifier.Bloom_PursuitOrb, "Pursuit Orb (+9)", 9, "Spawns one large timed chaser orb");
-        Register(BossCommandType.Bloom, BossAttackModifier.Bloom_Minefield, "Bloom Minefield (+6)", 6, "Flowers arm in place as proximity mines");
+        Register(BossCommandType.Bloom, BossAttackModifier.Bloom_Staggered, "Staggered Bloom (+4)", 4, "Blooms flowers one after another instead of all at once.");
+        Register(BossCommandType.Bloom, BossAttackModifier.Bloom_PursuitOrb, "Pursuit Orb (+9)", 9, "Creates one large glowing orb that chases the player.");
+        Register(BossCommandType.Bloom, BossAttackModifier.Bloom_Minefield, "Minefield (+6)", 6, "Leaves flowers armed in place as proximity mines.");
 
         // Glyph Rupture
-        Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_Aftershock, "Aftershock (+8)", 8, "Fires a 2nd inner pulse before outer bloom");
-        Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_InvertedSequence, "Inverted Sequence (+7)", 7, "Outer bloom triggers first, then inner blast");
-        Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_CompactRepel, "Compact Repel (-4)", -4, "Smaller fast pushback; disables outer bloom");
+        Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_Aftershock, "Aftershock (+8)", 8, "Triggers a second inner pulse before the outer blast.");
+        Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_InvertedSequence, "Reversed Order (+7)", 7, "Triggers the outer blast first, followed by the inner blast.");
+        Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_CompactRepel, "Close Pushback (-4)", -4, "Creates a smaller, faster pushback and removes the outer blast.");
     }
 
     private void Register(

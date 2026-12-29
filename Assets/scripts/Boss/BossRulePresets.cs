@@ -112,8 +112,8 @@ public class BossRulePresets
     public BossRulePresets()
     {
         _conditionLabels = new List<string>();
-        _conditionLabels.Add("Player is Near");
-        _conditionLabels.Add("Player is Far");
+        _conditionLabels.Add("Player is Within");
+        _conditionLabels.Add("Player is Beyond");
 
         _commandLabels = new List<string>();
         _commandLabels.Add("Shockwave");
@@ -124,9 +124,9 @@ public class BossRulePresets
         _commandLabels.Add("Glyph Rupture");
 
         _rangeLabels = new List<string>();
-        _rangeLabels.Add("Close");
-        _rangeLabels.Add("Mid");
-        _rangeLabels.Add("Far");
+        _rangeLabels.Add("Close Range");
+        _rangeLabels.Add("Medium Range");
+        _rangeLabels.Add("Far Range");
         _rangeValues = new float[] { 6f, 12f, 18f };
 
         _windupLabels = new List<string>();
@@ -163,9 +163,9 @@ public class BossRulePresets
 
         _enrageThresholdLabels = new List<string>();
         _enrageThresholdLabels.Add("Off (No Enrage)");
-        _enrageThresholdLabels.Add("25% HP");
-        _enrageThresholdLabels.Add("50% HP");
-        _enrageThresholdLabels.Add("75% HP");
+        _enrageThresholdLabels.Add("At 25% Health");
+        _enrageThresholdLabels.Add("At 50% Health");
+        _enrageThresholdLabels.Add("At 75% Health");
         _enrageThresholdValues = new float[] { 0f, 0.25f, 0.50f, 0.75f };
         // Diminishing-returns budget curve: Off=120 flat, 50%=(100/150) balanced sweet spot, 75%=(100/130), 25%=(100/190)
         _baseThreatBudgetCaps = new int[] { 120, 100, 100, 100 };
@@ -173,21 +173,21 @@ public class BossRulePresets
 
         _enrageModifierLabels = new List<string>();
         _enrageModifierLabels.Add("None (+0)");
-        _enrageModifierLabels.Add("Fast Cooldowns (+12)");
-        _enrageModifierLabels.Add("Fast Windups (+16)");
+        _enrageModifierLabels.Add("Faster Cooldowns (+12)");
+        _enrageModifierLabels.Add("Faster Wind-Ups (+16)");
         _enrageModifierLabels.Add("Relentless (+26)");
         _enrageModifierBaseCosts = new int[] { 0, 12, 16, 26 };
 
         _healPunishLabels = new List<string>();
-        _healPunishLabels.Add("Off (+0)");
-        _healPunishLabels.Add("Neutral (+8)");
+        _healPunishLabels.Add("Ignore (+0)");
+        _healPunishLabels.Add("When Idle (+8)");
         _healPunishLabels.Add("Strict (+15)");
         _healPunishThreatCosts = new int[] { 0, 8, 15 };
 
         _paceLabels = new List<string>();
-        _paceLabels.Add("Slow (+15 Cap)");
+        _paceLabels.Add("Slow (+15 Budget)");
         _paceLabels.Add("Normal (+0)");
-        _paceLabels.Add("Fast (-15 Cap)");
+        _paceLabels.Add("Fast (-15 Budget)");
         _paceModes = new BossPaceMode[] { BossPaceMode.Deliberate, BossPaceMode.Normal, BossPaceMode.Aggressive };
         _paceBudgetDeltas = new int[] { 15, 0, -15 };
 

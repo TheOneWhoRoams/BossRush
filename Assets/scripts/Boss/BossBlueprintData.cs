@@ -102,7 +102,7 @@ public class BossRuleData
 [Serializable]
 public class BossBlueprintData
 {
-    public string blueprintName = "Default_Boss_Blueprint";
+    public string blueprintName = "My Boss";
     public int maxThreatBudget = 100;
     public int maxEnrageThreatBudget = 150;
     public float enrageHealthRatio = 0.5f;

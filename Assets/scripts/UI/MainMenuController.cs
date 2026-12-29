@@ -131,7 +131,7 @@ public class MainMenuController : MonoBehaviour
         if (_loadModal != null)
         {
             _loadModal.PopulateSavedFilesList();
-            _loadModal.SetStatus("Refreshed blueprint list.");
+            _loadModal.SetStatus("Refreshed the saved boss list.");
         }
     }
 
@@ -171,9 +171,9 @@ public class MainMenuController : MonoBehaviour
         string displayName = parsedBlueprint.blueprintName;
         if (string.IsNullOrWhiteSpace(displayName) == true)
         {
-            displayName = "Clipboard_JSON";
+            displayName = "Shared Boss";
         }
-        displayName = displayName + " (Clipboard)";
+        displayName = displayName + " (From Clipboard)";
 
         BossSession session = BossSession.GetOrCreate();
         session.SetActiveBlueprint(parsedBlueprint, displayName);
@@ -183,7 +183,7 @@ public class MainMenuController : MonoBehaviour
         {
             _loadModal.Close();
         }
-        SetStatusMessage("Loaded " + displayName + " (" + parsedBlueprint.rules.Count.ToString() + " rule(s)).");
+        SetStatusMessage("Loaded " + displayName + " (" + FormatRuleCount(parsedBlueprint.rules.Count) + ").");
     }
 
     private void HandleUseDefaultClicked()
@@ -199,7 +199,7 @@ public class MainMenuController : MonoBehaviour
         {
             _loadModal.Close();
         }
-        SetStatusMessage("Reverted to default boss ruleset.");
+        SetStatusMessage("Switched back to the default boss.");
     }
 
     private void HandleFileLoadSelected(string fileName)
@@ -225,7 +225,7 @@ public class MainMenuController : MonoBehaviour
         {
             _loadModal.Close();
         }
-        SetStatusMessage("Loaded " + fileName + " (" + loadedBlueprint.rules.Count.ToString() + " rule(s)).");
+        SetStatusMessage("Loaded " + fileName + " (" + FormatRuleCount(loadedBlueprint.rules.Count) + ").");
     }
 
     private void HandleFileEditSelected(string fileName)
@@ -279,7 +279,7 @@ public class MainMenuController : MonoBehaviour
         }
         else
         {
-            _loadedRulesetText.text = "Loaded: Default (Tree_VerticalSlice)";
+            _loadedRulesetText.text = "Loaded: Default (Corrupted Tree)";
             _loadedRulesetText.color = new Color(0.68f, 0.74f, 0.84f, 1f);
 
             if (_loadedRulesetBackground != null)
@@ -295,6 +295,16 @@ public class MainMenuController : MonoBehaviour
         {
             _statusText.text = message;
         }
+    }
+
+    private string FormatRuleCount(int count)
+    {
+        if (count == 1)
+        {
+            return "1 rule";
+        }
+
+        return count.ToString() + " rules";
     }
 
     private void BuildMenuCanvas()
@@ -448,7 +458,7 @@ public class MainMenuController : MonoBehaviour
 
         _loadedRulesetText = textObject.AddComponent<UnityEngine.UI.Text>();
         _loadedRulesetText.font = _ui.UiFont;
-        _loadedRulesetText.text = "Loaded: Default (Tree_VerticalSlice)";
+        _loadedRulesetText.text = "Loaded: Default (Corrupted Tree)";
         _loadedRulesetText.fontSize = 15;
         _loadedRulesetText.fontStyle = FontStyle.Bold;
         _loadedRulesetText.alignment = TextAnchor.MiddleCenter;

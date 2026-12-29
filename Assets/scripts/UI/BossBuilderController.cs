@@ -13,7 +13,7 @@ public class BossBuilderController : MonoBehaviour
     [SerializeField] private string mainMenuSceneName = "MainMenu";
 
     [Header("Defaults")]
-    [SerializeField] private string defaultBlueprintName = "myBoss";
+    [SerializeField] private string defaultBlueprintName = "My Boss";
     [SerializeField] private int defaultMaxThreatBudget = 100;
 
     private BossRulePresets _presets;
@@ -72,7 +72,7 @@ public class BossBuilderController : MonoBehaviour
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame == true)
             {
                 SetPlacementMode(false);
-                SetStatus("Node placement cancelled.");
+                SetStatus("Rule placement cancelled.");
             }
         }
     }
@@ -120,16 +120,16 @@ public class BossBuilderController : MonoBehaviour
         {
             if (_workingBlueprint.enrageHealthRatio > 0.001f)
             {
-                SetStatus("Click on the Blue (Phase 1) or Red (Phase 2) workspace to place a rule node (Esc to cancel).");
+                SetStatus("Click the blue (Phase 1) or red (Phase 2) workspace to place a rule, or press Escape to cancel.");
             }
             else
             {
-                SetStatus("Click anywhere on the blueprint to place a new rule node (press Esc to cancel).");
+                SetStatus("Click anywhere on the workspace to place a new rule, or press Escape to cancel.");
             }
         }
         else
         {
-            SetStatus("Node placement cancelled.");
+            SetStatus("Rule placement cancelled.");
         }
     }
 
@@ -139,7 +139,7 @@ public class BossBuilderController : MonoBehaviour
 
         if (_workingBlueprint == null || _workingBlueprint.enrageHealthRatio <= 0.001f)
         {
-            SetStatus("Enable an Enrage HP threshold first to mirror Phase 1 rules into Phase 2.");
+            SetStatus("Choose an Enrage health threshold first to copy Phase 1 rules into Phase 2.");
             return;
         }
 
@@ -157,7 +157,7 @@ public class BossBuilderController : MonoBehaviour
 
         if (baseRules.Count == 0)
         {
-            SetStatus("Add at least one Phase 1 (blue) rule before mirroring to Phase 2.");
+            SetStatus("Add at least one Phase 1 (blue) rule before copying to Phase 2.");
             return;
         }
 
@@ -171,7 +171,7 @@ public class BossBuilderController : MonoBehaviour
 
         SyncPriorityOrder();
         UpdateThreatSummary();
-        SetStatus("Mirrored " + baseRules.Count.ToString() + " Phase 1 rule(s) to Phase 2 (Enraged).");
+        SetStatus("Copied " + FormatRuleCount(baseRules.Count) + " from Phase 1 to Phase 2 (Enraged).");
     }
 
     public void HandleSaveClicked()
@@ -191,7 +191,7 @@ public class BossBuilderController : MonoBehaviour
             BossSession session = BossSession.GetOrCreate();
             session.SetActiveBlueprint(_workingBlueprint, savedFileName);
 
-            SetStatus("Saved & loaded " + savedFileName + " (" + _workingBlueprint.rules.Count.ToString() + " rule(s)) in " + _storage.GetBlueprintsDirectory());
+            SetStatus("Saved and loaded " + savedFileName + " (" + FormatRuleCount(_workingBlueprint.rules.Count) + ") in " + _storage.GetBlueprintsDirectory());
         }
         else
         {
@@ -208,7 +208,7 @@ public class BossBuilderController : MonoBehaviour
 
         string jsonText = _storage.ToJson(_workingBlueprint);
         GUIUtility.systemCopyBuffer = jsonText;
-        SetStatus("Copied blueprint JSON (" + _workingBlueprint.rules.Count.ToString() + " rule(s)) to clipboard.");
+        SetStatus("Copied boss code (" + FormatRuleCount(_workingBlueprint.rules.Count) + ") to the clipboard.");
     }
 
     private void BindLayoutEvents()
@@ -307,15 +307,15 @@ public class BossBuilderController : MonoBehaviour
         int cost = _workingBlueprint.healPunishThreatCost;
         if (_workingBlueprint.healPunishMode == BossHealPunishMode.Off)
         {
-            SetStatus("Heal Punish OFF (+0 Base threat): boss ignores player flask heals.");
+            SetStatus("Healing response set to Ignore (+0 Phase 1 threat): the boss ignores player healing.");
         }
         else if (_workingBlueprint.healPunishMode == BossHealPunishMode.PunishInNeutral)
         {
-            SetStatus("Heal Punish NEUTRAL (+" + cost.ToString() + " Base threat): punishes careless heals in neutral.");
+            SetStatus("Healing response set to When Idle (+" + cost.ToString() + " Phase 1 threat): interrupts healing when the boss is idle.");
         }
         else
         {
-            SetStatus("Heal Punish STRICT (+" + cost.ToString() + " Base threat): punishes neutral heals and late recovery.");
+            SetStatus("Healing response set to Strict (+" + cost.ToString() + " Phase 1 threat): aggressively interrupts player healing.");
         }
     }
 
@@ -327,15 +327,15 @@ public class BossBuilderController : MonoBehaviour
         int delta = _presets.GetPaceBudgetDelta(_workingBlueprint.paceMode);
         if (_workingBlueprint.paceMode == BossPaceMode.Deliberate)
         {
-            SetStatus("Pace SLOW (+" + delta.ToString() + " Threat Cap): longer pauses between attacks (1.45x) — frees budget for stronger moves.");
+            SetStatus("Pace set to Slow (+" + delta.ToString() + " threat budget): longer pauses between attacks give more room for stronger rules.");
         }
         else if (_workingBlueprint.paceMode == BossPaceMode.Aggressive)
         {
-            SetStatus("Pace FAST (" + delta.ToString() + " Threat Cap): tighter pauses between attacks (0.65x) — costs threat budget.");
+            SetStatus("Pace set to Fast (" + delta.ToString() + " threat budget): shorter pauses between attacks cost threat budget.");
         }
         else
         {
-            SetStatus("Pace NORMAL (+0): standard balanced neutral pauses between attacks (1.0x).");
+            SetStatus("Pace set to Normal (+0): balanced pauses between attacks.");
         }
     }
 
@@ -375,15 +375,15 @@ public class BossBuilderController : MonoBehaviour
 
         if (enrageEnabled == false)
         {
-            SetStatus("Enrage OFF: single moveset with " + baseCap.ToString() + " Base threat cap (Phase 2 cards kept hidden).");
+            SetStatus("Enrage disabled: single moveset with a threat budget of " + baseCap.ToString() + " (Phase 2 rules are hidden).");
             return;
         }
 
         int thresholdPct = Mathf.RoundToInt(_workingBlueprint.enrageHealthRatio * 100f);
         int modCost = _workingBlueprint.enrageThreatCost;
         SetStatus(
-            "Enrage at " + thresholdPct.ToString() + "% HP — Caps: Base " + baseCap.ToString()
-            + " / Enrage " + enrageCap.ToString() + " (Mod: +" + modCost.ToString() + " Enrage threat)."
+            "Enrage at " + thresholdPct.ToString() + "% health. Budgets: Phase 1 " + baseCap.ToString()
+            + ", Phase 2 " + enrageCap.ToString() + " (Bonus: +" + modCost.ToString() + " Phase 2 threat)."
         );
     }
 
@@ -421,13 +421,13 @@ public class BossBuilderController : MonoBehaviour
         SyncPriorityOrder();
         UpdateThreatSummary();
 
-        string sideName = "Phase 1 (Base)";
+        string sideName = "Phase 1";
         if (targetPhase == BossRulePhase.EnragedOnly)
         {
             sideName = "Phase 2 (Enraged)";
         }
 
-        SetStatus("Placed " + sideName + " rule node. Drag nodes top-to-bottom to set priority.");
+        SetStatus("Placed a " + sideName + " rule. Drag rules from top to bottom to set priority.");
     }
 
     private void HandleNodeRuleChanged(BlueprintNodeView nodeView)
@@ -450,7 +450,7 @@ public class BossBuilderController : MonoBehaviour
         DestroyNodeView(nodeView);
         SyncPriorityOrder();
         UpdateThreatSummary();
-        SetStatus("Deleted node (" + _nodeViews.Count.ToString() + " remaining).");
+        SetStatus("Deleted rule (" + FormatRuleCount(_nodeViews.Count) + " remaining).");
     }
 
     private void DestroyNodeView(BlueprintNodeView nodeView)
@@ -654,7 +654,7 @@ public class BossBuilderController : MonoBehaviour
             string basePrefix = "Threat: ";
             if (enrageEnabled == true)
             {
-                basePrefix = "Base: ";
+                basePrefix = "Phase 1: ";
             }
 
             _layout.BaseThreatText.text = basePrefix + baseThreat.ToString() + " / " + baseCap.ToString();
@@ -665,7 +665,7 @@ public class BossBuilderController : MonoBehaviour
         {
             int enrageThreat = _workingBlueprint.CalculateEnrageTotalThreatCost();
             int enrageCap = _workingBlueprint.maxEnrageThreatBudget;
-            _layout.EnrageThreatText.text = "Enrage: " + enrageThreat.ToString() + " / " + enrageCap.ToString();
+            _layout.EnrageThreatText.text = "Phase 2: " + enrageThreat.ToString() + " / " + enrageCap.ToString();
             _layout.EnrageThreatText.color = ResolveMeterColor(enrageThreat, enrageCap, new Color(0.98f, 0.56f, 0.66f, 1f));
         }
     }
@@ -706,7 +706,7 @@ public class BossBuilderController : MonoBehaviour
 
             if (_layout.AddNodeButtonLabel != null)
             {
-                _layout.AddNodeButtonLabel.text = "Placing Node...";
+                _layout.AddNodeButtonLabel.text = "Placing Rule...";
             }
         }
         else
@@ -724,7 +724,7 @@ public class BossBuilderController : MonoBehaviour
 
             if (_layout.AddNodeButtonLabel != null)
             {
-                _layout.AddNodeButtonLabel.text = "+ Add Node";
+                _layout.AddNodeButtonLabel.text = "+ Add Rule";
             }
         }
     }
@@ -743,6 +743,16 @@ public class BossBuilderController : MonoBehaviour
         {
             _layout.StatusText.text = message;
         }
+    }
+
+    private string FormatRuleCount(int count)
+    {
+        if (count == 1)
+        {
+            return "1 rule";
+        }
+
+        return count.ToString() + " rules";
     }
 
     private BossBlueprintData CreateEmptyBlueprint()
@@ -767,7 +777,7 @@ public class BossBuilderController : MonoBehaviour
         if (session == null)
         {
             SyncToolbarDropdownsFromBlueprint();
-            SetStatus("Click '+ Add Node' then click Phase 1 (blue) or Phase 2 (red) to place rules, or 'Mirror P1 -> P2'.");
+            SetStatus("Click '+ Add Rule', then click Phase 1 (blue) or Phase 2 (red) to place a rule, or click 'Copy Phase 1 to 2'.");
             return;
         }
 
@@ -775,7 +785,7 @@ public class BossBuilderController : MonoBehaviour
         if (pendingBlueprint == null)
         {
             SyncToolbarDropdownsFromBlueprint();
-            SetStatus("Click '+ Add Node' then click Phase 1 (blue) or Phase 2 (red) to place rules, or 'Mirror P1 -> P2'.");
+            SetStatus("Click '+ Add Rule', then click Phase 1 (blue) or Phase 2 (red) to place a rule, or click 'Copy Phase 1 to 2'.");
             return;
         }
 
@@ -809,7 +819,7 @@ public class BossBuilderController : MonoBehaviour
         }
 
         SyncPriorityOrder();
-        SetStatus("Editing " + _workingBlueprint.blueprintName + " (" + _nodeViews.Count.ToString() + " rule(s) restored).");
+        SetStatus("Editing " + _workingBlueprint.blueprintName + " (" + FormatRuleCount(_nodeViews.Count) + " loaded).");
     }
 
     private void SyncToolbarDropdownsFromBlueprint()

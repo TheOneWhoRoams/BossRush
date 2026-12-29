@@ -104,7 +104,7 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
     {
         if (_priorityBadgeText != null)
         {
-            _priorityBadgeText.text = "#" + rankNumber.ToString();
+            _priorityBadgeText.text = "Priority " + rankNumber.ToString();
         }
     }
 
@@ -290,7 +290,7 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         {
             headerColor = new Color(0.36f, 0.12f, 0.18f, 1f);
             badgeColor = new Color(1.0f, 0.48f, 0.58f, 1f);
-            headerTitle = "ENRAGED RULE  (Drag to move)";
+            headerTitle = "PHASE 2 ENRAGED RULE  (Drag to move)";
         }
 
         GameObject headerObject = _ui.CreateHorizontalRow("HeaderRow", parent, HeaderHeight, 8f, headerColor);
@@ -299,10 +299,10 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
 
         _priorityBadgeText = _ui.CreateWidthLabel(
             "PriorityBadge",
-            "#1",
+            "Priority 1",
             headerObject.transform,
-            34f,
-            15,
+            78f,
+            14,
             FontStyle.Bold,
             badgeColor,
             TextAnchor.MiddleLeft
@@ -353,7 +353,7 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
     {
         GameObject rowObject = _ui.CreateHorizontalRow("TuningRow", parent, DropdownRowHeight, 6f, Color.clear);
 
-        _windupDropdown = CreateLabeledDropdown("WindupField", "WINDUP", rowObject.transform, _presets.WindupLabels, _presets.GetWindupIndex(_ruleData.windupDuration), 1f);
+        _windupDropdown = CreateLabeledDropdown("WindupField", "WIND-UP", rowObject.transform, _presets.WindupLabels, _presets.GetWindupIndex(_ruleData.windupDuration), 1f);
         _windupDropdown.onValueChanged.AddListener(HandleWindupChanged);
 
         _damageDropdown = CreateLabeledDropdown("DamageField", "DAMAGE", rowObject.transform, _presets.DamageLabels, _presets.GetDamageIndex(_ruleData.damage), 1f);
@@ -371,7 +371,7 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         GameObject rowObject = _ui.CreateHorizontalRow("ModifierRow", parent, ModifierRowHeight, 8f, Color.clear);
 
         List<string> initialLabels = new List<string>();
-        initialLabels.Add("None (Base)");
+        initialLabels.Add("None (Standard)");
 
         _modifierDropdown = CreateLabeledDropdown("ModifierField", "MODIFIER", rowObject.transform, initialLabels, 0, 1.05f);
         _modifierDropdown.onValueChanged.AddListener(HandleModifierChanged);
@@ -404,7 +404,7 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
 
         _modifierHintText = _ui.CreateHeightLabel(
             "ModifierHintText",
-            "Standard attack behavior",
+            "Uses the standard attack behavior.",
             hintContainer.transform,
             12,
             FontStyle.Italic,
@@ -421,15 +421,15 @@ public class BlueprintNodeView : MonoBehaviour, IPointerDownHandler, IBeginDragH
         _burstCadenceRowObject = _ui.CreateHorizontalRow("BurstCadenceRow", parent, ModifierRowHeight, 8f, Color.clear);
 
         List<string> shot2Labels = new List<string>();
-        shot2Labels.Add("Quick (0.58s)");
-        shot2Labels.Add("Medium (0.85s)");
-        shot2Labels.Add("Delayed (1.18s)");
+        shot2Labels.Add("Quick (0.58 seconds)");
+        shot2Labels.Add("Medium (0.85 seconds)");
+        shot2Labels.Add("Delayed (1.18 seconds)");
 
         List<string> shot3Labels = new List<string>();
-        shot3Labels.Add("None (2-Shot)");
-        shot3Labels.Add("Quick (0.58s)");
-        shot3Labels.Add("Medium (0.85s)");
-        shot3Labels.Add("Delayed (1.18s)");
+        shot3Labels.Add("None (Two Shots Only)");
+        shot3Labels.Add("Quick (0.58 seconds)");
+        shot3Labels.Add("Medium (0.85 seconds)");
+        shot3Labels.Add("Delayed (1.18 seconds)");
 
         _burstShot2Dropdown = CreateLabeledDropdown("BurstShot2Field", "SHOT 2 DELAY", _burstCadenceRowObject.transform, shot2Labels, 0, 1f);
         _burstShot2Dropdown.onValueChanged.AddListener(HandleBurstCadenceChanged);

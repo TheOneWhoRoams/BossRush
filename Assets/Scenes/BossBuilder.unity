@@ -301,7 +301,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BossBuilderController
   mainMenuSceneName: MainMenu
-  defaultBlueprintName: myBoss
+  defaultBlueprintName: My Boss
   defaultMaxThreatBudget: 100
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

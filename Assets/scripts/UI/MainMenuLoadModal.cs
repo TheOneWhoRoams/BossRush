@@ -105,7 +105,7 @@ public class MainMenuLoadModal
 
         _overlayObject.SetActive(true);
         PopulateSavedFilesList();
-        SetStatus("Select a .bossrush file to load, or click Edit to open it in the builder.");
+        SetStatus("Choose a saved boss file to load, or click Edit to open it in the Boss Builder.");
     }
 
     public void Close()
@@ -138,7 +138,7 @@ public class MainMenuLoadModal
         {
             _emptyListMessageObject = _ui.CreateHeightLabel(
                 "EmptyListLabel",
-                "No .bossrush files found yet.\nCreate one in Boss Builder or copy files into Documents/BossRush.",
+                "No saved boss files found yet.\nCreate one in the Boss Builder or copy files into Documents/BossRush.",
                 _fileListContentRect,
                 15,
                 FontStyle.Italic,
@@ -308,9 +308,9 @@ public class MainMenuLoadModal
 
         UnityEngine.UI.Button pasteJsonButton = CreateCompactButton(
             "PasteJsonButton",
-            "Paste JSON",
+            "Paste Boss Code",
             footerRow.transform,
-            125f,
+            142f,
             new Color(0.18f, 0.34f, 0.52f, 1f),
             new Color(0.24f, 0.46f, 0.68f, 1f)
         );
@@ -318,9 +318,9 @@ public class MainMenuLoadModal
 
         UnityEngine.UI.Button useDefaultButton = CreateCompactButton(
             "UseDefaultButton",
-            "Use Default",
+            "Use Default Boss",
             footerRow.transform,
-            125f,
+            142f,
             new Color(0.22f, 0.24f, 0.30f, 1f),
             new Color(0.32f, 0.35f, 0.43f, 1f)
         );

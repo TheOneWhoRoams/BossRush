@@ -486,7 +486,7 @@ public class CombatHudLayout
             "FlaskKeyHint",
             _flaskContainerRect,
             ui.UiFont,
-            "[TAB]",
+            "[Tab]",
             CombatHudTheme.CaptionFontSize,
             FontStyle.Bold,
             CombatHudTheme.SecondaryText,
@@ -645,14 +645,14 @@ public class CombatHudLayout
         pillRect.anchorMax = new Vector2(1f, 0f);
         pillRect.pivot = new Vector2(1f, 0f);
         pillRect.anchoredPosition = new Vector2(-20f, 8f);
-        pillRect.sizeDelta = new Vector2(236f, 22f);
+        pillRect.sizeDelta = new Vector2(148f, 22f);
         AddOutlineBorder(pillRect.gameObject, CombatHudTheme.FrameBorder, 1f);
 
         UnityEngine.UI.Text hintText = CreateShadowedLabel(
             "ControlsHintText",
             pillRect,
             ui.UiFont,
-            "[ESC] Menu   |   [F1] Debug UI",
+            "[Escape] Pause",
             CombatHudTheme.CaptionFontSize,
             FontStyle.Bold,
             CombatHudTheme.SubtleHintText,

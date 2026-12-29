@@ -39,7 +39,7 @@ public class BossBlueprintStorage
 
         if (string.IsNullOrWhiteSpace(json) == true)
         {
-            errorMessage = "JSON text is empty.";
+            errorMessage = "The clipboard is empty.";
             return false;
         }
 
@@ -48,7 +48,7 @@ public class BossBlueprintStorage
             BossBlueprintData parsed = JsonUtility.FromJson<BossBlueprintData>(json);
             if (parsed == null)
             {
-                errorMessage = "Could not parse blueprint JSON.";
+                errorMessage = "Could not read the boss code.";
                 return false;
             }
 
@@ -62,7 +62,7 @@ public class BossBlueprintStorage
         }
         catch (Exception ex)
         {
-            errorMessage = "Invalid JSON: " + ex.Message;
+            errorMessage = "Invalid boss code: " + ex.Message;
             return false;
         }
     }
@@ -74,7 +74,7 @@ public class BossBlueprintStorage
 
         if (blueprint == null)
         {
-            errorMessage = "Blueprint is null.";
+            errorMessage = "No boss blueprint to save.";
             return false;
         }
 
