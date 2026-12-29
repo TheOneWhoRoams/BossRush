@@ -15,11 +15,10 @@ public class MainMenuController : MonoBehaviour
     private MainMenuViewRefs _viewRefs;
     private MainMenuLoadModal _loadModal;
     private GameSettingsModalView _settingsModal;
+    private MainMenuCreditsModal _creditsModal;
 
-    public GameSettingsModalView SettingsModal
-    {
-        get { return _settingsModal; }
-    }
+    public GameSettingsModalView SettingsModal { get { return _settingsModal; } }
+    public MainMenuCreditsModal CreditsModal { get { return _creditsModal; } }
 
     private void Awake()
     {
@@ -49,15 +48,9 @@ public class MainMenuController : MonoBehaviour
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame == true)
         {
-            if (_settingsModal != null && _settingsModal.IsOpen == true)
-            {
-                _settingsModal.Close();
-                return;
-            }
-            if (_loadModal != null && _loadModal.IsOpen == true)
-            {
-                _loadModal.Close();
-            }
+            if (_creditsModal != null && _creditsModal.IsOpen == true) { _creditsModal.Close(); return; }
+            if (_settingsModal != null && _settingsModal.IsOpen == true) { _settingsModal.Close(); return; }
+            if (_loadModal != null && _loadModal.IsOpen == true) { _loadModal.Close(); }
         }
     }
 
@@ -75,11 +68,8 @@ public class MainMenuController : MonoBehaviour
             _loadModal = null;
         }
 
-        if (_settingsModal != null)
-        {
-            _settingsModal.Dispose();
-            _settingsModal = null;
-        }
+        if (_settingsModal != null) { _settingsModal.Dispose(); _settingsModal = null; }
+        if (_creditsModal != null) { _creditsModal.Dispose(); _creditsModal = null; }
 
         if (_textures != null)
         {
@@ -153,10 +143,13 @@ public class MainMenuController : MonoBehaviour
     public void HandleSettingsClicked()
     {
         UiAudioService.PlayClick();
-        if (_settingsModal != null)
-        {
-            _settingsModal.Open();
-        }
+        if (_settingsModal != null) { _settingsModal.Open(); }
+    }
+
+    public void HandleCreditsClicked()
+    {
+        UiAudioService.PlayClick();
+        if (_creditsModal != null) { _creditsModal.Open(); }
     }
 
     public void HandleExitClicked()
@@ -177,6 +170,7 @@ public class MainMenuController : MonoBehaviour
         _viewRefs.OpenFolderButton.onClick.AddListener(HandleOpenFolderClicked);
         _viewRefs.TutorialButton.onClick.AddListener(HandleTutorialClicked);
         _viewRefs.SettingsButton.onClick.AddListener(HandleSettingsClicked);
+        if (_viewRefs.CreditsButton != null) { _viewRefs.CreditsButton.onClick.AddListener(HandleCreditsClicked); }
         _viewRefs.ExitButton.onClick.AddListener(HandleExitClicked);
 
         _loadModal = new MainMenuLoadModal(_ui, _storage);
@@ -190,6 +184,9 @@ public class MainMenuController : MonoBehaviour
 
         _settingsModal = new GameSettingsModalView(_ui, null);
         _settingsModal.Build(_viewRefs.CanvasTransform);
+
+        _creditsModal = new MainMenuCreditsModal(_ui);
+        _creditsModal.Build(_viewRefs.CanvasTransform);
     }
 
     private void HandleRefreshListClicked()

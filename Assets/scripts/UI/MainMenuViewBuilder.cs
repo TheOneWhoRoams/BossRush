@@ -9,6 +9,7 @@ public class MainMenuViewRefs
     public UnityEngine.UI.Button OpenFolderButton;
     public UnityEngine.UI.Button TutorialButton;
     public UnityEngine.UI.Button SettingsButton;
+    public UnityEngine.UI.Button CreditsButton;
     public UnityEngine.UI.Button ExitButton;
     public UnityEngine.UI.Text LoadedRulesetText;
     public UnityEngine.UI.Image LoadedRulesetBackground;
@@ -93,11 +94,28 @@ public static class MainMenuViewBuilder
             new Color(0.10f, 0.25f, 0.33f, 1f)
         );
 
+        GameObject utilityRow = ui.CreateHorizontalRow("UtilityButtonsRow", cardRect, ButtonHeight, 12f, Color.clear);
+        UnityEngine.UI.HorizontalLayoutGroup utilityLayout = utilityRow.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+        if (utilityLayout != null)
+        {
+            utilityLayout.childForceExpandWidth = true;
+        }
+
         refs.SettingsButton = CreateMenuButton(
             ui,
             "SettingsButton",
             "Settings",
-            cardRect,
+            utilityRow.transform,
+            new Color(0.18f, 0.22f, 0.29f, 1f),
+            new Color(0.25f, 0.30f, 0.39f, 1f),
+            new Color(0.13f, 0.16f, 0.22f, 1f)
+        );
+
+        refs.CreditsButton = CreateMenuButton(
+            ui,
+            "CreditsButton",
+            "Credits",
+            utilityRow.transform,
             new Color(0.18f, 0.22f, 0.29f, 1f),
             new Color(0.25f, 0.30f, 0.39f, 1f),
             new Color(0.13f, 0.16f, 0.22f, 1f)
