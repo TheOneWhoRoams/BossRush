@@ -89,6 +89,25 @@ public class MainMenuController : MonoBehaviour
             return;
         }
 
+        BossSession existingSession = BossSession.Instance;
+        if (existingSession != null)
+        {
+            existingSession.SetTutorialMode(false);
+        }
+
+        SceneManager.LoadScene(playSceneName);
+    }
+
+    public void HandleTutorialClicked()
+    {
+        if (string.IsNullOrEmpty(playSceneName) == true)
+        {
+            SetStatusMessage("Play scene name is not configured.");
+            return;
+        }
+
+        BossSession session = BossSession.GetOrCreate();
+        session.SetTutorialMode(true);
         SceneManager.LoadScene(playSceneName);
     }
 
@@ -350,6 +369,16 @@ public class MainMenuController : MonoBehaviour
             new Color(0.13f, 0.16f, 0.22f, 1f)
         );
         loadButton.onClick.AddListener(HandleLoadClicked);
+
+        UnityEngine.UI.Button tutorialButton = CreateMenuButton(
+            "TutorialButton",
+            "Tutorial",
+            cardRect,
+            new Color(0.14f, 0.34f, 0.44f, 1f),
+            new Color(0.20f, 0.46f, 0.58f, 1f),
+            new Color(0.10f, 0.25f, 0.33f, 1f)
+        );
+        tutorialButton.onClick.AddListener(HandleTutorialClicked);
 
         UnityEngine.UI.Button exitButton = CreateMenuButton(
             "ExitButton",

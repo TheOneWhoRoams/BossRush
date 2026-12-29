@@ -105,6 +105,14 @@ public class CombatHudLayout
         }
     }
 
+    public void SetBossClusterVisible(bool visible)
+    {
+        if (_bossClusterRect != null)
+        {
+            _bossClusterRect.gameObject.SetActive(visible);
+        }
+    }
+
     public void SetPlayerHealth(float fillRatio, float trailRatio, int currentHp, int maxHp)
     {
         SetHorizontalBarRatio(_playerHealthFillRect, fillRatio);

@@ -38,6 +38,7 @@ public class CombatHudController : MonoBehaviour
     private CombatHudLayout _layout;
 
     private bool _isDebugUiMode;
+    private bool _isTutorialMode;
     private bool _isPaused;
     private bool _isCutsceneHudHidden;
     private bool _isEncounterEnded;
@@ -133,6 +134,36 @@ public class CombatHudController : MonoBehaviour
         RefreshBossDisplayName();
         SyncAllInitialValues();
         SetDebugUiMode(startInDebugUiMode);
+
+        if (BossSession.Instance != null && BossSession.Instance.IsTutorialMode == true)
+        {
+            BeginTutorialMode();
+        }
+    }
+
+    private void BeginTutorialMode()
+    {
+        _isTutorialMode = true;
+
+        if (_layout != null)
+        {
+            _layout.SetBossClusterVisible(false);
+            if (_layout.EditBossButton != null)
+            {
+                _layout.EditBossButton.gameObject.SetActive(false);
+            }
+        }
+
+        GameObject bossRoot = null;
+        if (bossBrain != null)
+        {
+            bossRoot = bossBrain.gameObject;
+        }
+
+        GameObject gauntletObj = new GameObject("TutorialGauntlet");
+        gauntletObj.transform.SetParent(transform, false);
+        TutorialGauntletController gauntlet = gauntletObj.AddComponent<TutorialGauntletController>();
+        gauntlet.BeginGauntlet(bossRoot);
     }
 
     private void Update()
@@ -228,9 +259,17 @@ public class CombatHudController : MonoBehaviour
             }
             if (_layout != null)
             {
+                string pauseTitle = "PAUSED";
+                string pauseSubtitle = _resolvedBossDisplayName;
+                if (_isTutorialMode == true)
+                {
+                    pauseTitle = "TUTORIAL PAUSED";
+                    pauseSubtitle = "Combat Practice Gauntlet";
+                }
+
                 _layout.ConfigureOverlay(
-                    "PAUSED",
-                    _resolvedBossDisplayName,
+                    pauseTitle,
+                    pauseSubtitle,
                     BuildFightStatsLine(),
                     CombatHudTheme.PauseAccent,
                     true
@@ -381,6 +420,11 @@ public class CombatHudController : MonoBehaviour
     {
         Time.timeScale = 1f;
         SetCursorUnlockedForUi(true);
+
+        if (BossSession.Instance != null)
+        {
+            BossSession.Instance.SetTutorialMode(false);
+        }
 
         if (string.IsNullOrEmpty(mainMenuSceneName) == false)
         {

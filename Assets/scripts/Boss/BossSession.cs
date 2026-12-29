@@ -7,10 +7,16 @@ public class BossSession : MonoBehaviour
     private BossBlueprintData _activeBlueprint;
     private string _activeFileName = "";
     private bool _editActiveOnNextBuilderOpen;
+    private bool _isTutorialMode;
 
     public static BossSession Instance
     {
         get { return _instance; }
+    }
+
+    public bool IsTutorialMode
+    {
+        get { return _isTutorialMode; }
     }
 
     public BossBlueprintData ActiveBlueprint
@@ -102,6 +108,11 @@ public class BossSession : MonoBehaviour
         _activeBlueprint = null;
         _activeFileName = "";
         _editActiveOnNextBuilderOpen = false;
+    }
+
+    public void SetTutorialMode(bool isTutorial)
+    {
+        _isTutorialMode = isTutorial;
     }
 
     public void RequestEditActiveInBuilder()

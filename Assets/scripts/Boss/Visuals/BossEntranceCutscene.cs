@@ -58,6 +58,10 @@ public class BossEntranceCutscene : MonoBehaviour
     private void Start()
     {
         ResolveReferences();
+        if (BossSession.Instance != null && BossSession.Instance.IsTutorialMode == true)
+        {
+            return;
+        }
         if (playOnStart == true) { StartCutscene(); }
     }
 
