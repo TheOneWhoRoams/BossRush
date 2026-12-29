@@ -33,6 +33,7 @@ public class CombatHudLayout
     private float _cachedOverlayAlpha = -1f;
 
     public GameObject GameplayHudRoot { get { return _gameplayHudRoot; } }
+    public Transform CanvasTransform { get { if (_canvasObject == null) { return null; } return _canvasObject.transform; } }
     public RectTransform PlayerClusterRect { get { if (_bars == null) { return null; } return _bars.PlayerClusterRect; } }
     public RectTransform BossClusterRect { get { if (_bars == null) { return null; } return _bars.BossClusterRect; } }
     public RectTransform FlaskContainerRect { get { if (_bars == null) { return null; } return _bars.FlaskContainerRect; } }
@@ -42,6 +43,7 @@ public class CombatHudLayout
     public UnityEngine.UI.Button ResumeButton { get { if (_overlay == null) { return null; } return _overlay.ResumeButton; } }
     public UnityEngine.UI.Button RetryButton { get { if (_overlay == null) { return null; } return _overlay.RetryButton; } }
     public UnityEngine.UI.Button EditBossButton { get { if (_overlay == null) { return null; } return _overlay.EditBossButton; } }
+    public UnityEngine.UI.Button SettingsButton { get { if (_overlay == null) { return null; } return _overlay.SettingsButton; } }
     public UnityEngine.UI.Button MainMenuButton { get { if (_overlay == null) { return null; } return _overlay.MainMenuButton; } }
 
     public void Build(Transform parent, ProceduralUiFactory ui, int maxFlaskCount, bool showBossPoise)

@@ -105,6 +105,8 @@ public class CameraHandler : MonoBehaviour
             _input = target.GetComponent<ReadInput>();
             _stateMachine = target.GetComponent<PlayerStateMachine>();
         }
+
+        GameSettingsService.ApplyAllSavedSettings(this);
     }
 
     private void LateUpdate()
@@ -126,6 +128,11 @@ public class CameraHandler : MonoBehaviour
 
         UpdateAimZoom();
         UpdateCameraPosition();
+    }
+
+    public void SetSensitivity(float newSensitivity)
+    {
+        sensitivity = Mathf.Clamp(newSensitivity, GameSettingsService.MinMouseSensitivity, GameSettingsService.MaxMouseSensitivity);
     }
 
     public void SetCutsceneOverride(bool active)

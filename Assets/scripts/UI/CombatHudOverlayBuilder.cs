@@ -13,6 +13,7 @@ public class CombatHudOverlayRefs
     public UnityEngine.UI.Button ResumeButton;
     public UnityEngine.UI.Button RetryButton;
     public UnityEngine.UI.Button EditBossButton;
+    public UnityEngine.UI.Button SettingsButton;
     public UnityEngine.UI.Button MainMenuButton;
 }
 
@@ -159,6 +160,7 @@ public static class CombatHudOverlayBuilder
         refs.ResumeButton = CreateOverlayButton(ui, "ResumeButton", "Resume Fight", cardRect, 48f, CombatHudTheme.SecondaryButtonNormal, CombatHudTheme.SecondaryButtonHover);
         refs.RetryButton = CreateOverlayButton(ui, "RetryButton", "Retry Fight", cardRect, 48f, CombatHudTheme.PrimaryButtonNormal, CombatHudTheme.PrimaryButtonHover);
         refs.EditBossButton = CreateOverlayButton(ui, "EditBossButton", "Edit Boss in Builder", cardRect, 46f, CombatHudTheme.SecondaryButtonNormal, CombatHudTheme.SecondaryButtonHover);
+        refs.SettingsButton = CreateOverlayButton(ui, "SettingsButton", "Settings", cardRect, 46f, CombatHudTheme.SecondaryButtonNormal, CombatHudTheme.SecondaryButtonHover);
         refs.MainMenuButton = CreateOverlayButton(ui, "MainMenuButton", "Main Menu", cardRect, 44f, CombatHudTheme.NeutralButtonNormal, CombatHudTheme.NeutralButtonHover);
 
         ui.CreateVerticalSpacer(cardRect, 4f);
@@ -196,6 +198,11 @@ public static class CombatHudOverlayBuilder
         if (refs.ResumeButton != null && refs.ResumeButton.gameObject.activeSelf != showResumeButton)
         {
             refs.ResumeButton.gameObject.SetActive(showResumeButton);
+        }
+
+        if (refs.SettingsButton != null && refs.SettingsButton.gameObject.activeSelf != showResumeButton)
+        {
+            refs.SettingsButton.gameObject.SetActive(showResumeButton);
         }
     }
 

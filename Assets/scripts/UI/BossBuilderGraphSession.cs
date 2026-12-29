@@ -16,6 +16,7 @@ public class BossBuilderGraphSession
 
     private BossBlueprintData _workingBlueprint;
     private BossBuilderWireController _wireController;
+    private BossBuilderCrossPaneDragHelper _crossPaneDragHelper;
     private Action<BossGraphBlockView> _onBlockDataChanged;
     private Action<BossGraphBlockView> _onBlockMoved;
     private Action<BossGraphBlockView> _onBlockDeleteRequested;
@@ -73,6 +74,30 @@ public class BossBuilderGraphSession
         _onBlockMoved = onBlockMoved;
         _onBlockDeleteRequested = onBlockDeleteRequested;
         _onBlockRightClicked = onBlockRightClicked;
+    }
+
+    public void BindCrossPaneDragHelper(BossBuilderCrossPaneDragHelper dragHelper)
+    {
+        _crossPaneDragHelper = dragHelper;
+    }
+
+    public BossGraphBlockView RespawnBlockView(BossGraphBlockData block)
+    {
+        if (block == null)
+        {
+            return null;
+        }
+
+        BossGraphBlockView existingView;
+        if (_blockViewById.TryGetValue(block.blockId, out existingView) == true && existingView != null)
+        {
+            DestroyBlockView(existingView);
+        }
+
+        SpawnBlockView(block);
+        BossGraphBlockView respawned;
+        _blockViewById.TryGetValue(block.blockId, out respawned);
+        return respawned;
     }
 
     public bool TryGetBlockView(string blockId, out BossGraphBlockView view)
@@ -257,6 +282,13 @@ public class BossBuilderGraphSession
         if (_onBlockDeleteRequested != null) { view.OnBlockDeleteRequested -= _onBlockDeleteRequested; }
         if (_onBlockRightClicked != null) { view.OnBlockRightClicked -= _onBlockRightClicked; }
 
+        if (_crossPaneDragHelper != null)
+        {
+            view.OnBlockDragStarted -= _crossPaneDragHelper.HandleDragStarted;
+            view.OnBlockDragged -= _crossPaneDragHelper.HandleDragged;
+            view.OnBlockDragEnded -= _crossPaneDragHelper.HandleDragEnded;
+        }
+
         if (_wireController != null)
         {
             _wireController.UnbindPinEvents(view.InputPin);
@@ -289,6 +321,13 @@ public class BossBuilderGraphSession
         if (_onBlockMoved != null) { view.OnBlockMoved += _onBlockMoved; }
         if (_onBlockDeleteRequested != null) { view.OnBlockDeleteRequested += _onBlockDeleteRequested; }
         if (_onBlockRightClicked != null) { view.OnBlockRightClicked += _onBlockRightClicked; }
+
+        if (_crossPaneDragHelper != null)
+        {
+            view.OnBlockDragStarted += _crossPaneDragHelper.HandleDragStarted;
+            view.OnBlockDragged += _crossPaneDragHelper.HandleDragged;
+            view.OnBlockDragEnded += _crossPaneDragHelper.HandleDragEnded;
+        }
 
         if (_wireController != null)
         {

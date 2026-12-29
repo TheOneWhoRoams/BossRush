@@ -8,6 +8,7 @@ public class MainMenuViewRefs
     public UnityEngine.UI.Button LoadButton;
     public UnityEngine.UI.Button OpenFolderButton;
     public UnityEngine.UI.Button TutorialButton;
+    public UnityEngine.UI.Button SettingsButton;
     public UnityEngine.UI.Button ExitButton;
     public UnityEngine.UI.Text LoadedRulesetText;
     public UnityEngine.UI.Image LoadedRulesetBackground;
@@ -90,6 +91,16 @@ public static class MainMenuViewBuilder
             new Color(0.14f, 0.34f, 0.44f, 1f),
             new Color(0.20f, 0.46f, 0.58f, 1f),
             new Color(0.10f, 0.25f, 0.33f, 1f)
+        );
+
+        refs.SettingsButton = CreateMenuButton(
+            ui,
+            "SettingsButton",
+            "Settings",
+            cardRect,
+            new Color(0.18f, 0.22f, 0.29f, 1f),
+            new Color(0.25f, 0.30f, 0.39f, 1f),
+            new Color(0.13f, 0.16f, 0.22f, 1f)
         );
 
         refs.ExitButton = CreateMenuButton(

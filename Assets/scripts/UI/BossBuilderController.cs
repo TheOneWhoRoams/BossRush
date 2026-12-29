@@ -23,7 +23,18 @@ public class BossBuilderController : MonoBehaviour
     private BossBuilderGraphSession _session;
     private BossBuilderWireController _wireController;
     private BossBuilderSettingsHandler _settingsHandler;
+    private BossBuilderCrossPaneDragHelper _crossPaneDragHelper;
     private string _lastStatusMessage = "";
+
+    public BossBuilderCrossPaneDragHelper CrossPaneDragHelper
+    {
+        get { return _crossPaneDragHelper; }
+    }
+
+    public BossBuilderGraphSession GraphSession
+    {
+        get { return _session; }
+    }
 
     private void Awake()
     {
@@ -47,6 +58,9 @@ public class BossBuilderController : MonoBehaviour
 
         _session = new BossBuilderGraphSession(_presets, _layout, initialBlueprint, _uiFont, _textures.WhiteSprite);
         _wireController = new BossBuilderWireController(_layout, _session, CompileAndRefreshGraphVoid, SetStatus);
+        _crossPaneDragHelper = new BossBuilderCrossPaneDragHelper(_layout, _session, CompileAndRefreshGraphVoid, SetStatus);
+        _crossPaneDragHelper.BuildOverlays(ui);
+        _session.BindCrossPaneDragHelper(_crossPaneDragHelper);
         _settingsHandler = new BossBuilderSettingsHandler(_presets, _storage, _layout, _session, ApplySplitModeAndBounds, SetStatus);
         _session.BindHandlers(_wireController, HandleBlockDataChanged, HandleBlockMoved, HandleBlockDeleteRequested, HandleBlockRightClicked);
 
@@ -89,7 +103,8 @@ public class BossBuilderController : MonoBehaviour
         if (_layout != null && _layout.TooltipOverlay != null)
         {
             bool suppressTooltip = (_contextMenu != null && _contextMenu.IsOpen == true)
-                || (_wireController != null && _wireController.HasActiveSourcePin == true);
+                || (_wireController != null && _wireController.HasActiveSourcePin == true)
+                || (_crossPaneDragHelper != null && _crossPaneDragHelper.IsDraggingAcrossPanes == true);
             _layout.TooltipOverlay.Tick(Time.unscaledDeltaTime, suppressTooltip);
         }
     }

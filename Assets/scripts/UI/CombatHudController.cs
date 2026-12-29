@@ -34,6 +34,7 @@ public class CombatHudController : MonoBehaviour
     private CombatHudLayout _layout;
     private CombatHudResourceSync _resourceSync;
     private CombatHudOverlayController _overlayController;
+    private GameSettingsModalView _settingsModal;
 
     private bool _isDebugUiMode;
     private bool _isCutsceneHudHidden;
@@ -44,6 +45,7 @@ public class CombatHudController : MonoBehaviour
     public bool IsCutsceneHudHidden { get { return _isCutsceneHudHidden; } }
     public bool IsEncounterEnded { get { if (_overlayController == null) { return false; } return _overlayController.IsEncounterEnded; } }
     public CombatHudLayout Layout { get { return _layout; } }
+    public GameSettingsModalView SettingsModal { get { return _settingsModal; } }
 
     private void Awake()
     {
@@ -83,6 +85,9 @@ public class CombatHudController : MonoBehaviour
             audioController,
             outcomeDelaySeconds
         );
+
+        _settingsModal = new GameSettingsModalView(ui, cameraHandler);
+        _settingsModal.Build(_layout.CanvasTransform);
 
         BindOverlayButtons();
     }
@@ -138,6 +143,12 @@ public class CombatHudController : MonoBehaviour
     {
         Time.timeScale = 1f;
 
+        if (_settingsModal != null)
+        {
+            _settingsModal.Dispose();
+            _settingsModal = null;
+        }
+
         if (_textures != null)
         {
             _textures.Dispose();
@@ -171,6 +182,10 @@ public class CombatHudController : MonoBehaviour
 
     public void SetPauseOpen(bool isOpen)
     {
+        if (isOpen == false && _settingsModal != null && _settingsModal.IsOpen == true)
+        {
+            _settingsModal.Close();
+        }
         if (_overlayController != null)
         {
             _overlayController.SetPauseOpen(isOpen, _isCutsceneHudHidden, BuildCurrentStatsLine());
@@ -226,6 +241,7 @@ public class CombatHudController : MonoBehaviour
     public void HandleResumeClicked() { SetPauseOpen(false); }
     public void HandleRetryClicked() { if (_overlayController != null) { _overlayController.ReloadCurrentEncounter(); } }
     public void HandleEditBossClicked() { if (_overlayController != null) { _overlayController.NavigateToBuilder(builderSceneName); } }
+    public void HandleSettingsClicked() { if (_settingsModal != null) { _settingsModal.Open(); } }
     public void HandleMainMenuClicked() { if (_overlayController != null) { _overlayController.NavigateToMainMenu(mainMenuSceneName); } }
 
     private void BeginTutorialMode()
@@ -263,6 +279,11 @@ public class CombatHudController : MonoBehaviour
 
         if (keyboard.escapeKey.wasPressedThisFrame == true && IsEncounterEnded == false)
         {
+            if (_settingsModal != null && _settingsModal.IsOpen == true)
+            {
+                _settingsModal.Close();
+                return;
+            }
             SetPauseOpen(IsPaused == false);
         }
     }
@@ -273,6 +294,7 @@ public class CombatHudController : MonoBehaviour
         if (_layout.ResumeButton != null) { _layout.ResumeButton.onClick.AddListener(HandleResumeClicked); }
         if (_layout.RetryButton != null) { _layout.RetryButton.onClick.AddListener(HandleRetryClicked); }
         if (_layout.EditBossButton != null) { _layout.EditBossButton.onClick.AddListener(HandleEditBossClicked); }
+        if (_layout.SettingsButton != null) { _layout.SettingsButton.onClick.AddListener(HandleSettingsClicked); }
         if (_layout.MainMenuButton != null) { _layout.MainMenuButton.onClick.AddListener(HandleMainMenuClicked); }
     }
 

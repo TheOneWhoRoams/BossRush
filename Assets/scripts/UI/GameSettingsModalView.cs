@@ -1,0 +1,277 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public class GameSettingsModalView
+{
+    private readonly ProceduralUiFactory _ui;
+    private readonly ProceduralUiDropdownBuilder _dropdownBuilder;
+
+    private CameraHandler _cameraHandler;
+    private GameSettingsModalRefs _refs;
+    private List<Vector2Int> _resolutions = new List<Vector2Int>();
+    private bool _vSyncEnabled = true;
+    private bool _isSuppressingCallbacks;
+
+    public bool IsOpen
+    {
+        get { return _refs != null && _refs.RootObject != null && _refs.RootObject.activeSelf == true; }
+    }
+
+    public RectTransform CardRect
+    {
+        get { if (_refs == null) { return null; } return _refs.CardRect; }
+    }
+
+    public UnityEngine.UI.Slider VolumeSlider
+    {
+        get { if (_refs == null) { return null; } return _refs.VolumeSlider; }
+    }
+
+    public UnityEngine.UI.Slider SensitivitySlider
+    {
+        get { if (_refs == null) { return null; } return _refs.SensitivitySlider; }
+    }
+
+    public UnityEngine.UI.Dropdown ResolutionDropdown
+    {
+        get { if (_refs == null) { return null; } return _refs.ResolutionDropdown; }
+    }
+
+    public UnityEngine.UI.Dropdown DisplayModeDropdown
+    {
+        get { if (_refs == null) { return null; } return _refs.DisplayModeDropdown; }
+    }
+
+    public UnityEngine.UI.Button VSyncButton
+    {
+        get { if (_refs == null) { return null; } return _refs.VSyncButton; }
+    }
+
+    public event Action OnClosed;
+
+    public GameSettingsModalView(ProceduralUiFactory ui, CameraHandler cameraHandler)
+    {
+        _ui = ui;
+        _dropdownBuilder = new ProceduralUiDropdownBuilder(ui.UiFont, ui.WhiteSprite);
+        _cameraHandler = cameraHandler;
+    }
+
+    public void SetCameraHandler(CameraHandler cameraHandler)
+    {
+        _cameraHandler = cameraHandler;
+    }
+
+    public void Build(Transform canvasTransform)
+    {
+        _refs = GameSettingsModalBuilder.Build(canvasTransform, _ui, _dropdownBuilder);
+        BindListeners();
+    }
+
+    public void Open()
+    {
+        if (_refs == null || _refs.RootObject == null)
+        {
+            return;
+        }
+
+        _refs.RootObject.transform.SetAsLastSibling();
+        RefreshControlsFromSaved();
+        _refs.RootObject.SetActive(true);
+        SetStatus("Changes save and apply immediately.");
+    }
+
+    public void Close()
+    {
+        if (_refs == null || _refs.RootObject == null || _refs.RootObject.activeSelf == false)
+        {
+            return;
+        }
+
+        _refs.RootObject.SetActive(false);
+        if (OnClosed != null)
+        {
+            OnClosed.Invoke();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_refs != null && _refs.RootObject != null)
+        {
+            UnityEngine.Object.Destroy(_refs.RootObject);
+            _refs.RootObject = null;
+        }
+        _refs = null;
+    }
+
+    private void RefreshControlsFromSaved()
+    {
+        if (_refs == null)
+        {
+            return;
+        }
+
+        _isSuppressingCallbacks = true;
+
+        float volume = GameSettingsService.GetMasterVolume();
+        if (_refs.VolumeSlider != null) { _refs.VolumeSlider.SetValueWithoutNotify(volume); }
+        UpdateVolumeText(volume);
+
+        float sensitivity = GameSettingsService.GetMouseSensitivity();
+        if (_refs.SensitivitySlider != null) { _refs.SensitivitySlider.SetValueWithoutNotify(sensitivity); }
+        UpdateSensitivityText(sensitivity);
+
+        _resolutions = GameSettingsService.BuildAvailableResolutions();
+        if (_refs.ResolutionDropdown != null)
+        {
+            List<string> resLabels = new List<string>(_resolutions.Count);
+            for (int i = 0; i < _resolutions.Count; i++)
+            {
+                resLabels.Add(_resolutions[i].x.ToString() + " x " + _resolutions[i].y.ToString());
+            }
+
+            _refs.ResolutionDropdown.ClearOptions();
+            _refs.ResolutionDropdown.AddOptions(resLabels);
+            int currentResIdx = GameSettingsService.FindCurrentResolutionIndex(_resolutions);
+            _refs.ResolutionDropdown.SetValueWithoutNotify(currentResIdx);
+            _refs.ResolutionDropdown.RefreshShownValue();
+        }
+
+        if (_refs.DisplayModeDropdown != null)
+        {
+            int modeIdx = GameSettingsService.GetDisplayModeIndex();
+            _refs.DisplayModeDropdown.SetValueWithoutNotify(modeIdx);
+            _refs.DisplayModeDropdown.RefreshShownValue();
+        }
+
+        _vSyncEnabled = GameSettingsService.GetVSyncEnabled();
+        RefreshVSyncButtonVisual();
+
+        _isSuppressingCallbacks = false;
+    }
+
+    private void BindListeners()
+    {
+        if (_refs == null) { return; }
+
+        if (_refs.VolumeSlider != null) { _refs.VolumeSlider.onValueChanged.AddListener(HandleVolumeChanged); }
+        if (_refs.SensitivitySlider != null) { _refs.SensitivitySlider.onValueChanged.AddListener(HandleSensitivityChanged); }
+        if (_refs.ResolutionDropdown != null) { _refs.ResolutionDropdown.onValueChanged.AddListener(HandleResolutionChanged); }
+        if (_refs.DisplayModeDropdown != null) { _refs.DisplayModeDropdown.onValueChanged.AddListener(HandleDisplayModeChanged); }
+        if (_refs.VSyncButton != null) { _refs.VSyncButton.onClick.AddListener(HandleVSyncClicked); }
+        if (_refs.ResetButton != null) { _refs.ResetButton.onClick.AddListener(HandleResetClicked); }
+        if (_refs.CloseButton != null) { _refs.CloseButton.onClick.AddListener(Close); }
+    }
+
+    private void HandleVolumeChanged(float newValue)
+    {
+        if (_isSuppressingCallbacks == true) { return; }
+        GameSettingsService.SetMasterVolume(newValue);
+        UpdateVolumeText(newValue);
+        SetStatus("Master Volume set to " + Mathf.RoundToInt(newValue * 100f).ToString() + "%.");
+    }
+
+    private void HandleSensitivityChanged(float newValue)
+    {
+        if (_isSuppressingCallbacks == true) { return; }
+        GameSettingsService.SetMouseSensitivity(newValue, _cameraHandler);
+        UpdateSensitivityText(newValue);
+        SetStatus("Mouse Sensitivity set to " + newValue.ToString("0.00") + ".");
+    }
+
+    private void HandleResolutionChanged(int index)
+    {
+        if (_isSuppressingCallbacks == true) { return; }
+        ApplyCurrentResolutionAndDisplayMode();
+    }
+
+    private void HandleDisplayModeChanged(int index)
+    {
+        if (_isSuppressingCallbacks == true) { return; }
+        ApplyCurrentResolutionAndDisplayMode();
+    }
+
+    private void ApplyCurrentResolutionAndDisplayMode()
+    {
+        if (_refs == null || _resolutions == null || _resolutions.Count == 0) { return; }
+        if (_refs.ResolutionDropdown == null || _refs.DisplayModeDropdown == null) { return; }
+
+        int resIdx = Mathf.Clamp(_refs.ResolutionDropdown.value, 0, _resolutions.Count - 1);
+        Vector2Int selected = _resolutions[resIdx];
+        int modeIdx = Mathf.Clamp(_refs.DisplayModeDropdown.value, 0, 2);
+        GameSettingsService.ApplyDisplaySettings(selected.x, selected.y, modeIdx);
+        SetStatus("Display updated: " + selected.x.ToString() + " x " + selected.y.ToString() + ".");
+    }
+
+    private void HandleVSyncClicked()
+    {
+        _vSyncEnabled = _vSyncEnabled == false;
+        GameSettingsService.SetVSyncEnabled(_vSyncEnabled);
+        RefreshVSyncButtonVisual();
+        if (_vSyncEnabled == true) { SetStatus("VSync enabled."); }
+        else { SetStatus("VSync disabled."); }
+    }
+
+    private void HandleResetClicked()
+    {
+        GameSettingsService.ResetToDefaults(_cameraHandler);
+        RefreshControlsFromSaved();
+        SetStatus("Restored default settings.");
+    }
+
+    private void UpdateVolumeText(float volume)
+    {
+        if (_refs != null && _refs.VolumeValueText != null)
+        {
+            _refs.VolumeValueText.text = Mathf.RoundToInt(Mathf.Clamp01(volume) * 100f).ToString() + "%";
+        }
+    }
+
+    private void UpdateSensitivityText(float sensitivity)
+    {
+        if (_refs != null && _refs.SensitivityValueText != null)
+        {
+            _refs.SensitivityValueText.text = sensitivity.ToString("0.00");
+        }
+    }
+
+    private void RefreshVSyncButtonVisual()
+    {
+        if (_refs == null || _refs.VSyncButton == null || _refs.VSyncButtonLabel == null)
+        {
+            return;
+        }
+
+        if (_vSyncEnabled == true)
+        {
+            _refs.VSyncButtonLabel.text = "On";
+            ProceduralUiFactory.ApplyButtonColors(
+                _refs.VSyncButton,
+                new Color(0.16f, 0.44f, 0.34f, 1f),
+                new Color(0.22f, 0.56f, 0.44f, 1f),
+                new Color(0.12f, 0.33f, 0.25f, 1f),
+                false
+            );
+        }
+        else
+        {
+            _refs.VSyncButtonLabel.text = "Off";
+            ProceduralUiFactory.ApplyButtonColors(
+                _refs.VSyncButton,
+                new Color(0.22f, 0.25f, 0.33f, 1f),
+                new Color(0.30f, 0.34f, 0.44f, 1f),
+                new Color(0.16f, 0.18f, 0.24f, 1f),
+                false
+            );
+        }
+    }
+
+    private void SetStatus(string message)
+    {
+        if (_refs != null && _refs.StatusText != null && _refs.StatusText.text != message)
+        {
+            _refs.StatusText.text = message;
+        }
+    }
+}

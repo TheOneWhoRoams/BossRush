@@ -17,6 +17,7 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
 
     private Vector2 _dragOffset;
     private bool _isDragging;
+    private bool _isExternalDragMode;
 
     public BossGraphBlockData BlockData { get { return _blockData; } }
     public BossGraphPinView InputPin { get { if (_refs == null) { return null; } return _refs.InputPin; } }
@@ -24,6 +25,9 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
 
     public event Action<BossGraphBlockView> OnBlockDataChanged;
     public event Action<BossGraphBlockView> OnBlockMoved;
+    public event Action<BossGraphBlockView, Vector2, Camera> OnBlockDragStarted;
+    public event Action<BossGraphBlockView, Vector2, Camera> OnBlockDragged;
+    public event Action<BossGraphBlockView, Vector2, Camera> OnBlockDragEnded;
     public event Action<BossGraphBlockView> OnBlockDeleteRequested;
     public event Action<BossGraphBlockView, Vector2, Camera> OnBlockRightClicked;
 
@@ -54,6 +58,11 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
         _presenter = new BossGraphBlockStatePresenter(_blockData, _presets, _refs, _blockRect);
         BindUiListeners();
         ApplyClampedPosition(new Vector2(_blockData.uiPosX, _blockData.uiPosY));
+    }
+
+    public void SetExternalDragMode(bool externalMode)
+    {
+        _isExternalDragMode = externalMode;
     }
 
     public void ReclampToWorkspace()
@@ -106,11 +115,34 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
         if (_tooltipOverlay != null) { _tooltipOverlay.Hide(); }
         _dragOffset = _blockRect.anchoredPosition - localPointer;
         _isDragging = true;
+
+        if (OnBlockDragStarted != null)
+        {
+            OnBlockDragStarted.Invoke(this, eventData.position, eventData.pressEventCamera);
+        }
     }
 
     public void OnDrag(PointerEventData eventData)
     {
-        if (_isDragging == false || eventData == null || _workspaceRect == null)
+        if (_isDragging == false || eventData == null)
+        {
+            return;
+        }
+
+        if (_isExternalDragMode == true)
+        {
+            if (OnBlockDragged != null)
+            {
+                OnBlockDragged.Invoke(this, eventData.position, eventData.pressEventCamera);
+            }
+            if (OnBlockMoved != null)
+            {
+                OnBlockMoved.Invoke(this);
+            }
+            return;
+        }
+
+        if (_workspaceRect == null)
         {
             return;
         }
@@ -135,6 +167,13 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
             return;
         }
         _isDragging = false;
+
+        if (_isExternalDragMode == true && OnBlockDragEnded != null && eventData != null)
+        {
+            OnBlockDragEnded.Invoke(this, eventData.position, eventData.pressEventCamera);
+            return;
+        }
+
         if (OnBlockMoved != null)
         {
             OnBlockMoved.Invoke(this);
