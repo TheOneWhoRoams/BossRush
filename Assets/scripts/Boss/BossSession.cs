@@ -8,6 +8,7 @@ public class BossSession : MonoBehaviour
     private string _activeFileName = "";
     private bool _editActiveOnNextBuilderOpen;
     private bool _isTutorialMode;
+    private bool _skipNextEntranceCutscene;
 
     public static BossSession Instance
     {
@@ -108,11 +109,28 @@ public class BossSession : MonoBehaviour
         _activeBlueprint = null;
         _activeFileName = "";
         _editActiveOnNextBuilderOpen = false;
+        _skipNextEntranceCutscene = false;
     }
 
     public void SetTutorialMode(bool isTutorial)
     {
         _isTutorialMode = isTutorial;
+    }
+
+    public void RequestSkipNextEntranceCutscene()
+    {
+        _skipNextEntranceCutscene = true;
+    }
+
+    public bool ConsumeSkipNextEntranceCutscene()
+    {
+        if (_skipNextEntranceCutscene == false)
+        {
+            return false;
+        }
+
+        _skipNextEntranceCutscene = false;
+        return true;
     }
 
     public void RequestEditActiveInBuilder()

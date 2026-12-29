@@ -15,6 +15,7 @@ public class CombatHudOverlayRefs
     public UnityEngine.UI.Button EditBossButton;
     public UnityEngine.UI.Button SettingsButton;
     public UnityEngine.UI.Button MainMenuButton;
+    public GameObject ControlsPanelObject;
 }
 
 public static class CombatHudOverlayBuilder
@@ -163,6 +164,8 @@ public static class CombatHudOverlayBuilder
         refs.SettingsButton = CreateOverlayButton(ui, "SettingsButton", "Settings", cardRect, 46f, CombatHudTheme.SecondaryButtonNormal, CombatHudTheme.SecondaryButtonHover);
         refs.MainMenuButton = CreateOverlayButton(ui, "MainMenuButton", "Main Menu", cardRect, 44f, CombatHudTheme.NeutralButtonNormal, CombatHudTheme.NeutralButtonHover);
 
+        refs.ControlsPanelObject = BuildControlsReferencePanel(cardRect, ui);
+
         ui.CreateVerticalSpacer(cardRect, 4f);
         refs.OverlayBottomRule = CreateDividerLine("BottomRule", cardRect, ui, CombatHudTheme.VictoryAccent, 2f);
         return refs;
@@ -204,6 +207,118 @@ public static class CombatHudOverlayBuilder
         {
             refs.SettingsButton.gameObject.SetActive(showResumeButton);
         }
+
+        if (refs.ControlsPanelObject != null && refs.ControlsPanelObject.activeSelf != showResumeButton)
+        {
+            refs.ControlsPanelObject.SetActive(showResumeButton);
+        }
+    }
+
+    private static GameObject BuildControlsReferencePanel(Transform parent, ProceduralUiFactory ui)
+    {
+        RectTransform boxRect = ui.CreatePanel("ControlsReferencePanel", parent, new Color(0.05f, 0.07f, 0.11f, 0.92f), false);
+        CombatHudBarBuilder.AddOutlineBorder(boxRect.gameObject, new Color(0.32f, 0.42f, 0.56f, 0.48f), 1f);
+
+        UnityEngine.UI.VerticalLayoutGroup layout = boxRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
+        layout.padding = new RectOffset(14, 14, 10, 10);
+        layout.spacing = 6f;
+        layout.childAlignment = TextAnchor.UpperCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+
+        ui.CreateHeightLabel(
+            "ControlsHeader",
+            "CONTROLS",
+            boxRect,
+            CombatHudTheme.CaptionFontSize,
+            FontStyle.Bold,
+            CombatHudTheme.PauseAccent,
+            18f,
+            TextAnchor.MiddleLeft
+        );
+
+        GameObject columnsObj = new GameObject("ControlsColumns");
+        columnsObj.transform.SetParent(boxRect, false);
+        columnsObj.AddComponent<RectTransform>();
+
+        UnityEngine.UI.HorizontalLayoutGroup colsLayout = columnsObj.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+        colsLayout.spacing = 14f;
+        colsLayout.childAlignment = TextAnchor.UpperLeft;
+        colsLayout.childControlWidth = true;
+        colsLayout.childControlHeight = true;
+        colsLayout.childForceExpandWidth = true;
+        colsLayout.childForceExpandHeight = false;
+
+        Transform leftColumn = CreateControlsColumn("LeftColumn", columnsObj.transform);
+        Transform rightColumn = CreateControlsColumn("RightColumn", columnsObj.transform);
+
+        BuildControlPair(leftColumn, ui, "WASD", "Move");
+        BuildControlPair(leftColumn, ui, "LMB", "Light Attack");
+        BuildControlPair(leftColumn, ui, "Hold R", "Ranged Shot");
+        BuildControlPair(leftColumn, ui, "Shift", "Roll / Hold Sprint");
+
+        BuildControlPair(rightColumn, ui, "Mouse", "Camera");
+        BuildControlPair(rightColumn, ui, "Hold RMB", "Charged Heavy");
+        BuildControlPair(rightColumn, ui, "Tab", "Heal Flask");
+        BuildControlPair(rightColumn, ui, "Space", "Jump");
+
+        return boxRect.gameObject;
+    }
+
+    private static Transform CreateControlsColumn(string columnName, Transform parent)
+    {
+        GameObject colObj = new GameObject(columnName);
+        colObj.transform.SetParent(parent, false);
+        colObj.AddComponent<RectTransform>();
+
+        UnityEngine.UI.LayoutElement colElement = colObj.AddComponent<UnityEngine.UI.LayoutElement>();
+        colElement.preferredWidth = 0f;
+        colElement.flexibleWidth = 1f;
+
+        UnityEngine.UI.VerticalLayoutGroup colLayout = colObj.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
+        colLayout.spacing = 6f;
+        colLayout.childAlignment = TextAnchor.UpperLeft;
+        colLayout.childControlWidth = true;
+        colLayout.childControlHeight = true;
+        colLayout.childForceExpandWidth = true;
+        colLayout.childForceExpandHeight = false;
+
+        return colObj.transform;
+    }
+
+    private static void BuildControlPair(Transform parent, ProceduralUiFactory ui, string keyLabel, string actionLabel)
+    {
+        GameObject pair = ui.CreateHorizontalRow("Pair_" + keyLabel, parent, 22f, 8f, Color.clear);
+
+        RectTransform keyBadge = ui.CreatePanel("KeyBadge", pair.transform, new Color(0.14f, 0.20f, 0.30f, 0.96f), false);
+        UnityEngine.UI.LayoutElement badgeElement = keyBadge.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+        badgeElement.preferredWidth = 86f;
+        badgeElement.minWidth = 86f;
+        badgeElement.preferredHeight = 22f;
+
+        UnityEngine.UI.Text badgeText = CombatHudBarBuilder.CreateShadowedLabel(
+            "KeyText",
+            keyBadge,
+            ui.UiFont,
+            keyLabel,
+            CombatHudTheme.CaptionFontSize,
+            FontStyle.Bold,
+            CombatHudTheme.PrimaryText,
+            TextAnchor.MiddleCenter
+        );
+        ProceduralUiFactory.StretchFull(badgeText.rectTransform);
+
+        ui.CreateFlexibleLabel(
+            "ActionLabel",
+            actionLabel,
+            pair.transform,
+            14,
+            FontStyle.Normal,
+            CombatHudTheme.SecondaryText,
+            TextAnchor.MiddleLeft
+        );
     }
 
     private static UnityEngine.UI.Image CreateReticleTick(

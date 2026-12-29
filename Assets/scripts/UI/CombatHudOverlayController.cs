@@ -149,6 +149,7 @@ public class CombatHudOverlayController
     {
         Time.timeScale = 1f;
         SetCursorUnlockedForUi(false);
+        BossSession.GetOrCreate().RequestSkipNextEntranceCutscene();
         Scene activeScene = SceneManager.GetActiveScene();
         SceneManager.LoadScene(activeScene.name);
     }

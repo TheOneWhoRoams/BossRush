@@ -15,6 +15,7 @@ public class BossBuilderToolbarRefs
     public UnityEngine.UI.Text EnrageThreatText;
     public UnityEngine.UI.Button CopyJsonButton;
     public UnityEngine.UI.Button SaveButton;
+    public UnityEngine.UI.Button SaveAndFightButton;
     public UnityEngine.UI.Text StatusText;
 }
 
@@ -56,8 +57,8 @@ public static class BossBuilderToolbarBuilder
         topBarRect.sizeDelta = new Vector2(0f, topBarHeight);
 
         UnityEngine.UI.HorizontalLayoutGroup barLayout = topBarRect.gameObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
-        barLayout.padding = new RectOffset(14, 14, 10, 10);
-        barLayout.spacing = 10f;
+        barLayout.padding = new RectOffset(12, 12, 10, 10);
+        barLayout.spacing = 8f;
         barLayout.childAlignment = TextAnchor.MiddleLeft;
         barLayout.childControlWidth = true;
         barLayout.childControlHeight = true;
@@ -69,7 +70,7 @@ public static class BossBuilderToolbarBuilder
             "BackButton",
             "Main Menu",
             topBarRect,
-            104f,
+            96f,
             new Color(0.18f, 0.22f, 0.30f, 1f),
             new Color(0.26f, 0.31f, 0.42f, 1f)
         );
@@ -79,7 +80,7 @@ public static class BossBuilderToolbarBuilder
             topBarRect,
             defaultBlueprintName,
             "Boss name...",
-            140f,
+            128f,
             32
         );
 
@@ -104,9 +105,9 @@ public static class BossBuilderToolbarBuilder
         refs.CopyJsonButton = CreateToolbarButton(
             ui,
             "CopyJsonButton",
-            "Copy Boss Code",
+            "Copy Code",
             topBarRect,
-            134f,
+            104f,
             new Color(0.18f, 0.25f, 0.36f, 1f),
             new Color(0.25f, 0.34f, 0.48f, 1f)
         );
@@ -116,9 +117,19 @@ public static class BossBuilderToolbarBuilder
             "SaveButton",
             "Save",
             topBarRect,
-            84f,
+            72f,
             new Color(0.18f, 0.52f, 0.34f, 1f),
             new Color(0.24f, 0.65f, 0.43f, 1f)
+        );
+
+        refs.SaveAndFightButton = CreateToolbarButton(
+            ui,
+            "SaveAndFightButton",
+            "Save & Fight",
+            topBarRect,
+            118f,
+            new Color(0.76f, 0.22f, 0.20f, 1f),
+            new Color(0.88f, 0.28f, 0.26f, 1f)
         );
 
         BossBuilderTooltipCatalog.AttachToolbarTooltips(
@@ -151,7 +162,7 @@ public static class BossBuilderToolbarBuilder
         trayElement.flexibleWidth = 1f;
 
         UnityEngine.UI.HorizontalLayoutGroup trayLayout = toolTrayObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
-        trayLayout.padding = new RectOffset(6, 6, 0, 0);
+        trayLayout.padding = new RectOffset(4, 4, 0, 0);
         trayLayout.spacing = 5f;
         trayLayout.childAlignment = TextAnchor.MiddleLeft;
         trayLayout.childControlWidth = true;
@@ -164,7 +175,7 @@ public static class BossBuilderToolbarBuilder
             "AddNodeButton",
             "+ Insert Block",
             toolTrayObject.transform,
-            124f,
+            118f,
             new Color(0.18f, 0.36f, 0.58f, 1f),
             new Color(0.24f, 0.46f, 0.72f, 1f)
         );
@@ -174,7 +185,7 @@ public static class BossBuilderToolbarBuilder
             "EnrageThresholdLabel",
             "Enrage:",
             toolTrayObject.transform,
-            56f,
+            52f,
             13,
             FontStyle.Bold,
             new Color(0.95f, 0.46f, 0.56f, 1f),
@@ -189,7 +200,7 @@ public static class BossBuilderToolbarBuilder
             toolTrayObject.transform,
             presets.EnrageThresholdLabels,
             presets.GetEnrageThresholdIndex(workingBlueprint.enrageHealthRatio),
-            138f,
+            130f,
             0f,
             enrageStyle
         );
@@ -198,7 +209,7 @@ public static class BossBuilderToolbarBuilder
             "EnrageModifierLabel",
             "Bonus:",
             toolTrayObject.transform,
-            52f,
+            48f,
             13,
             FontStyle.Bold,
             new Color(0.95f, 0.46f, 0.56f, 1f),
@@ -211,7 +222,7 @@ public static class BossBuilderToolbarBuilder
             toolTrayObject.transform,
             presets.EnrageModifierLabels,
             (int)workingBlueprint.enrageModifier,
-            176f,
+            166f,
             0f,
             enrageStyle
         );
@@ -220,7 +231,7 @@ public static class BossBuilderToolbarBuilder
             "MirrorToEnrageButton",
             "Copy Phase 1 to 2",
             toolTrayObject.transform,
-            146f,
+            136f,
             0f,
             13,
             new Color(0.98f, 0.94f, 0.96f, 1f),
@@ -234,7 +245,7 @@ public static class BossBuilderToolbarBuilder
             "HealPunishLabel",
             "Healing:",
             toolTrayObject.transform,
-            60f,
+            56f,
             13,
             FontStyle.Bold,
             new Color(0.96f, 0.76f, 0.34f, 1f),
@@ -247,7 +258,7 @@ public static class BossBuilderToolbarBuilder
             toolTrayObject.transform,
             presets.HealPunishLabels,
             (int)workingBlueprint.healPunishMode,
-            136f,
+            128f,
             0f,
             enrageStyle
         );
@@ -256,7 +267,7 @@ public static class BossBuilderToolbarBuilder
             "PaceLabel",
             "Pace:",
             toolTrayObject.transform,
-            42f,
+            38f,
             13,
             FontStyle.Bold,
             new Color(0.48f, 0.88f, 0.96f, 1f),
@@ -275,7 +286,7 @@ public static class BossBuilderToolbarBuilder
             toolTrayObject.transform,
             presets.PaceLabels,
             presets.GetPaceIndex(initialPace),
-            154f,
+            142f,
             0f,
             enrageStyle
         );
@@ -288,8 +299,8 @@ public static class BossBuilderToolbarBuilder
         boxObj.AddComponent<RectTransform>();
 
         UnityEngine.UI.LayoutElement boxElement = boxObj.AddComponent<UnityEngine.UI.LayoutElement>();
-        boxElement.preferredWidth = 178f;
-        boxElement.minWidth = 178f;
+        boxElement.preferredWidth = 164f;
+        boxElement.minWidth = 164f;
 
         UnityEngine.UI.VerticalLayoutGroup verticalLayout = boxObj.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
         verticalLayout.spacing = 2f;

@@ -19,6 +19,7 @@ public class BossBuilderSettingsHandler
     private Color _cachedEnrageThreatColor;
     private Vector2 _lastBaseGridSize;
     private Vector2 _lastEnrageGridSize;
+    private string _cleanBlueprintSnapshotJson = "";
 
     public BossBuilderSettingsHandler(
         BossRulePresets presets,
@@ -214,7 +215,36 @@ public class BossBuilderSettingsHandler
         }
     }
 
-    public void SaveBlueprint(BossGraphCompileResult compileResult)
+    public void CaptureCleanSnapshot()
+    {
+        if (_session == null || _session.WorkingBlueprint == null)
+        {
+            _cleanBlueprintSnapshotJson = "";
+            return;
+        }
+
+        SyncBlueprintNameFromInput();
+        _cleanBlueprintSnapshotJson = JsonUtility.ToJson(_session.WorkingBlueprint);
+    }
+
+    public bool HasUnsavedChanges()
+    {
+        if (_session == null || _session.WorkingBlueprint == null)
+        {
+            return false;
+        }
+
+        SyncBlueprintNameFromInput();
+        string currentJson = JsonUtility.ToJson(_session.WorkingBlueprint);
+        if (currentJson != _cleanBlueprintSnapshotJson)
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    public bool SaveBlueprint(BossGraphCompileResult compileResult)
     {
         BossBlueprintData blueprint = _session.WorkingBlueprint;
         string savedPath;
@@ -225,6 +255,7 @@ public class BossBuilderSettingsHandler
             string savedFileName = Path.GetFileName(savedPath);
             BossSession session = BossSession.GetOrCreate();
             session.SetActiveBlueprint(blueprint, savedFileName);
+            CaptureCleanSnapshot();
 
             string extra = "";
             if (compileResult.IncompleteBlockCount > 0)
@@ -232,11 +263,11 @@ public class BossBuilderSettingsHandler
                 extra = " (" + FormatCount(compileResult.IncompleteBlockCount, "unlinked block", "unlinked blocks") + " ignored in combat)";
             }
             SetStatus("Saved and loaded " + savedFileName + " with " + FormatCount(blueprint.rules.Count, "active rule", "active rules") + extra + ".");
+            return true;
         }
-        else
-        {
-            SetStatus("Save failed: " + errorMessage);
-        }
+
+        SetStatus("Save failed: " + errorMessage);
+        return false;
     }
 
     public void CopyBlueprintCode()
@@ -244,6 +275,42 @@ public class BossBuilderSettingsHandler
         BossBlueprintData blueprint = _session.WorkingBlueprint;
         GUIUtility.systemCopyBuffer = _storage.ToJson(blueprint);
         SetStatus("Copied boss code (" + FormatCount(blueprint.rules.Count, "active rule", "active rules") + ") to the clipboard.");
+    }
+
+    public bool TryMirrorPhase1ToPhase2()
+    {
+        BossBlueprintData blueprint = _session.WorkingBlueprint;
+        if (blueprint == null || blueprint.enrageHealthRatio <= 0.001f)
+        {
+            SetStatus("Choose an Enrage health threshold first to copy Phase 1 blocks into Phase 2.");
+            return false;
+        }
+
+        int phase1Count = _session.CountBlocksInPhase(BossRulePhase.Always);
+        if (phase1Count == 0)
+        {
+            SetStatus("Insert at least one Phase 1 (blue) block before copying to Phase 2.");
+            return false;
+        }
+
+        _session.MirrorPhase1ToPhase2();
+        SetStatus("Copied " + FormatCount(phase1Count, "block", "blocks") + " and their links from Phase 1 to Phase 2.");
+        return true;
+    }
+
+    public bool SaveAndEnterCombat(BossGraphCompileResult compileResult, string combatSceneName)
+    {
+        if (SaveBlueprint(compileResult) == false)
+        {
+            return false;
+        }
+
+        BossSession.GetOrCreate().SetTutorialMode(false);
+        if (string.IsNullOrEmpty(combatSceneName) == false)
+        {
+            UnityEngine.SceneManagement.SceneManager.LoadScene(combatSceneName);
+        }
+        return true;
     }
 
     private void ReportEnrageStatus()

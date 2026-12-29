@@ -56,9 +56,17 @@ public class BossEntranceCutscene : MonoBehaviour
     private void Start()
     {
         ResolveReferences();
-        if (BossSession.Instance != null && BossSession.Instance.IsTutorialMode == true)
+        if (BossSession.Instance != null)
         {
-            return;
+            if (BossSession.Instance.IsTutorialMode == true)
+            {
+                return;
+            }
+            if (BossSession.Instance.ConsumeSkipNextEntranceCutscene() == true)
+            {
+                SnapCameraToCombatStart();
+                return;
+            }
         }
         if (playOnStart == true)
         {
@@ -184,6 +192,41 @@ public class BossEntranceCutscene : MonoBehaviour
         CompleteCutscene(true);
     }
 
+    private void SnapCameraToCombatStart()
+    {
+        if (_cutsceneCamera == null)
+        {
+            return;
+        }
+
+        BossEntranceCameraTimeline.ResolveAnchors(
+            transform,
+            _playerTransform,
+            bossTreeVisuals,
+            out _cachedPlayerPos,
+            out _cachedTrunkPos,
+            out _cachedTrunkXZ,
+            out _cachedCorePos
+        );
+
+        Vector3 handoffPos;
+        Vector3 handoffFocus;
+        BossEntranceCameraTimeline.ComputeCombatHandoffPose(
+            _cachedPlayerPos,
+            _cachedTrunkPos,
+            _playerTransform,
+            cameraHandler,
+            out handoffPos,
+            out handoffFocus
+        );
+        _cutsceneCamera.transform.position = handoffPos;
+        _cutsceneCamera.transform.LookAt(handoffFocus);
+        if (cameraHandler != null)
+        {
+            cameraHandler.SnapAnglesToTransform(_cutsceneCamera.transform);
+        }
+    }
+
     private void CompleteCutscene(bool snapCameraToCombat)
     {
         _isPlaying = false;
@@ -206,24 +249,9 @@ public class BossEntranceCutscene : MonoBehaviour
             _overlay.SetVisible(false);
         }
 
-        if (snapCameraToCombat == true && _cutsceneCamera != null)
+        if (snapCameraToCombat == true)
         {
-            Vector3 handoffPos;
-            Vector3 handoffFocus;
-            BossEntranceCameraTimeline.ComputeCombatHandoffPose(
-                _cachedPlayerPos,
-                _cachedTrunkPos,
-                _playerTransform,
-                cameraHandler,
-                out handoffPos,
-                out handoffFocus
-            );
-            _cutsceneCamera.transform.position = handoffPos;
-            _cutsceneCamera.transform.LookAt(handoffFocus);
-            if (cameraHandler != null)
-            {
-                cameraHandler.SnapAnglesToTransform(_cutsceneCamera.transform);
-            }
+            SnapCameraToCombatStart();
         }
 
         SetGameplayLocked(false);

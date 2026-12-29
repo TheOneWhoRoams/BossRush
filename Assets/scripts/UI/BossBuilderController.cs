@@ -6,6 +6,7 @@ public class BossBuilderController : MonoBehaviour
 {
     [Header("Navigation")]
     [SerializeField] private string mainMenuSceneName = "MainMenu";
+    [SerializeField] private string combatSceneName = "SampleScene";
 
     [Header("Defaults")]
     [SerializeField] private string defaultBlueprintName = "My Boss";
@@ -24,17 +25,14 @@ public class BossBuilderController : MonoBehaviour
     private BossBuilderWireController _wireController;
     private BossBuilderSettingsHandler _settingsHandler;
     private BossBuilderCrossPaneDragHelper _crossPaneDragHelper;
+    private BossBuilderUnsavedModal _unsavedModal;
     private string _lastStatusMessage = "";
 
-    public BossBuilderCrossPaneDragHelper CrossPaneDragHelper
-    {
-        get { return _crossPaneDragHelper; }
-    }
-
-    public BossBuilderGraphSession GraphSession
-    {
-        get { return _session; }
-    }
+    public BossBuilderCrossPaneDragHelper CrossPaneDragHelper { get { return _crossPaneDragHelper; } }
+    public BossBuilderGraphSession GraphSession { get { return _session; } }
+    public BossBuilderUnsavedModal UnsavedModal { get { return _unsavedModal; } }
+    public BossBuilderLayout Layout { get { return _layout; } }
+    public bool HasUnsavedChanges { get { if (_settingsHandler == null) { return false; } return _settingsHandler.HasUnsavedChanges(); } }
 
     private void Awake()
     {
@@ -64,11 +62,15 @@ public class BossBuilderController : MonoBehaviour
         _settingsHandler = new BossBuilderSettingsHandler(_presets, _storage, _layout, _session, ApplySplitModeAndBounds, SetStatus);
         _session.BindHandlers(_wireController, HandleBlockDataChanged, HandleBlockMoved, HandleBlockDeleteRequested, HandleBlockRightClicked);
 
+        _unsavedModal = new BossBuilderUnsavedModal();
+        _unsavedModal.Build(_layout.CanvasRect, ui, HandleUnsavedSaveAndLeave, HandleUnsavedDiscard);
+
         BindEvents();
         Canvas.ForceUpdateCanvases();
         _settingsHandler.LoadPendingBlueprintIfAny();
         ApplySplitModeAndBounds();
         CompileAndRefreshGraph();
+        _settingsHandler.CaptureCleanSnapshot();
     }
 
     private void Start()
@@ -87,6 +89,7 @@ public class BossBuilderController : MonoBehaviour
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame == true)
         {
+            if (_unsavedModal != null && _unsavedModal.IsOpen == true) { _unsavedModal.Close(); return; }
             if (_contextMenu != null && _contextMenu.IsOpen == true) { _contextMenu.Close(); }
             if (_wireController != null && _wireController.HasActiveSourcePin == true)
             {
@@ -102,7 +105,8 @@ public class BossBuilderController : MonoBehaviour
 
         if (_layout != null && _layout.TooltipOverlay != null)
         {
-            bool suppressTooltip = (_contextMenu != null && _contextMenu.IsOpen == true)
+            bool suppressTooltip = (_unsavedModal != null && _unsavedModal.IsOpen == true)
+                || (_contextMenu != null && _contextMenu.IsOpen == true)
                 || (_wireController != null && _wireController.HasActiveSourcePin == true)
                 || (_crossPaneDragHelper != null && _crossPaneDragHelper.IsDraggingAcrossPanes == true);
             _layout.TooltipOverlay.Tick(Time.unscaledDeltaTime, suppressTooltip);
@@ -130,6 +134,7 @@ public class BossBuilderController : MonoBehaviour
             }
         }
 
+        if (_unsavedModal != null) { _unsavedModal.Dispose(); _unsavedModal = null; }
         if (_textures != null)
         {
             _textures.Dispose();
@@ -140,7 +145,12 @@ public class BossBuilderController : MonoBehaviour
     public void HandleBackClicked()
     {
         _wireController.CancelActiveWireConnection("");
-        if (string.IsNullOrEmpty(mainMenuSceneName) == false) { SceneManager.LoadScene(mainMenuSceneName); }
+        if (_settingsHandler != null && _settingsHandler.HasUnsavedChanges() == true && _unsavedModal != null)
+        {
+            _unsavedModal.Open("Your boss blueprint has unsaved edits. Save before returning to the Main Menu?");
+            return;
+        }
+        LoadMainMenuScene();
     }
 
     public void HandleInsertButtonClicked()
@@ -162,32 +172,31 @@ public class BossBuilderController : MonoBehaviour
     public void HandleMirrorToEnrageClicked()
     {
         _wireController.CancelActiveWireConnection("");
-        BossBlueprintData blueprint = _session.WorkingBlueprint;
-        if (blueprint == null || blueprint.enrageHealthRatio <= 0.001f)
-        {
-            SetStatus("Choose an Enrage health threshold first to copy Phase 1 blocks into Phase 2.");
-            return;
-        }
-
-        int phase1Count = _session.CountBlocksInPhase(BossRulePhase.Always);
-        if (phase1Count == 0)
-        {
-            SetStatus("Insert at least one Phase 1 (blue) block before copying to Phase 2.");
-            return;
-        }
-
-        _session.MirrorPhase1ToPhase2();
-        CompileAndRefreshGraph();
-        SetStatus("Copied " + BossBuilderSettingsHandler.FormatCount(phase1Count, "block", "blocks") + " and their links from Phase 1 to Phase 2.");
+        if (_settingsHandler.TryMirrorPhase1ToPhase2() == true) { CompileAndRefreshGraph(); }
     }
 
     public void HandleSaveClicked()
     {
         _wireController.CancelActiveWireConnection("");
         _settingsHandler.SyncBlueprintNameFromInput();
-        BossGraphCompileResult compileResult = CompileAndRefreshGraph();
-        _settingsHandler.SaveBlueprint(compileResult);
+        _settingsHandler.SaveBlueprint(CompileAndRefreshGraph());
     }
+
+    public void HandleSaveAndFightClicked()
+    {
+        _wireController.CancelActiveWireConnection("");
+        _settingsHandler.SyncBlueprintNameFromInput();
+        _settingsHandler.SaveAndEnterCombat(CompileAndRefreshGraph(), combatSceneName);
+    }
+
+    private void HandleUnsavedSaveAndLeave()
+    {
+        _settingsHandler.SyncBlueprintNameFromInput();
+        if (_settingsHandler.SaveBlueprint(CompileAndRefreshGraph()) == true) { LoadMainMenuScene(); }
+    }
+
+    private void HandleUnsavedDiscard() { LoadMainMenuScene(); }
+    private void LoadMainMenuScene() { if (string.IsNullOrEmpty(mainMenuSceneName) == false) { SceneManager.LoadScene(mainMenuSceneName); } }
 
     public void HandleCopyJsonClicked()
     {
@@ -214,6 +223,7 @@ public class BossBuilderController : MonoBehaviour
         _layout.PaceDropdown.onValueChanged.AddListener(_settingsHandler.HandlePaceChanged);
         _layout.CopyJsonButton.onClick.AddListener(HandleCopyJsonClicked);
         _layout.SaveButton.onClick.AddListener(HandleSaveClicked);
+        if (_layout.SaveAndFightButton != null) { _layout.SaveAndFightButton.onClick.AddListener(HandleSaveAndFightClicked); }
 
         _contextMenu.OnInsertBlockRequested += HandleInsertBlockRequested;
         _contextMenu.OnInsertFightStartTriggerRequested += HandleInsertFightStartTriggerRequested;

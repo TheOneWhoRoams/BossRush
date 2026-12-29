@@ -98,6 +98,26 @@ public static class BossBuilderTooltipCatalog
                 "Copies your boss blueprint as text so you can paste, share, or load it on another computer."
             );
         }
+
+        if (refs.SaveButton != null)
+        {
+            BossBuilderTooltipTarget.Attach(
+                refs.SaveButton.gameObject,
+                overlay,
+                "Save Boss",
+                "Saves this blueprint to your Rulesets folder and sets it as the active boss."
+            );
+        }
+
+        if (refs.SaveAndFightButton != null)
+        {
+            BossBuilderTooltipTarget.Attach(
+                refs.SaveAndFightButton.gameObject,
+                overlay,
+                "Save & Fight",
+                "Saves this blueprint and immediately enters the arena to test your boss."
+            );
+        }
     }
 
     public static void AttachConditionTooltips(BossGraphBlockRefs refs, BossBuilderTooltipOverlay overlay)

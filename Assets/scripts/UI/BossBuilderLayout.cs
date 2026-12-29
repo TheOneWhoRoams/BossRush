@@ -55,6 +55,7 @@ public class BossBuilderLayout
     public UnityEngine.UI.Text EnrageThreatText { get { if (_toolbar == null) { return null; } return _toolbar.EnrageThreatText; } }
     public UnityEngine.UI.Button CopyJsonButton { get { if (_toolbar == null) { return null; } return _toolbar.CopyJsonButton; } }
     public UnityEngine.UI.Button SaveButton { get { if (_toolbar == null) { return null; } return _toolbar.SaveButton; } }
+    public UnityEngine.UI.Button SaveAndFightButton { get { if (_toolbar == null) { return null; } return _toolbar.SaveAndFightButton; } }
     public UnityEngine.UI.Text StatusText { get { if (_toolbar == null) { return null; } return _toolbar.StatusText; } }
 
     public void Build(
