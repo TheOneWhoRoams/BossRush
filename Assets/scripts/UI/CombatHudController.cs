@@ -49,6 +49,12 @@ public class CombatHudController : MonoBehaviour
 
     private void Awake()
     {
+        if (BossSession.IsMenuShowcaseActive == true)
+        {
+            enabled = false;
+            return;
+        }
+
         ResolveFallbackReferences();
 
         Font uiFont = UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");

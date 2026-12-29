@@ -9,15 +9,26 @@ public class BossSession : MonoBehaviour
     private bool _editActiveOnNextBuilderOpen;
     private bool _isTutorialMode;
     private bool _skipNextEntranceCutscene;
+    private bool _isMenuShowcaseMode;
 
     public static BossSession Instance
     {
         get { return _instance; }
     }
 
+    public static bool IsMenuShowcaseActive
+    {
+        get { return _instance != null && _instance._isMenuShowcaseMode == true; }
+    }
+
     public bool IsTutorialMode
     {
         get { return _isTutorialMode; }
+    }
+
+    public bool IsMenuShowcaseMode
+    {
+        get { return _isMenuShowcaseMode; }
     }
 
     public BossBlueprintData ActiveBlueprint
@@ -115,6 +126,11 @@ public class BossSession : MonoBehaviour
     public void SetTutorialMode(bool isTutorial)
     {
         _isTutorialMode = isTutorial;
+    }
+
+    public void SetMenuShowcaseMode(bool isShowcase)
+    {
+        _isMenuShowcaseMode = isShowcase;
     }
 
     public void RequestSkipNextEntranceCutscene()

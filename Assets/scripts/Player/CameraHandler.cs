@@ -95,6 +95,12 @@ public class CameraHandler : MonoBehaviour
 
     private void Start()
     {
+        if (BossSession.IsMenuShowcaseActive == true)
+        {
+            enabled = false;
+            return;
+        }
+
         SetCursorLocked(true);
 
         _currentOffset = cameraOffset;

@@ -99,7 +99,7 @@ public class BossBrain : MonoBehaviour
 
     private void Start()
     {
-        if (BossSession.Instance != null && BossSession.Instance.IsTutorialMode == true)
+        if (BossSession.Instance != null && (BossSession.Instance.IsTutorialMode == true || BossSession.Instance.IsMenuShowcaseMode == true))
         {
             return;
         }

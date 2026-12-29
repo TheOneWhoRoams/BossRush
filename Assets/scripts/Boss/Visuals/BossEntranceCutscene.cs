@@ -58,7 +58,7 @@ public class BossEntranceCutscene : MonoBehaviour
         ResolveReferences();
         if (BossSession.Instance != null)
         {
-            if (BossSession.Instance.IsTutorialMode == true)
+            if (BossSession.Instance.IsTutorialMode == true || BossSession.Instance.IsMenuShowcaseMode == true)
             {
                 return;
             }

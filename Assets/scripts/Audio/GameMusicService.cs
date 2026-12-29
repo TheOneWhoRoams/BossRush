@@ -94,6 +94,8 @@ public class GameMusicService : MonoBehaviour
 
     public static void SetBossPhase2Active(bool isPhase2)
     {
+        if (BossSession.IsMenuShowcaseActive == true) { return; }
+
         GameMusicService service = GetOrCreate();
         if (service == null) { return; }
 
@@ -220,6 +222,8 @@ public class GameMusicService : MonoBehaviour
 
     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (mode == LoadSceneMode.Additive) { return; }
+
         _isBossPhase2 = false;
         _isOutcomeMuted = false;
         if (_bank == null)
@@ -268,6 +272,8 @@ public class GameMusicService : MonoBehaviour
 
     private MusicTrackRole ResolveTrackRole(string sceneName)
     {
+        if (BossSession.IsMenuShowcaseActive == true) { return MusicTrackRole.Menu; }
+
         if (sceneName == MainMenuSceneName || sceneName == BuilderSceneName)
         {
             return MusicTrackRole.Menu;

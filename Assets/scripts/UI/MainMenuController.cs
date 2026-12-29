@@ -16,9 +16,11 @@ public class MainMenuController : MonoBehaviour
     private MainMenuLoadModal _loadModal;
     private GameSettingsModalView _settingsModal;
     private MainMenuCreditsModal _creditsModal;
+    private MainMenuDioramaController _dioramaController;
 
     public GameSettingsModalView SettingsModal { get { return _settingsModal; } }
     public MainMenuCreditsModal CreditsModal { get { return _creditsModal; } }
+    public MainMenuDioramaController DioramaController { get { return _dioramaController; } }
 
     private void Awake()
     {
@@ -91,6 +93,7 @@ public class MainMenuController : MonoBehaviour
         BossSession existingSession = BossSession.Instance;
         if (existingSession != null)
         {
+            existingSession.SetMenuShowcaseMode(false);
             existingSession.SetTutorialMode(false);
         }
 
@@ -108,6 +111,7 @@ public class MainMenuController : MonoBehaviour
 
         UiAudioService.PlayConfirm();
         BossSession session = BossSession.GetOrCreate();
+        session.SetMenuShowcaseMode(false);
         session.SetTutorialMode(true);
         SceneManager.LoadScene(playSceneName);
     }
@@ -125,6 +129,7 @@ public class MainMenuController : MonoBehaviour
         BossSession existingSession = BossSession.Instance;
         if (existingSession != null)
         {
+            existingSession.SetMenuShowcaseMode(false);
             existingSession.ConsumePendingEditBlueprint();
         }
 
@@ -187,6 +192,10 @@ public class MainMenuController : MonoBehaviour
 
         _creditsModal = new MainMenuCreditsModal(_ui);
         _creditsModal.Build(_viewRefs.CanvasTransform);
+
+        _dioramaController = GetComponent<MainMenuDioramaController>();
+        if (_dioramaController == null) { _dioramaController = gameObject.AddComponent<MainMenuDioramaController>(); }
+        _dioramaController.Initialize(_viewRefs.DioramaFadeVeil, _viewRefs.DioramaDissolveOverlay);
     }
 
     private void HandleRefreshListClicked()
@@ -321,6 +330,7 @@ public class MainMenuController : MonoBehaviour
         UiAudioService.PlayConfirm();
 
         BossSession session = BossSession.GetOrCreate();
+        session.SetMenuShowcaseMode(false);
         session.SetActiveBlueprint(loadedBlueprint, fileName);
         session.RequestEditActiveInBuilder();
 

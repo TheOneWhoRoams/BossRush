@@ -97,7 +97,10 @@ public class BossArenaAtmosphereController : MonoBehaviour
         {
             _sigilBreather.ApplyRuntimeMaterial();
         }
-        _ambiencePlayer.SetActive(true);
+        if (BossSession.IsMenuShowcaseActive == false)
+        {
+            _ambiencePlayer.SetActive(true);
+        }
 
         ApplyEclipseState(true);
     }

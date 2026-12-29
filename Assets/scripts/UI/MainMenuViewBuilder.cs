@@ -3,6 +3,8 @@ using UnityEngine;
 public class MainMenuViewRefs
 {
     public Transform CanvasTransform;
+    public UnityEngine.UI.RawImage DioramaDissolveOverlay;
+    public UnityEngine.UI.Image DioramaFadeVeil;
     public UnityEngine.UI.Button PlayButton;
     public UnityEngine.UI.Button CreateButton;
     public UnityEngine.UI.Button LoadButton;
@@ -20,12 +22,12 @@ public static class MainMenuViewBuilder
 {
     private const float ReferenceWidth = 1920f;
     private const float ReferenceHeight = 1080f;
-    private const float CardWidth = 440f;
-    private const float ButtonHeight = 56f;
+    private const float CardWidth = 408f;
+    private const float ButtonHeight = 48f;
     private const int TitleFontSize = 44;
-    private const int SubtitleFontSize = 18;
-    private const int ButtonFontSize = 22;
-    private const int StatusFontSize = 15;
+    private const int SubtitleFontSize = 17;
+    private const int ButtonFontSize = 20;
+    private const int StatusFontSize = 14;
 
     public static MainMenuViewRefs Build(Transform parent, ProceduralUiFactory ui)
     {
@@ -34,7 +36,20 @@ public static class MainMenuViewBuilder
         GameObject canvasObject = ui.CreateOverlayCanvas("MainMenuCanvas", parent, ReferenceWidth, ReferenceHeight);
         refs.CanvasTransform = canvasObject.transform;
 
-        RectTransform backdropRect = ui.CreatePanel("Backdrop", refs.CanvasTransform, new Color(0.07f, 0.08f, 0.11f, 1f), false);
+        GameObject dissolveObj = new GameObject("DioramaDissolveOverlay");
+        dissolveObj.transform.SetParent(refs.CanvasTransform, false);
+        RectTransform dissolveRect = dissolveObj.AddComponent<RectTransform>();
+        ProceduralUiFactory.StretchFull(dissolveRect);
+        refs.DioramaDissolveOverlay = dissolveObj.AddComponent<UnityEngine.UI.RawImage>();
+        refs.DioramaDissolveOverlay.color = new Color(1f, 1f, 1f, 0f);
+        refs.DioramaDissolveOverlay.raycastTarget = false;
+        dissolveObj.SetActive(false);
+
+        RectTransform fadeVeilRect = ui.CreatePanel("DioramaFadeVeil", refs.CanvasTransform, new Color(0.02f, 0.03f, 0.05f, 0f), false);
+        ProceduralUiFactory.StretchFull(fadeVeilRect);
+        refs.DioramaFadeVeil = fadeVeilRect.GetComponent<UnityEngine.UI.Image>();
+
+        RectTransform backdropRect = ui.CreatePanel("Backdrop", refs.CanvasTransform, new Color(0.02f, 0.03f, 0.05f, 0.16f), false);
         ProceduralUiFactory.StretchFull(backdropRect);
 
         RectTransform cardRect = CreateMenuCard(backdropRect, ui);
@@ -149,16 +164,20 @@ public static class MainMenuViewBuilder
 
     private static RectTransform CreateMenuCard(Transform parent, ProceduralUiFactory ui)
     {
-        RectTransform cardRect = ui.CreatePanel("MenuCard", parent, new Color(0.11f, 0.13f, 0.18f, 0.96f), false);
+        RectTransform cardRect = ui.CreatePanel("MenuCard", parent, new Color(0.05f, 0.07f, 0.11f, 0.48f), false);
         cardRect.anchorMin = new Vector2(0.5f, 0.5f);
         cardRect.anchorMax = new Vector2(0.5f, 0.5f);
         cardRect.pivot = new Vector2(0.5f, 0.5f);
         cardRect.anchoredPosition = Vector2.zero;
         cardRect.sizeDelta = new Vector2(CardWidth, 0f);
 
+        UnityEngine.UI.Outline cardOutline = cardRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
+        cardOutline.effectColor = new Color(0.36f, 0.44f, 0.58f, 0.42f);
+        cardOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
         UnityEngine.UI.VerticalLayoutGroup layout = cardRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
-        layout.padding = new RectOffset(32, 32, 36, 32);
-        layout.spacing = 12f;
+        layout.padding = new RectOffset(28, 28, 26, 22);
+        layout.spacing = 10f;
         layout.childAlignment = TextAnchor.UpperCenter;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
@@ -174,27 +193,29 @@ public static class MainMenuViewBuilder
 
     private static void CreateTitleBlock(Transform parent, ProceduralUiFactory ui)
     {
-        ui.CreateHeightLabel(
+        UnityEngine.UI.Text titleText = ui.CreateHeightLabel(
             "TitleText",
             "BOSSRUSH",
             parent,
             TitleFontSize,
             FontStyle.Bold,
-            new Color(0.95f, 0.96f, 0.98f, 1f),
-            56f,
+            new Color(0.97f, 0.98f, 1f, 1f),
+            52f,
             TextAnchor.MiddleCenter
         );
+        CombatHudBarBuilder.AddTextShadow(titleText.gameObject);
 
-        ui.CreateHeightLabel(
+        UnityEngine.UI.Text subtitleText = ui.CreateHeightLabel(
             "SubtitleText",
             "Boss Encounter Builder",
             parent,
             SubtitleFontSize,
             FontStyle.Normal,
-            new Color(0.62f, 0.68f, 0.78f, 1f),
-            26f,
+            new Color(0.76f, 0.82f, 0.90f, 1f),
+            24f,
             TextAnchor.MiddleCenter
         );
+        CombatHudBarBuilder.AddTextShadow(subtitleText.gameObject);
     }
 
     private static void BuildLoadedRulesetIndicator(Transform parent, ProceduralUiFactory ui, MainMenuViewRefs refs)
