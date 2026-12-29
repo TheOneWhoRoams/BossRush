@@ -185,7 +185,7 @@ public class BossAttackModifierCatalog
     {
         // Vine Lash Combo
         Register(BossCommandType.VineLashCombo, BossAttackModifier.VineLash_TrunkSpin90, "Sideways Trunk Spin (+6)", 6, "Replaces the final slam with a full-circle sideways spin.");
-        Register(BossCommandType.VineLashCombo, BossAttackModifier.VineLash_TruncatedMixUp, "Shortened Combo (+2)", 2, "Stops after the second lash and recovers quickly.");
+        Register(BossCommandType.VineLashCombo, BossAttackModifier.VineLash_TruncatedMixUp, "Shortened Combo (+3)", 3, "Stops after the second lash and recovers quickly.");
         Register(BossCommandType.VineLashCombo, BossAttackModifier.VineLash_StandaloneSlam, "Direct Slam (-4)", -4, "Skips the vine lashes and uses a delayed slam directly.");
 
         // Root Sweep
@@ -200,12 +200,12 @@ public class BossAttackModifierCatalog
         // Bloom
         Register(BossCommandType.Bloom, BossAttackModifier.Bloom_Staggered, "Staggered Bloom (+4)", 4, "Blooms flowers one after another instead of all at once.");
         Register(BossCommandType.Bloom, BossAttackModifier.Bloom_PursuitOrb, "Pursuit Orb (+9)", 9, "Creates one large glowing orb that chases the player.");
-        Register(BossCommandType.Bloom, BossAttackModifier.Bloom_Minefield, "Minefield (+6)", 6, "Leaves flowers armed in place as proximity mines.");
+        Register(BossCommandType.Bloom, BossAttackModifier.Bloom_Minefield, "Minefield (+5)", 5, "Leaves flowers armed in place as proximity mines.");
 
         // Glyph Rupture
         Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_Aftershock, "Aftershock (+8)", 8, "Triggers a second inner pulse before the outer blast.");
-        Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_InvertedSequence, "Reversed Order (+7)", 7, "Triggers the outer blast first, followed by the inner blast.");
-        Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_CompactRepel, "Close Pushback (-4)", -4, "Creates a smaller, faster pushback and removes the outer blast.");
+        Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_InvertedSequence, "Reversed Order (+6)", 6, "Triggers the outer blast first, followed by the inner blast.");
+        Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_CompactRepel, "Close Pushback (-3)", -3, "Creates a smaller, faster pushback and removes the outer blast.");
     }
 
     private void Register(

@@ -57,6 +57,9 @@ public class BossBrain : MonoBehaviour
     private bool _isInitialized;
     private float _activeEnrageHealthRatio = 0.5f;
     private BossEnrageModifier _activeEnrageModifier = BossEnrageModifier.None;
+    private BossRuleData _onEnrageRule;
+    private bool _hasPendingOnEnrageMove;
+    private bool _hasConsumedOnEnrageMove;
 
     private BossAttackVisuals _attackVisuals;
     private BossCombatAttackRigs _combatAttackRigs;
@@ -207,6 +210,11 @@ public class BossBrain : MonoBehaviour
     private void Update()
     {
         TickPersistentHazards();
+
+        if (TryExecutePendingOnEnrageMove() == true)
+        {
+            return;
+        }
 
         if (TryExecutePendingHealPunish() == true)
         {
@@ -410,6 +418,8 @@ public class BossBrain : MonoBehaviour
         _isStaggered = false;
         _isPhase2 = false;
         _hasLastExecutedCommand = false;
+        _hasPendingOnEnrageMove = false;
+        _hasConsumedOnEnrageMove = false;
 
         CancelActiveCommand();
 
@@ -529,6 +539,7 @@ public class BossBrain : MonoBehaviour
         }
 
         _compiledRules = _compiler.Compile(blueprint);
+        _onEnrageRule = _compiler.FindOnEnrageRule(blueprint);
         _hasEnragedRuleset = HasAnyEnragedRules(_compiledRules);
     }
 
@@ -966,6 +977,41 @@ public class BossBrain : MonoBehaviour
         return true;
     }
 
+    private bool TryExecutePendingOnEnrageMove()
+    {
+        if (_hasPendingOnEnrageMove == false || _onEnrageRule == null || _compiler == null || _context == null)
+        {
+            return false;
+        }
+
+        if (CanConsiderHealPunish() == false || _isExecutingCommand == true)
+        {
+            return false;
+        }
+
+        _hasPendingOnEnrageMove = false;
+        _hasConsumedOnEnrageMove = true;
+
+        IBossCommand enrageCommand = _compiler.CompileCommand(_onEnrageRule);
+        if (enrageCommand == null)
+        {
+            return false;
+        }
+
+        _context.SetInterruptibleRecovery(false);
+        _activeConditionalRule = null;
+        _activeCommandType = _onEnrageRule.commandType;
+        _activeAttackModifier = _onEnrageRule.attackModifier;
+        _applyPostAttackLockoutOnFinish = true;
+        _hasLastExecutedCommand = true;
+        _lastExecutedCommandType = _onEnrageRule.commandType;
+        _activeCommand = enrageCommand;
+        _activeCommandName = ResolveCommandDisplayName(enrageCommand) + " (On Enrage)";
+        _isExecutingCommand = true;
+        _activeCommandCoroutine = StartCoroutine(ExecuteCommandRoutine(_activeCommand));
+        return true;
+    }
+
     private bool TryExecutePendingHealPunish()
     {
         if (_healPunishMonitor == null || _compiler == null || _context == null)
@@ -1141,6 +1187,11 @@ public class BossBrain : MonoBehaviour
         if (healthRatio <= _activeEnrageHealthRatio)
         {
             _isPhase2 = true;
+
+            if (_onEnrageRule != null && _hasConsumedOnEnrageMove == false)
+            {
+                _hasPendingOnEnrageMove = true;
+            }
 
             if (_context != null)
             {

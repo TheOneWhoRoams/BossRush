@@ -246,6 +246,7 @@ public class BossBuilderController : MonoBehaviour
         _layout.SaveButton.onClick.AddListener(HandleSaveClicked);
 
         _contextMenu.OnInsertBlockRequested += HandleInsertBlockRequested;
+        _contextMenu.OnInsertEnrageTriggerRequested += HandleInsertEnrageTriggerRequested;
         _contextMenu.OnTidyLayoutRequested += HandleTidyLayoutRequested;
         _contextMenu.OnDuplicateBlockRequested += HandleDuplicateBlockRequested;
         _contextMenu.OnDisconnectBlockRequested += HandleDisconnectBlockRequested;
@@ -299,6 +300,27 @@ public class BossBuilderController : MonoBehaviour
         SpawnBlockView(block);
         CompileAndRefreshGraph();
         SetStatus("Inserted a " + blockType.ToString() + " block. Drag or click pins to connect blocks into a complete English rule.");
+    }
+
+    private void HandleInsertEnrageTriggerRequested(Vector2 localPos)
+    {
+        _lastActivePhase = BossRulePhase.EnragedOnly;
+        string blockId = "block_" + _nextBlockNumber.ToString();
+        _nextBlockNumber = _nextBlockNumber + 1;
+
+        BossGraphBlockData block = BossGraphCompiler.CreateDefaultBlock(
+            blockId,
+            BossGraphBlockType.Condition,
+            BossRulePhase.EnragedOnly,
+            localPos.x,
+            localPos.y,
+            _presets
+        );
+        block.conditionType = BossConditionType.OnEnrage;
+        _workingBlueprint.graphBlocks.Add(block);
+        SpawnBlockView(block);
+        CompileAndRefreshGraph();
+        SetStatus("Inserted an On Enrage trigger. Connect THEN to an Action block to pick the boss's Phase 2 opening attack.");
     }
 
     private void HandleTidyLayoutRequested(BossRulePhase phase)

@@ -12,6 +12,7 @@ public class BossGraphContextMenu
     private UnityEngine.UI.Text _headerText;
 
     private GameObject _workspaceSectionObject;
+    private GameObject _enrageTriggerButtonObject;
     private GameObject _blockSectionObject;
 
     private BossRulePhase _targetPhase;
@@ -31,6 +32,7 @@ public class BossGraphContextMenu
     }
 
     public event Action<BossRulePhase, BossGraphBlockType, Vector2> OnInsertBlockRequested;
+    public event Action<Vector2> OnInsertEnrageTriggerRequested;
     public event Action<BossRulePhase> OnTidyLayoutRequested;
     public event Action<string> OnDuplicateBlockRequested;
     public event Action<string> OnDisconnectBlockRequested;
@@ -130,6 +132,10 @@ public class BossGraphContextMenu
         {
             _workspaceSectionObject.SetActive(true);
         }
+        if (_enrageTriggerButtonObject != null)
+        {
+            _enrageTriggerButtonObject.SetActive(phase == BossRulePhase.EnragedOnly);
+        }
         if (_blockSectionObject != null)
         {
             _blockSectionObject.SetActive(false);
@@ -216,6 +222,16 @@ public class BossGraphContextMenu
             new Color(0.20f, 0.48f, 0.64f, 1f)
         );
         insertCondition.onClick.AddListener(HandleInsertCondition);
+
+        UnityEngine.UI.Button insertEnrageOpener = CreateMenuItem(
+            "InsertEnrageOpenerBtn",
+            "Insert Enrage Opener (Once)",
+            _workspaceSectionObject.transform,
+            new Color(0.56f, 0.14f, 0.30f, 1f),
+            new Color(0.76f, 0.22f, 0.42f, 1f)
+        );
+        insertEnrageOpener.onClick.AddListener(HandleInsertEnrageTrigger);
+        _enrageTriggerButtonObject = insertEnrageOpener.gameObject;
 
         UnityEngine.UI.Button insertAction = CreateMenuItem(
             "InsertActionBtn",
@@ -315,6 +331,15 @@ public class BossGraphContextMenu
         if (OnInsertBlockRequested != null)
         {
             OnInsertBlockRequested.Invoke(_targetPhase, BossGraphBlockType.Condition, _targetWorkspacePos);
+        }
+    }
+
+    private void HandleInsertEnrageTrigger()
+    {
+        Close();
+        if (OnInsertEnrageTriggerRequested != null)
+        {
+            OnInsertEnrageTriggerRequested.Invoke(_targetWorkspacePos);
         }
     }
 

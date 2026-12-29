@@ -4,6 +4,7 @@ using UnityEngine;
 public class BossRulePresets
 {
     private readonly List<string> _conditionLabels;
+    private readonly List<string> _phase2ConditionLabels;
     private readonly List<string> _commandLabels;
 
     private readonly List<string> _rangeLabels;
@@ -47,6 +48,11 @@ public class BossRulePresets
     public List<string> ConditionLabels
     {
         get { return _conditionLabels; }
+    }
+
+    public List<string> Phase2ConditionLabels
+    {
+        get { return _phase2ConditionLabels; }
     }
 
     public List<string> CommandLabels
@@ -115,6 +121,11 @@ public class BossRulePresets
         _conditionLabels.Add("Player is Within");
         _conditionLabels.Add("Player is Beyond");
 
+        _phase2ConditionLabels = new List<string>();
+        _phase2ConditionLabels.Add("Player is Within");
+        _phase2ConditionLabels.Add("Player is Beyond");
+        _phase2ConditionLabels.Add("Boss Enrages (Once)");
+
         _commandLabels = new List<string>();
         _commandLabels.Add("Shockwave");
         _commandLabels.Add("Root Sweep");
@@ -129,33 +140,34 @@ public class BossRulePresets
         _rangeLabels.Add("Far Range");
         _rangeValues = new float[] { 6f, 12f, 18f };
 
+        // Convex threat curve: basic moves stay cheap (~9-23) while maxed upgrades climb sharply (~44-61)
         _windupLabels = new List<string>();
         _windupLabels.Add("Fast");
         _windupLabels.Add("Medium");
         _windupLabels.Add("Slow");
         _windupValues = new float[] { 0.7f, 1.2f, 1.9f };
-        _windupThreatCosts = new int[] { 15, 8, 3 };
+        _windupThreatCosts = new int[] { 14, 6, 2 };
 
         _damageLabels = new List<string>();
         _damageLabels.Add("Light");
         _damageLabels.Add("Medium");
         _damageLabels.Add("Heavy");
         _damageValues = new float[] { 15f, 25f, 40f };
-        _damageThreatCosts = new int[] { 5, 10, 18 };
+        _damageThreatCosts = new int[] { 3, 7, 15 };
 
         _radiusLabels = new List<string>();
         _radiusLabels.Add("Small");
         _radiusLabels.Add("Medium");
         _radiusLabels.Add("Large");
         _radiusValues = new float[] { 6f, 10f, 14f };
-        _radiusThreatCosts = new int[] { 4, 8, 14 };
+        _radiusThreatCosts = new int[] { 2, 5, 11 };
 
         _cooldownLabels = new List<string>();
         _cooldownLabels.Add("Short");
         _cooldownLabels.Add("Normal");
         _cooldownLabels.Add("Long");
         _cooldownValues = new float[] { 2.5f, 4.5f, 8.0f };
-        _cooldownThreatCosts = new int[] { 12, 6, 2 };
+        _cooldownThreatCosts = new int[] { 11, 5, 2 };
 
         _phaseLabels = new List<string>();
         _phaseLabels.Add("Always");
@@ -167,29 +179,29 @@ public class BossRulePresets
         _enrageThresholdLabels.Add("At 50% Health");
         _enrageThresholdLabels.Add("At 75% Health");
         _enrageThresholdValues = new float[] { 0f, 0.25f, 0.50f, 0.75f };
-        // Diminishing-returns budget curve: Off=120 flat, 50%=(100/150) balanced sweet spot, 75%=(100/130), 25%=(100/190)
-        _baseThreatBudgetCaps = new int[] { 120, 100, 100, 100 };
+        // Diminishing-returns budget curve: Off=150 single phase, 75%=(100/130), 50%=(100/150), 25%=(100/190)
+        _baseThreatBudgetCaps = new int[] { 150, 100, 100, 100 };
         _enrageThreatBudgetCaps = new int[] { 0, 190, 150, 130 };
 
         _enrageModifierLabels = new List<string>();
         _enrageModifierLabels.Add("None (+0)");
-        _enrageModifierLabels.Add("Faster Cooldowns (+12)");
-        _enrageModifierLabels.Add("Faster Wind-Ups (+16)");
-        _enrageModifierLabels.Add("Relentless (+26)");
-        _enrageModifierBaseCosts = new int[] { 0, 12, 16, 26 };
+        _enrageModifierLabels.Add("Faster Cooldowns (+14)");
+        _enrageModifierLabels.Add("Faster Wind-Ups (+18)");
+        _enrageModifierLabels.Add("Relentless (+30)");
+        _enrageModifierBaseCosts = new int[] { 0, 14, 18, 30 };
 
         _healPunishLabels = new List<string>();
         _healPunishLabels.Add("Ignore (+0)");
         _healPunishLabels.Add("When Idle (+8)");
-        _healPunishLabels.Add("Strict (+15)");
-        _healPunishThreatCosts = new int[] { 0, 8, 15 };
+        _healPunishLabels.Add("Strict (+16)");
+        _healPunishThreatCosts = new int[] { 0, 8, 16 };
 
         _paceLabels = new List<string>();
-        _paceLabels.Add("Slow (+15 Budget)");
+        _paceLabels.Add("Slow (+20 Budget)");
         _paceLabels.Add("Normal (+0)");
-        _paceLabels.Add("Fast (-15 Budget)");
+        _paceLabels.Add("Fast (-20 Budget)");
         _paceModes = new BossPaceMode[] { BossPaceMode.Deliberate, BossPaceMode.Normal, BossPaceMode.Aggressive };
-        _paceBudgetDeltas = new int[] { 15, 0, -15 };
+        _paceBudgetDeltas = new int[] { 20, 0, -20 };
 
         _modifierCatalog = new BossAttackModifierCatalog();
     }
@@ -393,6 +405,16 @@ public class BossRulePresets
         if (_modifierCatalog != null)
         {
             total = total + _modifierCatalog.GetThreatCostDelta(ruleData.commandType, ruleData.attackModifier);
+        }
+
+        if (ruleData.conditionType == BossConditionType.OnEnrage)
+        {
+            total = Mathf.RoundToInt(total * 0.5f);
+            if (total < 5)
+            {
+                total = 5;
+            }
+            return total;
         }
 
         if (total < 1)

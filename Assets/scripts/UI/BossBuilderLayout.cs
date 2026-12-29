@@ -303,8 +303,20 @@ public class BossBuilderLayout
         GameObject viewportObj = new GameObject(paneName + "_Viewport");
         viewportObj.transform.SetParent(scrollRectTransform, false);
         RectTransform viewportRect = viewportObj.AddComponent<RectTransform>();
-        ProceduralUiFactory.StretchFull(viewportRect);
+        viewportRect.anchorMin = Vector2.zero;
+        viewportRect.anchorMax = Vector2.one;
+        viewportRect.offsetMin = Vector2.zero;
+        viewportRect.offsetMax = new Vector2(-12f, 0f);
         viewportObj.AddComponent<UnityEngine.UI.RectMask2D>();
+
+        // Visible vertical scrollbar docked on right edge of workspace
+        bool isEnragePane = paneName.IndexOf("Enrage") >= 0;
+        UnityEngine.UI.Scrollbar verticalBar = BuildWorkspaceScrollbar(
+            paneName + "_Scrollbar",
+            scrollRectTransform,
+            ui,
+            isEnragePane
+        );
 
         // Scrollable content canvas (top-center pivot so rows grow cleanly downward)
         GameObject nodesObj = new GameObject(paneName + "_Nodes");
@@ -325,6 +337,9 @@ public class BossBuilderLayout
 
         scrollRect.viewport = viewportRect;
         scrollRect.content = nodesLayerRect;
+        scrollRect.verticalScrollbar = verticalBar;
+        scrollRect.verticalScrollbarVisibility = UnityEngine.UI.ScrollRect.ScrollbarVisibility.Permanent;
+        scrollRect.verticalScrollbarSpacing = 0f;
 
         // Wire layer behind all blocks inside scrollable content
         GameObject wiresObj = new GameObject(paneName + "_Wires");
@@ -358,6 +373,56 @@ public class BossBuilderLayout
         emptyHintText.color = new Color(0.75f, 0.84f, 0.96f, 0.42f);
         emptyHintText.alignment = TextAnchor.MiddleCenter;
         emptyHintText.raycastTarget = false;
+    }
+
+    private UnityEngine.UI.Scrollbar BuildWorkspaceScrollbar(
+        string objectName,
+        Transform parent,
+        ProceduralUiFactory ui,
+        bool isEnragePane)
+    {
+        Color trackColor = new Color(0.05f, 0.09f, 0.16f, 0.92f);
+        Color handleNormal = new Color(0.28f, 0.56f, 0.86f, 0.85f);
+        Color handleHover = new Color(0.40f, 0.72f, 1.0f, 0.98f);
+        if (isEnragePane == true)
+        {
+            trackColor = new Color(0.16f, 0.05f, 0.08f, 0.92f);
+            handleNormal = new Color(0.84f, 0.26f, 0.40f, 0.85f);
+            handleHover = new Color(1.0f, 0.40f, 0.54f, 0.98f);
+        }
+
+        RectTransform trackRect = ui.CreatePanel(objectName, parent, trackColor, true);
+        trackRect.anchorMin = new Vector2(1f, 0f);
+        trackRect.anchorMax = new Vector2(1f, 1f);
+        trackRect.pivot = new Vector2(1f, 0.5f);
+        trackRect.anchoredPosition = Vector2.zero;
+        trackRect.sizeDelta = new Vector2(12f, 0f);
+
+        GameObject slidingAreaObj = new GameObject("SlidingArea");
+        slidingAreaObj.transform.SetParent(trackRect, false);
+        RectTransform slidingRect = slidingAreaObj.AddComponent<RectTransform>();
+        slidingRect.anchorMin = Vector2.zero;
+        slidingRect.anchorMax = Vector2.one;
+        slidingRect.offsetMin = new Vector2(2f, 4f);
+        slidingRect.offsetMax = new Vector2(-2f, -4f);
+
+        RectTransform handleRect = ui.CreatePanel("Handle", slidingRect, Color.white, true);
+        ProceduralUiFactory.StretchFull(handleRect);
+
+        UnityEngine.UI.Scrollbar scrollbar = trackRect.gameObject.AddComponent<UnityEngine.UI.Scrollbar>();
+        scrollbar.direction = UnityEngine.UI.Scrollbar.Direction.BottomToTop;
+        scrollbar.handleRect = handleRect;
+        scrollbar.targetGraphic = handleRect.GetComponent<UnityEngine.UI.Image>();
+
+        UnityEngine.UI.ColorBlock colors = scrollbar.colors;
+        colors.normalColor = handleNormal;
+        colors.highlightedColor = handleHover;
+        colors.pressedColor = handleHover;
+        colors.selectedColor = handleHover;
+        colors.fadeDuration = 0.08f;
+        scrollbar.colors = colors;
+
+        return scrollbar;
     }
 
     private void BuildTopToolbar(

@@ -32,6 +32,7 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
 
     private BossGraphPinView _inputPin;
     private BossGraphPinView _outputPin;
+    private GameObject _rangeFieldObject;
 
     private UnityEngine.UI.Dropdown _modifierDropdown;
     private UnityEngine.UI.Text _modifierHintText;
@@ -136,7 +137,17 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
         }
         else if (_headerTitleText != null)
         {
-            if (state.IsActive == true && state.PriorityRank > 0)
+            bool isOnEnrage = _blockData.conditionType == BossConditionType.OnEnrage;
+            if (_rangeFieldObject != null)
+            {
+                _rangeFieldObject.SetActive(isOnEnrage == false);
+            }
+
+            if (isOnEnrage == true)
+            {
+                _headerTitleText.text = "ON ENRAGE TRIGGER";
+            }
+            else if (state.IsActive == true && state.PriorityRank > 0)
             {
                 _headerTitleText.text = "IF CONDITION  (Priority " + state.PriorityRank.ToString() + ")";
             }
@@ -363,11 +374,19 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
         _statusText = _ui.CreateFlexibleLabel("StatusText", "Connect THEN to Action.", pinRow.transform, 10, FontStyle.Italic, new Color(0.98f, 0.78f, 0.34f, 1f), TextAnchor.MiddleLeft);
         _outputPin = CreatePin("OutThenPin", pinRow.transform, BossGraphLinkKind.ConditionToAction, true, "THEN", 64f);
 
-        UnityEngine.UI.Dropdown condDd = CreateLabeledDropdown("ConditionField", "IF", transform, _presets.ConditionLabels, (int)_blockData.conditionType, 1f);
+        List<string> conditionOptions = _presets.ConditionLabels;
+        if (_blockData.rulePhase == BossRulePhase.EnragedOnly)
+        {
+            conditionOptions = _presets.Phase2ConditionLabels;
+        }
+
+        UnityEngine.UI.Dropdown condDd = CreateLabeledDropdown("ConditionField", "WHEN", transform, conditionOptions, (int)_blockData.conditionType, 1f);
         condDd.onValueChanged.AddListener(HandleConditionChanged);
 
         UnityEngine.UI.Dropdown rangeDd = CreateLabeledDropdown("RangeField", "DISTANCE", transform, _presets.RangeLabels, _presets.GetRangeIndex(_blockData.conditionThreshold), 1f);
         rangeDd.onValueChanged.AddListener(HandleRangeChanged);
+        _rangeFieldObject = rangeDd.transform.parent.gameObject;
+        _rangeFieldObject.SetActive(_blockData.conditionType != BossConditionType.OnEnrage);
     }
 
     private void BuildActionBody()
@@ -432,7 +451,7 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
         UnityEngine.UI.HorizontalLayoutGroup hl = row.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
         hl.padding = new RectOffset(6, 6, 2, 2);
 
-        _threatLabelText = _ui.CreateWidthLabel("ThreatLabel", "Threat: 0", row.transform, 74f, 10, FontStyle.Bold, new Color(0.92f, 0.94f, 0.98f, 1f), TextAnchor.MiddleLeft);
+        _threatLabelText = _ui.CreateWidthLabel("ThreatLabel", "Threat: 0", row.transform, 102f, 10, FontStyle.Bold, new Color(0.92f, 0.94f, 0.98f, 1f), TextAnchor.MiddleLeft);
 
         RectTransform track = _ui.CreatePanel("ThreatTrack", row.transform, new Color(0.14f, 0.20f, 0.30f, 1f), false);
         UnityEngine.UI.LayoutElement el = track.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
@@ -498,7 +517,11 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
     {
         if (_headerTitleText != null)
         {
-            if (state.IsActive == true && state.PriorityRank > 0)
+            if (state.IsActive == true && state.IsOnEnrageRule == true)
+            {
+                _headerTitleText.text = "THEN ACTION  (On Enrage)";
+            }
+            else if (state.IsActive == true && state.PriorityRank > 0)
             {
                 _headerTitleText.text = "THEN ACTION  (Priority " + state.PriorityRank.ToString() + ")";
             }
@@ -510,7 +533,14 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
 
         if (_threatLabelText != null)
         {
-            _threatLabelText.text = "Threat: " + state.ThreatCost.ToString();
+            if (state.IsOnEnrageRule == true)
+            {
+                _threatLabelText.text = "Threat: " + state.ThreatCost.ToString() + " (Once)";
+            }
+            else
+            {
+                _threatLabelText.text = "Threat: " + state.ThreatCost.ToString();
+            }
         }
 
         float ratio = Mathf.Clamp01(state.ThreatCost / MaxRuleThreatVisual);

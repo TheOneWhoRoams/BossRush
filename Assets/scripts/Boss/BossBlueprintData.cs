@@ -4,7 +4,8 @@ using System.Collections.Generic;
 public enum BossConditionType
 {
     PlayerDistanceLessThan = 0,
-    PlayerDistanceGreaterThan = 1
+    PlayerDistanceGreaterThan = 1,
+    OnEnrage = 2
 }
 
 public enum BossCommandType
@@ -245,13 +246,13 @@ public class BossBlueprintData
         blueprint.maxEnrageThreatBudget = 150;
         blueprint.enrageHealthRatio = 0.5f;
         blueprint.enrageModifier = BossEnrageModifier.FasterCooldowns;
-        blueprint.enrageThreatCost = 12;
+        blueprint.enrageThreatCost = 14;
         blueprint.healPunishMode = BossHealPunishMode.PunishInNeutral;
         blueprint.healPunishThreatCost = 8;
         blueprint.paceMode = BossPaceMode.Normal;
         blueprint.rules = new List<BossRuleData>();
 
-        // Phase 1 (Base) — 8 (HealPunish) + 27 + 23 + 28 + 14 = 100 / 100
+        // Phase 1 (Base) — 8 (HealPunish) + 23 + 19 + 20 + 9 + 20 = 99 / 100
         BossRuleData p1VineLash = CreateRule(
             "node_1",
             -235f,
@@ -264,12 +265,12 @@ public class BossBlueprintData
             1.2f,
             1.50f,
             4.5f,
-            15f,
+            25f,
             10f,
             90f,
             14f,
             4f,
-            27
+            23
         );
 
         BossRuleData p1RootSweep = CreateRule(
@@ -283,13 +284,13 @@ public class BossBlueprintData
             BossAttackModifier.None,
             1.2f,
             1.0f,
-            8.0f,
+            4.5f,
             15f,
             10f,
             70f,
             12f,
             4f,
-            23
+            19
         );
 
         BossRuleData p1FocusLens = CreateRule(
@@ -309,7 +310,7 @@ public class BossBlueprintData
             100f,
             14f,
             4f,
-            28
+            20
         );
 
         BossRuleData p1Bloom = CreateRule(
@@ -329,12 +330,52 @@ public class BossBlueprintData
             40f,
             10f,
             3f,
-            14
+            9
         );
 
-        // Phase 2 (Enraged at 50% HP) — 12 (FastCooldowns) + 23 + 29 + 29 + 33 + 24 = 150 / 150
-        BossRuleData p2GlyphRupture = CreateRule(
+        BossRuleData p1Shockwave = CreateRule(
             "node_5",
+            -235f,
+            -260f,
+            BossRulePhase.Always,
+            BossConditionType.PlayerDistanceLessThan,
+            6f,
+            BossCommandType.RadialShockwave,
+            BossAttackModifier.None,
+            1.2f,
+            1.0f,
+            4.5f,
+            25f,
+            6f,
+            90f,
+            18f,
+            6f,
+            20
+        );
+
+        // Phase 2 (Enraged at 50% Health) — 14 (FasterCooldowns) + 15 (OnEnrage) + 16 + 29 + 29 + 26 + 17 = 146 / 150
+        BossRuleData p2OnEnrageOpener = CreateRule(
+            "node_6",
+            -235f,
+            360f,
+            BossRulePhase.EnragedOnly,
+            BossConditionType.OnEnrage,
+            12f,
+            BossCommandType.GlyphRupture,
+            BossAttackModifier.None,
+            1.9f,
+            1.3f,
+            8.0f,
+            40f,
+            14f,
+            110f,
+            28f,
+            7f,
+            15
+        );
+
+        BossRuleData p2GlyphRupture = CreateRule(
+            "node_7",
             -235f,
             315f,
             BossRulePhase.EnragedOnly,
@@ -350,11 +391,11 @@ public class BossBlueprintData
             100f,
             26f,
             7f,
-            23
+            16
         );
 
         BossRuleData p2VineLashSpin = CreateRule(
-            "node_6",
+            "node_8",
             235f,
             275f,
             BossRulePhase.EnragedOnly,
@@ -364,8 +405,8 @@ public class BossBlueprintData
             BossAttackModifier.VineLash_TrunkSpin90,
             1.2f,
             1.50f,
-            8.0f,
-            15f,
+            4.5f,
+            25f,
             10f,
             90f,
             14f,
@@ -374,7 +415,7 @@ public class BossBlueprintData
         );
 
         BossRuleData p2HighSweep = CreateRule(
-            "node_7",
+            "node_9",
             -235f,
             25f,
             BossRulePhase.EnragedOnly,
@@ -384,8 +425,8 @@ public class BossBlueprintData
             BossAttackModifier.RootSweep_HighSweep,
             1.2f,
             1.0f,
-            8.0f,
-            15f,
+            4.5f,
+            25f,
             10f,
             70f,
             12f,
@@ -394,7 +435,7 @@ public class BossBlueprintData
         );
 
         BossRuleData p2FocusBurst = CreateRule(
-            "node_8",
+            "node_10",
             235f,
             -35f,
             BossRulePhase.EnragedOnly,
@@ -410,11 +451,11 @@ public class BossBlueprintData
             100f,
             14f,
             4f,
-            33
+            26
         );
 
         BossRuleData p2BloomMinefield = CreateRule(
-            "node_9",
+            "node_11",
             -235f,
             -265f,
             BossRulePhase.EnragedOnly,
@@ -430,13 +471,15 @@ public class BossBlueprintData
             40f,
             10f,
             3f,
-            24
+            17
         );
 
         blueprint.rules.Add(p1VineLash);
         blueprint.rules.Add(p1RootSweep);
         blueprint.rules.Add(p1FocusLens);
         blueprint.rules.Add(p1Bloom);
+        blueprint.rules.Add(p1Shockwave);
+        blueprint.rules.Add(p2OnEnrageOpener);
         blueprint.rules.Add(p2GlyphRupture);
         blueprint.rules.Add(p2VineLashSpin);
         blueprint.rules.Add(p2HighSweep);

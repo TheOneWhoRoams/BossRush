@@ -4,6 +4,7 @@ using UnityEngine;
 public class BossGraphBlockVisualState
 {
     public bool IsActive;
+    public bool IsOnEnrageRule;
     public int PriorityRank;
     public int ThreatCost;
     public bool HasLinkedCommand;
@@ -252,9 +253,17 @@ public static class BossGraphCompiler
             BossGraphBlockData block = blueprint.graphBlocks[i];
             if (block != null && string.IsNullOrEmpty(block.blockId) == false)
             {
+                if (block.blockType == BossGraphBlockType.Condition
+                    && block.rulePhase != BossRulePhase.EnragedOnly
+                    && block.conditionType == BossConditionType.OnEnrage)
+                {
+                    block.conditionType = BossConditionType.PlayerDistanceLessThan;
+                }
+
                 blockMap[block.blockId] = block;
                 BossGraphBlockVisualState state = new BossGraphBlockVisualState();
                 state.IsActive = false;
+                state.IsOnEnrageRule = block.blockType == BossGraphBlockType.Condition && block.conditionType == BossConditionType.OnEnrage;
                 state.PriorityRank = 0;
                 state.ThreatCost = 0;
                 state.HasLinkedCommand = false;
@@ -368,15 +377,6 @@ public static class BossGraphCompiler
             return "";
         }
 
-        string conditionPhrase = "is within";
-        if (rule.conditionType == BossConditionType.PlayerDistanceGreaterThan)
-        {
-            conditionPhrase = "is beyond";
-        }
-
-        int rangeIdx = presets.GetRangeIndex(rule.conditionThreshold);
-        string rangePhrase = GetSafeListLabel(presets.RangeLabels, rangeIdx, "Medium Range").ToLower();
-
         string commandName = GetCommandLabel(rule.commandType, presets);
 
         int windupIdx = presets.GetWindupIndex(rule.windupDuration);
@@ -394,6 +394,21 @@ public static class BossGraphCompiler
             string modLabel = StripCostTag(presets.ModifierCatalog.GetDisplayLabel(rule.commandType, rule.attackModifier));
             modifierSuffix = " with " + modLabel;
         }
+
+        if (rule.conditionType == BossConditionType.OnEnrage)
+        {
+            return "When the boss enrages, the boss immediately uses " + commandName + modifierSuffix
+                + " (" + windupWord + " wind-up, " + dmgWord + " damage).";
+        }
+
+        string conditionPhrase = "is within";
+        if (rule.conditionType == BossConditionType.PlayerDistanceGreaterThan)
+        {
+            conditionPhrase = "is beyond";
+        }
+
+        int rangeIdx = presets.GetRangeIndex(rule.conditionThreshold);
+        string rangePhrase = GetSafeListLabel(presets.RangeLabels, rangeIdx, "Medium Range").ToLower();
 
         return "If the player " + conditionPhrase + " " + rangePhrase
             + ", the boss uses " + commandName + modifierSuffix
@@ -590,6 +605,7 @@ public static class BossGraphCompiler
         List<BossRuleData> outputRules,
         BossGraphCompileResult result)
     {
+        int normalPriorityCounter = 0;
         for (int i = 0; i < chains.Count; i++)
         {
             BossGraphLinkData link = chains[i];
@@ -637,32 +653,56 @@ public static class BossGraphCompiler
             rule.threatCost = presets.CalculateThreatCost(rule);
             outputRules.Add(rule);
 
-            int rank = i + 1;
+            bool isOnEnrage = rule.conditionType == BossConditionType.OnEnrage;
+            int rank = 0;
+            if (isOnEnrage == false)
+            {
+                normalPriorityCounter = normalPriorityCounter + 1;
+                rank = normalPriorityCounter;
+            }
+
             string sentence = BuildEnglishSentence(rule, presets);
 
             BossGraphBlockVisualState condState = result.BlockStates[cond.blockId];
             condState.IsActive = true;
-            if (condState.PriorityRank == 0 || rank < condState.PriorityRank)
+            condState.IsOnEnrageRule = isOnEnrage;
+            if (isOnEnrage == true)
             {
-                condState.PriorityRank = rank;
+                condState.StatusHint = "Fires once on Enrage.";
             }
-            condState.StatusHint = "Active rule (Priority " + condState.PriorityRank.ToString() + ").";
+            else
+            {
+                if (condState.PriorityRank == 0 || rank < condState.PriorityRank)
+                {
+                    condState.PriorityRank = rank;
+                }
+                condState.StatusHint = "Active rule (Priority " + condState.PriorityRank.ToString() + ").";
+            }
 
             BossGraphBlockVisualState actState = result.BlockStates[act.blockId];
             actState.IsActive = true;
-            if (actState.PriorityRank == 0 || rank < actState.PriorityRank)
-            {
-                actState.PriorityRank = rank;
-            }
+            actState.IsOnEnrageRule = isOnEnrage;
             actState.ThreatCost = rule.threatCost;
             actState.EnglishSentence = sentence;
-            actState.StatusHint = "Active rule (Priority " + actState.PriorityRank.ToString() + ").";
+            if (isOnEnrage == true)
+            {
+                actState.StatusHint = "Phase 2 opener (fires once).";
+            }
+            else
+            {
+                if (actState.PriorityRank == 0 || rank < actState.PriorityRank)
+                {
+                    actState.PriorityRank = rank;
+                }
+                actState.StatusHint = "Active rule (Priority " + actState.PriorityRank.ToString() + ").";
+            }
 
             if (mod != null)
             {
                 BossGraphBlockVisualState modState = result.BlockStates[mod.blockId];
                 modState.IsActive = true;
-                if (modState.PriorityRank == 0 || rank < modState.PriorityRank)
+                modState.IsOnEnrageRule = isOnEnrage;
+                if (isOnEnrage == false && (modState.PriorityRank == 0 || rank < modState.PriorityRank))
                 {
                     modState.PriorityRank = rank;
                 }
@@ -756,6 +796,15 @@ public static class BossGraphCompiler
         BossGraphLinkData other,
         Dictionary<string, BossGraphBlockData> blockMap)
     {
+        BossGraphBlockData cCond = blockMap[candidate.fromBlockId];
+        BossGraphBlockData oCond = blockMap[other.fromBlockId];
+        bool cEnrage = cCond.conditionType == BossConditionType.OnEnrage;
+        bool oEnrage = oCond.conditionType == BossConditionType.OnEnrage;
+        if (cEnrage != oEnrage)
+        {
+            return cEnrage;
+        }
+
         BossGraphBlockData cAct = blockMap[candidate.toBlockId];
         BossGraphBlockData oAct = blockMap[other.toBlockId];
         float yDiff = cAct.uiPosY - oAct.uiPosY;

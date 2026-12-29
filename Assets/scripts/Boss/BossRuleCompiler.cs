@@ -66,6 +66,25 @@ public class BossRuleCompiler
         return compiledCommands;
     }
 
+    public BossRuleData FindOnEnrageRule(BossBlueprintData blueprint)
+    {
+        if (blueprint == null || blueprint.rules == null)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < blueprint.rules.Count; i++)
+        {
+            BossRuleData rule = blueprint.rules[i];
+            if (rule != null && rule.conditionType == BossConditionType.OnEnrage && rule.rulePhase == BossRulePhase.EnragedOnly)
+            {
+                return rule;
+            }
+        }
+
+        return null;
+    }
+
     public IBossCommand CompileCommand(BossRuleData ruleData)
     {
         if (ruleData == null)
@@ -87,6 +106,11 @@ public class BossRuleCompiler
     private ConditionalCommand CompileSingleRule(BossRuleData ruleData, int ruleIndex)
     {
         if (ruleData == null)
+        {
+            return null;
+        }
+
+        if (ruleData.conditionType == BossConditionType.OnEnrage)
         {
             return null;
         }
