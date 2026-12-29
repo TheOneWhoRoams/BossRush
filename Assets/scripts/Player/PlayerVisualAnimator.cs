@@ -125,6 +125,7 @@ public class PlayerVisualAnimator : MonoBehaviour
         {
             _combat.OnRangedShotFired += HandleRangedShotFired;
             _combat.OnHeavySlamGroundImpact += HandleHeavySlamGroundImpact;
+            _combat.OnMeleeHitLanded += HandleMeleeHitLanded;
         }
 
         _coordinator.ResetOnEnable(transform);
@@ -141,6 +142,7 @@ public class PlayerVisualAnimator : MonoBehaviour
         {
             _combat.OnRangedShotFired -= HandleRangedShotFired;
             _combat.OnHeavySlamGroundImpact -= HandleHeavySlamGroundImpact;
+            _combat.OnMeleeHitLanded -= HandleMeleeHitLanded;
         }
 
         _coordinator.HideOnDisable(transform, visualRoot);
@@ -173,6 +175,14 @@ public class PlayerVisualAnimator : MonoBehaviour
     private void HandleHeavySlamGroundImpact(Vector3 worldImpactPos, float chargeRatio)
     {
         _coordinator.HandleHeavySlamGroundImpact(worldImpactPos, chargeRatio);
+    }
+
+    private void HandleMeleeHitLanded(Vector3 worldHitPos)
+    {
+        if (_coordinator.MeleeVisuals != null)
+        {
+            _coordinator.MeleeVisuals.SpawnHitSparks(worldHitPos);
+        }
     }
 
     private void SyncRuntimeSettings()

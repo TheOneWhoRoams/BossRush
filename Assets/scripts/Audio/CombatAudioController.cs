@@ -90,25 +90,12 @@ public class CombatAudioController : MonoBehaviour
 
     public void StartPlayerLoop(CombatAudioCueId cueId)
     {
-        InitializeAudioSystem();
+        StartPlayerChannelCue(cueId, true);
+    }
 
-        AudioSource loopSource = _channelPool.PlayerLoopSource;
-        if (loopSource == null)
-        {
-            return;
-        }
-
-        if (_activePlayerLoopCue == cueId && loopSource.isPlaying == true)
-        {
-            return;
-        }
-
-        StopPlayerLoop();
-
-        if (StartLoopOnSource(loopSource, cueId, transform.position, false) == true)
-        {
-            _activePlayerLoopCue = cueId;
-        }
+    public void PlayPlayerInterruptibleCue(CombatAudioCueId cueId)
+    {
+        StartPlayerChannelCue(cueId, false);
     }
 
     public void StopPlayerLoop()
@@ -147,6 +134,15 @@ public class CombatAudioController : MonoBehaviour
         if (loopSource != null && _activeBossLoopCue != CombatAudioCueId.None)
         {
             loopSource.transform.position = worldPosition;
+        }
+    }
+
+    public void UpdateBossLoopPitch(float pitch)
+    {
+        AudioSource loopSource = _channelPool.BossLoopSource;
+        if (loopSource != null && _activeBossLoopCue != CombatAudioCueId.None)
+        {
+            loopSource.pitch = Mathf.Clamp(pitch, 0.5f, 2.5f);
         }
     }
 
@@ -270,11 +266,44 @@ public class CombatAudioController : MonoBehaviour
         source.Play();
     }
 
+    private void StartPlayerChannelCue(CombatAudioCueId cueId, bool shouldLoop)
+    {
+        InitializeAudioSystem();
+
+        AudioSource loopSource = _channelPool.PlayerLoopSource;
+        if (loopSource == null)
+        {
+            return;
+        }
+
+        if (shouldLoop == true && _activePlayerLoopCue == cueId && loopSource.isPlaying == true)
+        {
+            return;
+        }
+
+        StopPlayerLoop();
+
+        if (StartCueOnDedicatedSource(loopSource, cueId, transform.position, false, shouldLoop) == true)
+        {
+            _activePlayerLoopCue = cueId;
+        }
+    }
+
     private bool StartLoopOnSource(
         AudioSource loopSource,
         CombatAudioCueId cueId,
         Vector3 worldPosition,
         bool hasWorldPosition)
+    {
+        return StartCueOnDedicatedSource(loopSource, cueId, worldPosition, hasWorldPosition, true);
+    }
+
+    private bool StartCueOnDedicatedSource(
+        AudioSource loopSource,
+        CombatAudioCueId cueId,
+        Vector3 worldPosition,
+        bool hasWorldPosition,
+        bool shouldLoop)
     {
         int cueIndex = (int)cueId;
         if (IsValidCueIndex(cueIndex) == false)
@@ -307,7 +336,7 @@ public class CombatAudioController : MonoBehaviour
         );
 
         loopSource.clip = clip;
-        loopSource.loop = true;
+        loopSource.loop = shouldLoop;
 
         if (_isCombatPaused == false)
         {

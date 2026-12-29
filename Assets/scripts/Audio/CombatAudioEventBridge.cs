@@ -63,6 +63,7 @@ public class CombatAudioEventBridge : MonoBehaviour
         if (playerHealing != null)
         {
             playerHealing.OnHealStarted += HandlePlayerHealStarted;
+            playerHealing.OnHealInterrupted += HandlePlayerHealInterrupted;
         }
         if (playerResources != null)
         {
@@ -115,6 +116,7 @@ public class CombatAudioEventBridge : MonoBehaviour
         if (playerHealing != null)
         {
             playerHealing.OnHealStarted -= HandlePlayerHealStarted;
+            playerHealing.OnHealInterrupted -= HandlePlayerHealInterrupted;
         }
         if (playerResources != null)
         {
@@ -226,7 +228,18 @@ public class CombatAudioEventBridge : MonoBehaviour
 
     private void HandlePlayerHealStarted()
     {
-        PlayCue(CombatAudioCueId.PlayerFlaskDrink);
+        if (audioController != null)
+        {
+            audioController.PlayPlayerInterruptibleCue(CombatAudioCueId.PlayerFlaskDrink);
+        }
+    }
+
+    private void HandlePlayerHealInterrupted()
+    {
+        if (audioController != null)
+        {
+            audioController.StopPlayerLoop();
+        }
     }
 
     private void HandlePlayerHealthChanged(float current, float max)

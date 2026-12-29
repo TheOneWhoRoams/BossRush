@@ -38,6 +38,8 @@ public class PlayerVisualRigCoordinator
     private PlayerLocomotionRig _locomotionRig;
     private readonly PlayerActionPoseHelper _actionPoseHelper = new PlayerActionPoseHelper();
 
+    public PlayerMeleeVisuals MeleeVisuals { get { return _meleeVisuals; } }
+
     public float LocomotionIntensity
     {
         get

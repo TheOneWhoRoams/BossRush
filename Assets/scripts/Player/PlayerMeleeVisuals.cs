@@ -26,12 +26,14 @@ public struct PlayerMeleeRig
 public class PlayerMeleeVisuals
 {
     private readonly PlayerMeleeVfxPool _vfxPool = new PlayerMeleeVfxPool();
+    private readonly PlayerMeleeHitVfx _hitVfx = new PlayerMeleeHitVfx();
     private readonly PlayerMeleeHeavyPoseHelper _heavyPoseHelper = new PlayerMeleeHeavyPoseHelper();
     private PlayerMeleePhase _lastPhase;
 
     public void Initialize(string ownerName)
     {
         _vfxPool.Initialize(ownerName);
+        _hitVfx.Initialize(ownerName);
         _lastPhase = PlayerMeleePhase.None;
     }
 
@@ -39,6 +41,7 @@ public class PlayerMeleeVisuals
     {
         _lastPhase = PlayerMeleePhase.None;
         _vfxPool.HideAll();
+        _hitVfx.Hide();
     }
 
     public void NotifyAttackInactive()
@@ -50,6 +53,7 @@ public class PlayerMeleeVisuals
     public void Dispose()
     {
         _vfxPool.Dispose();
+        _hitVfx.Dispose();
     }
 
     public void SpawnGroundImpact(Vector3 worldImpactPos, float chargeRatio)
@@ -57,9 +61,15 @@ public class PlayerMeleeVisuals
         _vfxPool.SpawnGroundImpact(worldImpactPos, chargeRatio);
     }
 
+    public void SpawnHitSparks(Vector3 worldHitPos)
+    {
+        _hitVfx.SpawnAt(worldHitPos);
+    }
+
     public void TickVfx(float dt)
     {
         _vfxPool.TickVfx(dt);
+        _hitVfx.Tick(dt);
     }
 
     public void AnimateAttack(float dt, PlayerCombat combat, ref PlayerMeleeRig rig)
@@ -241,16 +251,25 @@ public class PlayerMeleeVisuals
         }
         else
         {
-            float yaw = Mathf.Lerp(dir * 42f, dir * 46f, Mathf.Clamp01(p / 0.25f));
-            if (p >= 0.25f)
+            // Hold heavy follow-through momentum across the first 35% of recovery,
+            // then draw back deliberately over the remaining 65% so motion matches attack cadence.
+            float followThroughEnd = 0.35f;
+            float b = 0f;
+            float yaw;
+            if (p < followThroughEnd)
             {
-                yaw = Mathf.Lerp(dir * 46f, dir * 16f, Mathf.SmoothStep(0f, 1f, (p - 0.25f) / 0.75f));
+                float ft = Mathf.Clamp01(p / followThroughEnd);
+                yaw = Mathf.Lerp(dir * 42f, dir * 48f, ft);
+            }
+            else
+            {
+                b = Mathf.SmoothStep(0f, 1f, (p - followThroughEnd) / (1f - followThroughEnd));
+                yaw = Mathf.Lerp(dir * 48f, dir * 10f, b);
             }
 
-            float b = Mathf.SmoothStep(0f, 1f, p);
             SetBody(
                 ref rig,
-                Vector3.Lerp(new Vector3(dir * 0.05f, -0.02f, 0.10f), Vector3.zero, b),
+                Vector3.Lerp(new Vector3(dir * 0.06f, -0.03f, 0.11f), Vector3.zero, b),
                 new Vector3(Mathf.Lerp(16f, 4f, b), yaw, Mathf.Lerp(-dir * 10f, 0f, b)),
                 Vector3.Lerp(new Vector3(dir * 0.02f, -0.02f, 0.06f), Vector3.zero, b),
                 new Vector3(Mathf.Lerp(8f, 0f, b), Mathf.Lerp(-dir * 10f, 0f, b), 0f),

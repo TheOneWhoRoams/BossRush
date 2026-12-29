@@ -45,9 +45,11 @@ public static class FocusLensShotHelper
         );
 
         context.StartBossAudioLoop(CombatAudioCueId.BossFocusChargeLoop, lockedOrigin);
+        context.UpdateBossAudioLoopPitch(0.85f);
 
         float trackElapsed = 0f;
         float safeTrackingDuration = Mathf.Max(0.05f, trackingDuration);
+        bool hasPlayedPreFireLockCue = false;
         while (trackElapsed < trackingDuration)
         {
             trackElapsed = trackElapsed + Time.deltaTime;
@@ -62,8 +64,11 @@ public static class FocusLensShotHelper
                 beamRange
             );
 
+            context.UpdateBossAudioLoopPosition(lockedOrigin);
+            context.UpdateBossAudioLoopPitch(Mathf.Lerp(0.85f, 1.55f, progress));
+
             Color trackColor = Color.Lerp(TrackStartColor, TrackEndColor, progress);
-            float trackWidth = Mathf.Lerp(0.08f, 0.16f, progress);
+            float trackWidth = Mathf.Lerp(0.08f, 0.17f, progress);
 
             // Delayed fake-out cadence adds a subtle early tease pulse before the true snap
             if (includeFakeoutGlint == true && progress > 0.44f && progress < 0.56f)
@@ -74,10 +79,16 @@ public static class FocusLensShotHelper
 
             if (timeRemaining <= LateTelegraphCueDuration)
             {
+                if (hasPlayedPreFireLockCue == false)
+                {
+                    hasPlayedPreFireLockCue = true;
+                    context.PlayAudioAt(CombatAudioCueId.BossFocusLockSnap, lockedOrigin);
+                }
+
                 float cueU = 1f - Mathf.Clamp01(timeRemaining / LateTelegraphCueDuration);
-                float pulse = 0.5f + (0.5f * Mathf.Sin(trackElapsed * 42f));
-                trackColor = Color.Lerp(trackColor, Color.Lerp(HotTelegraphColor, Color.white, pulse * 0.65f), cueU);
-                trackWidth = Mathf.Lerp(0.16f, 0.28f, cueU) + (pulse * 0.05f);
+                float pulse = 0.5f + (0.5f * Mathf.Sin(trackElapsed * 48f));
+                trackColor = Color.Lerp(HotTelegraphColor, Color.white, (0.20f + (pulse * 0.65f)) * cueU);
+                trackWidth = Mathf.Lerp(0.18f, 0.34f, cueU) + (pulse * 0.06f);
             }
 
             if (rigs != null)
@@ -89,7 +100,10 @@ public static class FocusLensShotHelper
         }
 
         context.StopBossAudioLoop();
-        context.PlayAudioAt(CombatAudioCueId.BossFocusLockSnap, lockedOrigin);
+        if (hasPlayedPreFireLockCue == false)
+        {
+            context.PlayAudioAt(CombatAudioCueId.BossFocusLockSnap, lockedOrigin);
+        }
 
         float lockElapsed = 0f;
         while (lockElapsed < AimLockDuration)

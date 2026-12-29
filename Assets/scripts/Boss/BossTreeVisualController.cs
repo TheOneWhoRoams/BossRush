@@ -261,6 +261,11 @@ public class BossTreeVisualController : MonoBehaviour
         if (OnCoreCritTriggered != null) { OnCoreCritTriggered.Invoke(GetCurrentCoreWorldPos()); }
     }
 
+    public void PlayTrunkHitFeedback()
+    {
+        if (_rigCoordinator != null) { _rigCoordinator.PlayTrunkHitFlash(); }
+    }
+
     [ContextMenu("Preview: Trigger Stagger Fall + Ping-Pong Bounce")]
     public void TriggerStaggerPreview() { TriggerStagger(playerTransform); }
 

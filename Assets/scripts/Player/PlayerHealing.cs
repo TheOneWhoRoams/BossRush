@@ -17,6 +17,7 @@ public class PlayerHealing : MonoBehaviour
     [SerializeField] private float healDelay = 0.7f;
 
     public event Action OnHealStarted;
+    public event Action OnHealInterrupted;
     public event Action<int, int> OnFlasksChanged;
 
     private ReadInput _input;
@@ -24,6 +25,7 @@ public class PlayerHealing : MonoBehaviour
     private Resources _resources;
 
     private int _currentFlasks;
+    private bool _isHealingActive;
 
     public int CurrentFlasks
     {
@@ -66,6 +68,7 @@ public class PlayerHealing : MonoBehaviour
     public void ResetFlasks()
     {
         StopAllCoroutines();
+        _isHealingActive = false;
         _currentFlasks = maxFlasks;
 
         if (flaskVisual != null)
@@ -91,11 +94,18 @@ public class PlayerHealing : MonoBehaviour
 
     private void InterruptHealing()
     {
+        bool wasHealing = _isHealingActive;
+        _isHealingActive = false;
         StopAllCoroutines();
 
         if (flaskVisual != null)
         {
             flaskVisual.gameObject.SetActive(false);
+        }
+
+        if (wasHealing == true && OnHealInterrupted != null)
+        {
+            OnHealInterrupted.Invoke();
         }
     }
 
@@ -131,6 +141,7 @@ public class PlayerHealing : MonoBehaviour
 
     private IEnumerator HealRoutine()
     {
+        _isHealingActive = true;
         _stateMachine.SetState(PlayerState.Healing);
         _resources.ResetStaminaRegenDelay();
         _currentFlasks = _currentFlasks - 1;
@@ -168,6 +179,7 @@ public class PlayerHealing : MonoBehaviour
             flaskVisual.gameObject.SetActive(false);
         }
 
+        _isHealingActive = false;
         _stateMachine.SetState(PlayerState.Idle);
     }
 

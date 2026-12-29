@@ -40,10 +40,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 10129faf3c726d24b88337c8ed5983d8, type: 3}
     - {fileID: 8300000, guid: 90c6d5d38b0994b49b2bd3dbe934cfb9, type: 3}
     - {fileID: 8300000, guid: 8a8719eb24f84124689ee6e1360196a5, type: 3}
-    volume: 0.9
-    minPitch: 0.92
-    maxPitch: 1.08
-    is3D: 1
+    volume: 1
+    minPitch: 0.9
+    maxPitch: 1.06
+    is3D: 0
     minDistance: 6
     maxDistance: 45
     minCooldown: 0.04

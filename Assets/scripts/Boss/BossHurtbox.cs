@@ -135,6 +135,10 @@ public class BossHurtbox : MonoBehaviour
         {
             visualController.PlayCoreCritFeedback();
         }
+        else if (isWeakpointCrit == false && visualController != null)
+        {
+            visualController.PlayTrunkHitFeedback();
+        }
 
         if (hurtboxZone == BossHurtboxZone.Core
             && attackKind == PlayerAttackKind.Ranged

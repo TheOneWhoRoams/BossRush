@@ -28,6 +28,7 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float activeTime = 0.18f;
     [SerializeField] private float recoveryTime = 0.15f;
     [SerializeField] private float swingAngle = 75f;
+    [SerializeField] private float lightAttackBufferWindow = 0.16f;
 
     [Header("Heavy Attack")]
     [SerializeField] private float heavyDamage = 45f;
@@ -64,6 +65,7 @@ public class PlayerCombat : MonoBehaviour
     private readonly PlayerMeleeHitDetector _meleeHitDetector = new PlayerMeleeHitDetector();
     private readonly PlayerHeavyChargeRunner _heavyChargeRunner = new PlayerHeavyChargeRunner();
     private readonly PlayerRangedAttackRunner _rangedAttackRunner = new PlayerRangedAttackRunner();
+    private float _lightAttackBufferTimer;
 
     public PlayerMeleePhase ActiveMeleePhase { get { return _meleeTelemetry.ActiveMeleePhase; } }
     public PlayerAttackKind ActiveAttackKind { get { return _meleeTelemetry.ActiveAttackKind; } }
@@ -127,12 +129,14 @@ public class PlayerCombat : MonoBehaviour
         _stateMachine.OnStateChanged -= HandleStateChanged;
 
         _heavyChargeRunner.StopChargeIfActive(this);
+        _lightAttackBufferTimer = 0f;
         ResetMeleeTelemetry();
     }
 
     private void Update()
     {
         _rangedAttackRunner.UpdateCharge(this, _stateMachine, _resources, chargeCube, chargeTime, rangedStaminaCost, cubeSpinSpeed);
+        TickLightAttackBuffer();
     }
 
     private void OnGUI()
@@ -144,9 +148,14 @@ public class PlayerCombat : MonoBehaviour
     {
         if (CanStartAttack() == false)
         {
+            if (_stateMachine != null && _stateMachine.CurrentState == PlayerState.Attacking && lightAttackBufferWindow > 0f)
+            {
+                _lightAttackBufferTimer = lightAttackBufferWindow;
+            }
             return;
         }
 
+        _lightAttackBufferTimer = 0f;
         Quaternion startRotation;
         Quaternion endRotation;
         _meleeHitDetector.PrepareNextLightSwing(swingAngle, _meleeTelemetry, out startRotation, out endRotation);
@@ -168,6 +177,7 @@ public class PlayerCombat : MonoBehaviour
             return;
         }
 
+        _lightAttackBufferTimer = 0f;
         _stateMachine.SetState(PlayerState.Attacking);
         _meleeTelemetry.ActiveAttackKind = PlayerAttackKind.OverheadHeavy;
         _heavyChargeRunner.PrepareHeavyAttack();
@@ -315,6 +325,7 @@ public class PlayerCombat : MonoBehaviour
         _rangedAttackRunner.ResetChargeState();
 
         _heavyChargeRunner.StopChargeIfActive(this);
+        _lightAttackBufferTimer = 0f;
         ResetMeleeTelemetry();
         NotifyRangedChargeStopped();
 
@@ -344,6 +355,26 @@ public class PlayerCombat : MonoBehaviour
         return true;
     }
 
+    private void TickLightAttackBuffer()
+    {
+        if (_lightAttackBufferTimer <= 0f)
+        {
+            return;
+        }
+
+        _lightAttackBufferTimer = _lightAttackBufferTimer - Time.deltaTime;
+        if (_lightAttackBufferTimer < 0f)
+        {
+            _lightAttackBufferTimer = 0f;
+        }
+
+        if (CanStartAttack() == true)
+        {
+            _lightAttackBufferTimer = 0f;
+            TriggerLightAttack();
+        }
+    }
+
     private void HandleShootPressed()
     {
         if (CanStartAttack() == false)
@@ -351,6 +382,7 @@ public class PlayerCombat : MonoBehaviour
             return;
         }
 
+        _lightAttackBufferTimer = 0f;
         _rangedAttackRunner.BeginCharge(this, _stateMachine, _resources, chargeCube);
     }
 

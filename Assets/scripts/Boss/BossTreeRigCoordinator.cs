@@ -191,6 +191,14 @@ public class BossTreeRigCoordinator
         }
     }
 
+    public void PlayTrunkHitFlash()
+    {
+        if (_glowController != null)
+        {
+            _glowController.TriggerTrunkHitFlash();
+        }
+    }
+
     public void BeginStagger(Transform ownerTransform, Transform instigator, BossTreeRigConfig cfg)
     {
         if (_staggerRig == null)

@@ -308,6 +308,14 @@ public class BossContext
         }
     }
 
+    public void UpdateBossAudioLoopPitch(float pitch)
+    {
+        if (_audioController != null)
+        {
+            _audioController.UpdateBossLoopPitch(pitch);
+        }
+    }
+
     public void StopBossAudioLoop()
     {
         if (_audioController != null)

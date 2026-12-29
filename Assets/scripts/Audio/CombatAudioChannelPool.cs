@@ -11,6 +11,8 @@ public class CombatAudioChannelPool
 
     private AudioSource _playerLoopSource;
     private AudioSource _bossLoopSource;
+    private bool _playerLoopPausedByMenu;
+    private bool _bossLoopPausedByMenu;
 
     public AudioSource PlayerLoopSource
     {
@@ -131,14 +133,15 @@ public class CombatAudioChannelPool
             }
         }
 
-        UpdateLoopPauseState(_playerLoopSource, activePlayerLoopCue, paused);
-        UpdateLoopPauseState(_bossLoopSource, activeBossLoopCue, paused);
+        UpdateLoopPauseState(_playerLoopSource, activePlayerLoopCue, paused, ref _playerLoopPausedByMenu);
+        UpdateLoopPauseState(_bossLoopSource, activeBossLoopCue, paused, ref _bossLoopPausedByMenu);
     }
 
-    private void UpdateLoopPauseState(AudioSource loopSource, CombatAudioCueId activeCue, bool paused)
+    private void UpdateLoopPauseState(AudioSource loopSource, CombatAudioCueId activeCue, bool paused, ref bool wasPausedFlag)
     {
         if (loopSource == null || activeCue == CombatAudioCueId.None)
         {
+            wasPausedFlag = false;
             return;
         }
 
@@ -147,21 +150,20 @@ public class CombatAudioChannelPool
             if (loopSource.isPlaying == true)
             {
                 loopSource.Pause();
+                wasPausedFlag = true;
+            }
+            else
+            {
+                wasPausedFlag = false;
             }
         }
         else
         {
-            if (loopSource.clip != null)
+            if (wasPausedFlag == true && loopSource.clip != null)
             {
-                if (loopSource.time > 0f)
-                {
-                    loopSource.UnPause();
-                }
-                else
-                {
-                    loopSource.Play();
-                }
+                loopSource.UnPause();
             }
+            wasPausedFlag = false;
         }
     }
 

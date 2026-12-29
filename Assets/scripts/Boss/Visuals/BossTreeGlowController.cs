@@ -3,6 +3,7 @@ using UnityEngine;
 public class BossTreeGlowController
 {
     private const float CoreCritFlashDuration = 0.24f;
+    private const float TrunkHitFlashDuration = 0.14f;
 
     private readonly BossTreeGlowMaterialSlot _coreSlot = new BossTreeGlowMaterialSlot();
     private readonly BossTreeGlowMaterialSlot _coreHaloSlot = new BossTreeGlowMaterialSlot();
@@ -12,11 +13,13 @@ public class BossTreeGlowController
 
     private float _exposureBlend;
     private float _coreCritFlashTimer;
+    private float _trunkHitFlashTimer;
 
     public void Initialize()
     {
         _exposureBlend = 0f;
         _coreCritFlashTimer = 0f;
+        _trunkHitFlashTimer = 0f;
     }
 
     public void InitializeCoreMaterial(Renderer[] coreRenderers)
@@ -63,6 +66,11 @@ public class BossTreeGlowController
         _coreCritFlashTimer = CoreCritFlashDuration;
     }
 
+    public void TriggerTrunkHitFlash()
+    {
+        _trunkHitFlashTimer = TrunkHitFlashDuration;
+    }
+
     public void UpdateGlows(
         float dt,
         float elapsedIdleTime,
@@ -104,6 +112,7 @@ public class BossTreeGlowController
         float safeP2Mult = Mathf.Max(0.1f, phase2CoreEmissionMultiplier);
 
         float critFlashFactor = StepCritFlashTimer(dt);
+        float trunkHitFactor = StepTrunkHitFlashTimer(dt);
         if (critFlashFactor > 0f && corePivot != null && isCoreSquashing == false)
         {
             float popScale = 1f + (critFlashFactor * 0.32f);
@@ -124,8 +133,8 @@ public class BossTreeGlowController
         );
 
         UpdateCoreHaloRenderers(coreHaloRenderers, phase2Blend, pulseArc, pulse, critFlashFactor, safeP2Mult);
-        UpdateBarkGlowRenderers(barkGlowRenderers, phase2Blend, pulseArc, pulse, critFlashFactor, phase1BarkGlowColor);
-        UpdateRootVeinRenderers(rootVeinRenderers, phase2Blend, pulseArc, pulse);
+        UpdateBarkGlowRenderers(barkGlowRenderers, phase2Blend, pulseArc, pulse, critFlashFactor, trunkHitFactor, phase1BarkGlowColor);
+        UpdateRootVeinRenderers(rootVeinRenderers, phase2Blend, pulseArc, pulse, trunkHitFactor);
 
         _beaconRig.UpdateCoreAuraLight(
             corePivot,
@@ -166,6 +175,22 @@ public class BossTreeGlowController
         }
 
         return Mathf.Clamp01(_coreCritFlashTimer / CoreCritFlashDuration);
+    }
+
+    private float StepTrunkHitFlashTimer(float dt)
+    {
+        if (_trunkHitFlashTimer <= 0f)
+        {
+            return 0f;
+        }
+
+        _trunkHitFlashTimer = _trunkHitFlashTimer - dt;
+        if (_trunkHitFlashTimer < 0f)
+        {
+            _trunkHitFlashTimer = 0f;
+        }
+
+        return Mathf.Clamp01(_trunkHitFlashTimer / TrunkHitFlashDuration);
     }
 
     private void UpdateCoreRenderers(
@@ -255,6 +280,7 @@ public class BossTreeGlowController
         float pulseArc,
         float pulse,
         float critFlashFactor,
+        float trunkHitFactor,
         Color phase1BarkGlowColor)
     {
         if (_barkGlowSlot.IsInitialized == false)
@@ -268,10 +294,14 @@ public class BossTreeGlowController
 
         Color p2Ember = new Color(0.96f, 0.06f, 0.08f, 1f);
         Color barkGlowColor = Color.Lerp(phase1BarkGlowColor, p2Ember, phase2Blend);
+        if (trunkHitFactor > 0f)
+        {
+            barkGlowColor = Color.Lerp(barkGlowColor, new Color(1.0f, 0.90f, 0.68f, 1f), trunkHitFactor * 0.72f);
+        }
 
         float p1Emission = Mathf.Lerp(1.60f, 2.20f, pulse) + (_exposureBlend * 0.65f);
         float p2Emission = Mathf.Lerp(4.20f, 5.60f, pulse) + (pulseArc * 2.2f) + (critFlashFactor * 1.8f);
-        float finalEmission = Mathf.Lerp(p1Emission, p2Emission, phase2Blend);
+        float finalEmission = Mathf.Lerp(p1Emission, p2Emission, phase2Blend) + (trunkHitFactor * 2.4f);
 
         _barkGlowSlot.ApplyColors(barkGlowColor, barkGlowColor * finalEmission);
     }
@@ -280,7 +310,8 @@ public class BossTreeGlowController
         Renderer[] rootVeinRenderers,
         float phase2Blend,
         float pulseArc,
-        float pulse)
+        float pulse,
+        float trunkHitFactor)
     {
         if (_veinSlot.IsInitialized == false)
         {
@@ -294,10 +325,14 @@ public class BossTreeGlowController
         Color dayTint = new Color(0.48f, 0.03f, 0.05f, 1f);
         Color eclipseTint = new Color(0.96f, 0.04f, 0.06f, 1f);
         Color finalTint = Color.Lerp(dayTint, eclipseTint, phase2Blend);
+        if (trunkHitFactor > 0f)
+        {
+            finalTint = Color.Lerp(finalTint, new Color(1.0f, 0.82f, 0.56f, 1f), trunkHitFactor * 0.55f);
+        }
 
         float dayEmission = Mathf.Lerp(0.20f, 0.34f, pulse);
         float eclipseEmission = Mathf.Lerp(2.50f, 3.70f, pulse) + (pulseArc * 1.8f);
-        float finalEmission = Mathf.Lerp(dayEmission, eclipseEmission, phase2Blend);
+        float finalEmission = Mathf.Lerp(dayEmission, eclipseEmission, phase2Blend) + (trunkHitFactor * 1.8f);
 
         Color dayBase = new Color(0.24f, 0.03f, 0.04f, 1f);
         Color eclipseBase = new Color(0.56f, 0.04f, 0.05f, 1f);
