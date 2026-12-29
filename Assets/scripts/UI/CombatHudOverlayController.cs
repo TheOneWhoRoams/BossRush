@@ -126,6 +126,7 @@ public class CombatHudOverlayController
         _isPaused = false;
         Time.timeScale = 1f;
         SetCursorUnlockedForUi(false);
+        GameMusicService.ResetEncounterOutcomeFade();
         if (_layout != null) { _layout.SetOverlayVisible(false); }
     }
 
@@ -149,6 +150,7 @@ public class CombatHudOverlayController
     {
         Time.timeScale = 1f;
         SetCursorUnlockedForUi(false);
+        GameMusicService.ResetEncounterOutcomeFade();
         BossSession.GetOrCreate().RequestSkipNextEntranceCutscene();
         Scene activeScene = SceneManager.GetActiveScene();
         SceneManager.LoadScene(activeScene.name);
@@ -253,6 +255,11 @@ public class CombatHudOverlayController
     private void PresentOutcomeOverlay(float initialAlpha, bool isPreviewOverrideActive, string statsLine)
     {
         if (_layout == null) { return; }
+
+        if (isPreviewOverrideActive == false)
+        {
+            GameMusicService.FadeOutForOutcome();
+        }
 
         string title;
         string subtitle;

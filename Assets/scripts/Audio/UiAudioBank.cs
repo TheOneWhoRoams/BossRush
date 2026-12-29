@@ -4,6 +4,9 @@ using UnityEngine;
 public class UiAudioBank : ScriptableObject
 {
     [Header("UI Feedback Clips")]
+    [SerializeField] private AudioClip hoverClip;
+    [SerializeField] [Range(0f, 1.5f)] private float hoverVolume = 0.34f;
+
     [SerializeField] private AudioClip clickClip;
     [SerializeField] [Range(0f, 1.5f)] private float clickVolume = 0.55f;
 
@@ -28,6 +31,22 @@ public class UiAudioBank : ScriptableObject
 
     [SerializeField] [Range(0f, 1f)] private float pausedAmbienceMultiplier = 0.38f;
 
+    [Header("Music Tracks (Optional — Drop In Free Tracks)")]
+    [SerializeField] private AudioClip menuMusicClip;
+    [SerializeField] [Range(0f, 1.5f)] private float menuMusicVolume = 0.42f;
+
+    [SerializeField] private AudioClip bossMusicClip;
+    [SerializeField] [Range(0f, 1.5f)] private float bossMusicVolume = 0.48f;
+
+    [SerializeField] private AudioClip bossPhase2MusicClip;
+    [SerializeField] [Range(0f, 1.5f)] private float bossPhase2MusicVolume = 0.54f;
+
+    [SerializeField] [Range(0f, 1f)] private float pausedMusicMultiplier = 0.35f;
+    [SerializeField] [Range(0.1f, 4f)] private float musicFadeSeconds = 1.15f;
+
+    public AudioClip HoverClip { get { return hoverClip; } }
+    public float HoverVolume { get { return hoverVolume; } }
+
     public AudioClip ClickClip { get { return clickClip; } }
     public float ClickVolume { get { return clickVolume; } }
 
@@ -50,4 +69,16 @@ public class UiAudioBank : ScriptableObject
     public float EclipseAmbienceVolume { get { return eclipseAmbienceVolume; } }
 
     public float PausedAmbienceMultiplier { get { return pausedAmbienceMultiplier; } }
+
+    public AudioClip MenuMusicClip { get { return menuMusicClip; } }
+    public float MenuMusicVolume { get { return menuMusicVolume; } }
+
+    public AudioClip BossMusicClip { get { return bossMusicClip; } }
+    public float BossMusicVolume { get { return bossMusicVolume; } }
+
+    public AudioClip BossPhase2MusicClip { get { return bossPhase2MusicClip; } }
+    public float BossPhase2MusicVolume { get { return bossPhase2MusicVolume; } }
+
+    public float PausedMusicMultiplier { get { return pausedMusicMultiplier; } }
+    public float MusicFadeSeconds { get { return musicFadeSeconds; } }
 }

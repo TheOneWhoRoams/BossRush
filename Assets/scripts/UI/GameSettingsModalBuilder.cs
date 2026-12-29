@@ -9,6 +9,8 @@ public class GameSettingsModalRefs
     public UnityEngine.UI.Text VolumeValueText;
     public UnityEngine.UI.Slider SfxVolumeSlider;
     public UnityEngine.UI.Text SfxVolumeValueText;
+    public UnityEngine.UI.Slider MusicVolumeSlider;
+    public UnityEngine.UI.Text MusicVolumeValueText;
     public UnityEngine.UI.Slider AmbienceVolumeSlider;
     public UnityEngine.UI.Text AmbienceVolumeValueText;
     public UnityEngine.UI.Slider SensitivitySlider;
@@ -83,6 +85,17 @@ public static class GameSettingsModalBuilder
             1f,
             out refs.SfxVolumeSlider,
             out refs.SfxVolumeValueText
+        );
+
+        BuildSliderRow(
+            refs.CardRect,
+            ui,
+            "MusicVolumeRow",
+            "Music Volume",
+            0f,
+            1f,
+            out refs.MusicVolumeSlider,
+            out refs.MusicVolumeValueText
         );
 
         BuildSliderRow(

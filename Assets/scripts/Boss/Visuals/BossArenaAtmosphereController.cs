@@ -169,12 +169,14 @@ public class BossArenaAtmosphereController : MonoBehaviour
     {
         _targetEclipseProgress = 1f;
         _isTransitioningEclipse = true;
+        GameMusicService.SetBossPhase2Active(true);
     }
 
     public void TriggerDaylightTransition()
     {
         _targetEclipseProgress = 0f;
         _isTransitioningEclipse = true;
+        GameMusicService.SetBossPhase2Active(false);
     }
 
     public void SetEclipseInstant(bool isEclipse)
@@ -191,6 +193,7 @@ public class BossArenaAtmosphereController : MonoBehaviour
             _targetEclipseProgress = 0f;
         }
 
+        GameMusicService.SetBossPhase2Active(isEclipse);
         ApplyEclipseState(true);
         TickArenaSurfacePulses(0f);
     }

@@ -6,6 +6,7 @@ public static class GameSettingsService
 {
     public const float DefaultMasterVolume = 0.65f;
     public const float DefaultSfxVolume = 1.00f;
+    public const float DefaultMusicVolume = 0.70f;
     public const float DefaultAmbienceVolume = 0.75f;
     public const float MinMouseSensitivity = 0.05f;
     public const float MaxMouseSensitivity = 0.40f;
@@ -15,6 +16,7 @@ public static class GameSettingsService
 
     private const string KeyMasterVolume = "BossRush_MasterVolume";
     private const string KeySfxVolume = "BossRush_SfxVolume";
+    private const string KeyMusicVolume = "BossRush_MusicVolume";
     private const string KeyAmbienceVolume = "BossRush_AmbienceVolume";
     private const string KeyMouseSensitivity = "BossRush_MouseSensitivity";
     private const string KeyVSync = "BossRush_VSync";
@@ -56,6 +58,20 @@ public static class GameSettingsService
     {
         float clamped = Mathf.Clamp01(volume);
         PlayerPrefs.SetFloat(KeySfxVolume, clamped);
+        PlayerPrefs.Save();
+        NotifyAudioVolumesChanged();
+    }
+
+    public static float GetMusicVolume()
+    {
+        float value = PlayerPrefs.GetFloat(KeyMusicVolume, DefaultMusicVolume);
+        return Mathf.Clamp01(value);
+    }
+
+    public static void SetMusicVolume(float volume)
+    {
+        float clamped = Mathf.Clamp01(volume);
+        PlayerPrefs.SetFloat(KeyMusicVolume, clamped);
         PlayerPrefs.Save();
         NotifyAudioVolumesChanged();
     }
@@ -292,6 +308,7 @@ public static class GameSettingsService
     {
         SetMasterVolume(DefaultMasterVolume);
         SetSfxVolume(DefaultSfxVolume);
+        SetMusicVolume(DefaultMusicVolume);
         SetAmbienceVolume(DefaultAmbienceVolume);
         SetMouseSensitivity(DefaultMouseSensitivity, activeCamera);
         SetVSyncEnabled(DefaultVSyncEnabled);

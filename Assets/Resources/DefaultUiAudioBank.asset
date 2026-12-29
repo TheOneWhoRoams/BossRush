@@ -12,6 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ffa02b5909e47e248b8ae58cf6241ed7, type: 3}
   m_Name: DefaultUiAudioBank
   m_EditorClassIdentifier: Assembly-CSharp::UiAudioBank
+  hoverClip: {fileID: 8300000, guid: e68c51b42a1f45d418fd88c8dfb67369, type: 3}
+  hoverVolume: 0.34
   clickClip: {fileID: 8300000, guid: df0af147f21bdd246a010b849abbc1dc, type: 3}
   clickVolume: 0.55
   confirmClip: {fileID: 8300000, guid: b3a24844e0542474fafcf718e2c07695, type: 3}
@@ -27,3 +29,11 @@ MonoBehaviour:
   eclipseAmbienceClip: {fileID: 8300000, guid: c52997eac1cd12d449ef4bad1c5ecff8, type: 3}
   eclipseAmbienceVolume: 0.4
   pausedAmbienceMultiplier: 0.38
+  menuMusicClip: {fileID: 0}
+  menuMusicVolume: 0.42
+  bossMusicClip: {fileID: 0}
+  bossMusicVolume: 0.48
+  bossPhase2MusicClip: {fileID: 0}
+  bossPhase2MusicVolume: 0.54
+  pausedMusicMultiplier: 0.35
+  musicFadeSeconds: 1.15

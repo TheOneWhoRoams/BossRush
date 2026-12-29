@@ -112,6 +112,7 @@ public class BlueprintFileRowView : MonoBehaviour
 
         UnityEngine.UI.Button button = buttonObject.AddComponent<UnityEngine.UI.Button>();
         button.targetGraphic = image;
+        buttonObject.AddComponent<UiButtonHoverSound>();
 
         UnityEngine.UI.ColorBlock colors = button.colors;
         colors.normalColor = normalColor;

@@ -4,12 +4,14 @@ public class UiAudioService : MonoBehaviour
 {
     private const string DefaultBankResourcePath = "DefaultUiAudioBank";
     private const float MinCueGapSeconds = 0.03f;
+    private const float MinHoverGapSeconds = 0.045f;
 
     private static UiAudioService _instance;
 
     private UiAudioBank _bank;
     private AudioSource _source;
     private float _lastPlayTime = -10f;
+    private float _lastHoverTime = -10f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStaticState()
@@ -25,6 +27,13 @@ public class UiAudioService : MonoBehaviour
             return null;
         }
         return service._bank;
+    }
+
+    public static void PlayHover()
+    {
+        UiAudioService service = GetOrCreate();
+        if (service == null || service._bank == null) { return; }
+        service.PlayHoverInternal(service._bank.HoverClip, service._bank.HoverVolume, 0.96f, 1.05f);
     }
 
     public static void PlayClick()
@@ -153,6 +162,32 @@ public class UiAudioService : MonoBehaviour
         }
 
         _lastPlayTime = now;
+        _source.pitch = Random.Range(minPitch, maxPitch);
+        _source.PlayOneShot(clip, finalVolume);
+    }
+
+    private void PlayHoverInternal(AudioClip clip, float baseVolume, float minPitch, float maxPitch)
+    {
+        EnsureInitialized();
+        if (clip == null || _source == null)
+        {
+            return;
+        }
+
+        float now = Time.unscaledTime;
+        if ((now - _lastHoverTime) < MinHoverGapSeconds)
+        {
+            return;
+        }
+
+        float sfxScale = GameSettingsService.GetSfxVolume();
+        float finalVolume = Mathf.Clamp01(baseVolume * sfxScale);
+        if (finalVolume <= 0.001f)
+        {
+            return;
+        }
+
+        _lastHoverTime = now;
         _source.pitch = Random.Range(minPitch, maxPitch);
         _source.PlayOneShot(clip, finalVolume);
     }

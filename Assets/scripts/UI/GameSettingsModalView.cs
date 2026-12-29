@@ -33,6 +33,11 @@ public class GameSettingsModalView
         get { if (_refs == null) { return null; } return _refs.SfxVolumeSlider; }
     }
 
+    public UnityEngine.UI.Slider MusicVolumeSlider
+    {
+        get { if (_refs == null) { return null; } return _refs.MusicVolumeSlider; }
+    }
+
     public UnityEngine.UI.Slider AmbienceVolumeSlider
     {
         get { if (_refs == null) { return null; } return _refs.AmbienceVolumeSlider; }
@@ -132,6 +137,10 @@ public class GameSettingsModalView
         if (_refs.SfxVolumeSlider != null) { _refs.SfxVolumeSlider.SetValueWithoutNotify(sfxVolume); }
         UpdatePercentText(_refs.SfxVolumeValueText, sfxVolume);
 
+        float musicVolume = GameSettingsService.GetMusicVolume();
+        if (_refs.MusicVolumeSlider != null) { _refs.MusicVolumeSlider.SetValueWithoutNotify(musicVolume); }
+        UpdatePercentText(_refs.MusicVolumeValueText, musicVolume);
+
         float ambienceVolume = GameSettingsService.GetAmbienceVolume();
         if (_refs.AmbienceVolumeSlider != null) { _refs.AmbienceVolumeSlider.SetValueWithoutNotify(ambienceVolume); }
         UpdatePercentText(_refs.AmbienceVolumeValueText, ambienceVolume);
@@ -175,6 +184,7 @@ public class GameSettingsModalView
 
         if (_refs.VolumeSlider != null) { _refs.VolumeSlider.onValueChanged.AddListener(HandleVolumeChanged); }
         if (_refs.SfxVolumeSlider != null) { _refs.SfxVolumeSlider.onValueChanged.AddListener(HandleSfxVolumeChanged); }
+        if (_refs.MusicVolumeSlider != null) { _refs.MusicVolumeSlider.onValueChanged.AddListener(HandleMusicVolumeChanged); }
         if (_refs.AmbienceVolumeSlider != null) { _refs.AmbienceVolumeSlider.onValueChanged.AddListener(HandleAmbienceVolumeChanged); }
         if (_refs.SensitivitySlider != null) { _refs.SensitivitySlider.onValueChanged.AddListener(HandleSensitivityChanged); }
         if (_refs.ResolutionDropdown != null) { _refs.ResolutionDropdown.onValueChanged.AddListener(HandleResolutionChanged); }
@@ -198,6 +208,14 @@ public class GameSettingsModalView
         GameSettingsService.SetSfxVolume(newValue);
         UpdatePercentText(_refs.SfxVolumeValueText, newValue);
         SetStatus("SFX Volume set to " + Mathf.RoundToInt(newValue * 100f).ToString() + "%.");
+    }
+
+    private void HandleMusicVolumeChanged(float newValue)
+    {
+        if (_isSuppressingCallbacks == true) { return; }
+        GameSettingsService.SetMusicVolume(newValue);
+        UpdatePercentText(_refs.MusicVolumeValueText, newValue);
+        SetStatus("Music Volume set to " + Mathf.RoundToInt(newValue * 100f).ToString() + "%.");
     }
 
     private void HandleAmbienceVolumeChanged(float newValue)

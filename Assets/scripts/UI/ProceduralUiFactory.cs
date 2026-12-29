@@ -180,6 +180,7 @@ public class ProceduralUiFactory
         UnityEngine.UI.Button button = buttonObject.AddComponent<UnityEngine.UI.Button>();
         button.targetGraphic = image;
         ApplyButtonColors(button, normalColor, highlightedColor, pressedColor, setDisabledColor);
+        buttonObject.AddComponent<UiButtonHoverSound>();
 
         GameObject labelObject = new GameObject("Label");
         labelObject.transform.SetParent(buttonObject.transform, false);
