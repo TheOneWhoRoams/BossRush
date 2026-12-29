@@ -1,13 +1,15 @@
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 public class BossBuilderController : MonoBehaviour
 {
     private const float GridTilePixelSize = 128f;
-    private const float PaneBannerHalfOffset = 14f;
+    private const float DragConnectThresholdPx = 14f;
+    private const float MinWorkspaceContentHeight = 1600f;
 
     [Header("Navigation")]
     [SerializeField] private string mainMenuSceneName = "MainMenu";
@@ -19,23 +21,29 @@ public class BossBuilderController : MonoBehaviour
     private BossRulePresets _presets;
     private BossBlueprintStorage _storage;
     private BossBlueprintData _workingBlueprint;
-    private readonly List<BlueprintNodeView> _nodeViews = new List<BlueprintNodeView>();
+    private readonly List<BossGraphBlockView> _blockViews = new List<BossGraphBlockView>();
+    private readonly Dictionary<string, BossGraphBlockView> _blockViewById = new Dictionary<string, BossGraphBlockView>();
 
     private Font _uiFont;
     private BlueprintTextures _textures;
     private BossBuilderLayout _layout;
+    private BossGraphContextMenu _contextMenu;
 
-    private bool _isPlacingNode;
-    private int _nextNodeNumber = 1;
+    private int _nextBlockNumber = 1;
+    private BossRulePhase _lastActivePhase = BossRulePhase.Always;
     private Vector2 _lastBaseGridSize;
     private Vector2 _lastEnrageGridSize;
+
+    private BossGraphPinView _activeSourcePin;
+    private Vector2 _pinPointerDownScreenPos;
+    private bool _wiresDirty;
+    private int _wireRefreshFramesRemaining;
 
     private void Awake()
     {
         _presets = new BossRulePresets();
         _storage = new BossBlueprintStorage();
         _workingBlueprint = CreateEmptyBlueprint();
-
         _uiFont = UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
         _textures = new BlueprintTextures();
@@ -47,12 +55,15 @@ public class BossBuilderController : MonoBehaviour
 
         _layout = new BossBuilderLayout();
         _layout.Build(transform, ui, dropdownBuilder, _textures, _presets, _workingBlueprint, defaultBlueprintName);
-        BindLayoutEvents();
 
+        _contextMenu = new BossGraphContextMenu(ui);
+        _contextMenu.Build(_layout.CanvasRect);
+
+        BindEvents();
         Canvas.ForceUpdateCanvases();
         LoadPendingBlueprintIfAny();
         ApplySplitModeAndBounds();
-        UpdateThreatSummary();
+        CompileAndRefreshGraph();
     }
 
     private void Start()
@@ -60,37 +71,62 @@ public class BossBuilderController : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         UpdateGridTiling();
+        MarkWiresDirty(2);
     }
 
     private void Update()
     {
         UpdateGridTiling();
 
-        if (_isPlacingNode == true)
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame == true)
         {
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame == true)
+            if (_contextMenu != null && _contextMenu.IsOpen == true)
             {
-                SetPlacementMode(false);
-                SetStatus("Rule placement cancelled.");
+                _contextMenu.Close();
             }
+            if (_activeSourcePin != null)
+            {
+                CancelActiveWireConnection("Wire connection cancelled.");
+            }
+        }
+
+        if (_activeSourcePin != null)
+        {
+            Mouse mouse = Mouse.current;
+            if (mouse != null)
+            {
+                UpdatePreviewWire(mouse.position.ReadValue(), null);
+            }
+        }
+    }
+
+    private void LateUpdate()
+    {
+        if (_wiresDirty == true || _wireRefreshFramesRemaining > 0)
+        {
+            _wiresDirty = false;
+            if (_wireRefreshFramesRemaining > 0)
+            {
+                _wireRefreshFramesRemaining = _wireRefreshFramesRemaining - 1;
+            }
+            RebuildAllWires();
         }
     }
 
     private void OnDestroy()
     {
-        Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
-
         if (_layout != null)
         {
             if (_layout.BaseSurfaceTarget != null)
             {
-                _layout.BaseSurfaceTarget.OnSurfaceClicked -= HandleBaseSurfaceClicked;
+                _layout.BaseSurfaceTarget.OnSurfaceClicked -= HandleBaseSurfaceLeftClicked;
+                _layout.BaseSurfaceTarget.OnSurfaceRightClicked -= HandleBaseSurfaceRightClicked;
             }
-
             if (_layout.EnrageSurfaceTarget != null)
             {
-                _layout.EnrageSurfaceTarget.OnSurfaceClicked -= HandleEnrageSurfaceClicked;
+                _layout.EnrageSurfaceTarget.OnSurfaceClicked -= HandleEnrageSurfaceLeftClicked;
+                _layout.EnrageSurfaceTarget.OnSurfaceRightClicked -= HandleEnrageSurfaceRightClicked;
             }
         }
 
@@ -103,95 +139,77 @@ public class BossBuilderController : MonoBehaviour
 
     public void HandleBackClicked()
     {
-        SetPlacementMode(false);
-
+        CancelActiveWireConnection("");
         if (string.IsNullOrEmpty(mainMenuSceneName) == false)
         {
             SceneManager.LoadScene(mainMenuSceneName);
         }
     }
 
-    public void HandleAddNodeToggleClicked()
+    public void HandleInsertButtonClicked()
     {
-        bool nextState = _isPlacingNode == false;
-        SetPlacementMode(nextState);
+        CancelActiveWireConnection("");
+        if (_contextMenu == null || _layout == null || _layout.AddNodeButton == null)
+        {
+            return;
+        }
 
-        if (nextState == true)
+        BossRulePhase targetPhase = _lastActivePhase;
+        if (_workingBlueprint.enrageHealthRatio <= 0.001f)
         {
-            if (_workingBlueprint.enrageHealthRatio > 0.001f)
-            {
-                SetStatus("Click the blue (Phase 1) or red (Phase 2) workspace to place a rule, or press Escape to cancel.");
-            }
-            else
-            {
-                SetStatus("Click anywhere on the workspace to place a new rule, or press Escape to cancel.");
-            }
+            targetPhase = BossRulePhase.Always;
         }
-        else
-        {
-            SetStatus("Rule placement cancelled.");
-        }
+
+        RectTransform btnRect = _layout.AddNodeButton.GetComponent<RectTransform>();
+        Vector3 worldBottomLeft = btnRect.TransformPoint(new Vector3(btnRect.rect.xMin, btnRect.rect.yMin - 4f, 0f));
+        Vector2 screenPos = new Vector2(worldBottomLeft.x, worldBottomLeft.y);
+        Vector2 spawnOffset = new Vector2(0f, -150f - ((_blockViews.Count % 4) * 70f));
+        _contextMenu.OpenForWorkspace(targetPhase, spawnOffset, screenPos, null);
     }
 
     public void HandleMirrorToEnrageClicked()
     {
-        SetPlacementMode(false);
-
+        CancelActiveWireConnection("");
         if (_workingBlueprint == null || _workingBlueprint.enrageHealthRatio <= 0.001f)
         {
-            SetStatus("Choose an Enrage health threshold first to copy Phase 1 rules into Phase 2.");
+            SetStatus("Choose an Enrage health threshold first to copy Phase 1 blocks into Phase 2.");
             return;
         }
 
-        SyncPriorityOrder();
-
-        List<BossRuleData> baseRules = new List<BossRuleData>();
-        for (int i = 0; i < _nodeViews.Count; i++)
+        int phase1Count = CountBlocksInPhase(BossRulePhase.Always);
+        if (phase1Count == 0)
         {
-            BlueprintNodeView view = _nodeViews[i];
-            if (view != null && view.RuleData != null && view.RuleData.rulePhase == BossRulePhase.Always)
-            {
-                baseRules.Add(view.RuleData);
-            }
-        }
-
-        if (baseRules.Count == 0)
-        {
-            SetStatus("Add at least one Phase 1 (blue) rule before copying to Phase 2.");
+            SetStatus("Insert at least one Phase 1 (blue) block before copying to Phase 2.");
             return;
         }
 
-        ClearNodesForPhase(BossRulePhase.EnragedOnly);
-
-        for (int i = 0; i < baseRules.Count; i++)
-        {
-            BossRuleData clonedRule = CloneRuleForEnrage(baseRules[i]);
-            SpawnNodeView(clonedRule);
-        }
-
-        SyncPriorityOrder();
-        UpdateThreatSummary();
-        SetStatus("Copied " + FormatRuleCount(baseRules.Count) + " from Phase 1 to Phase 2 (Enraged).");
+        _nextBlockNumber = BossGraphCompiler.ClonePhase1ToPhase2(_workingBlueprint, _nextBlockNumber);
+        RebuildAllBlockViewsFromBlueprint();
+        CompileAndRefreshGraph();
+        SetStatus("Copied " + FormatCount(phase1Count, "block", "blocks") + " and their links from Phase 1 to Phase 2.");
     }
 
     public void HandleSaveClicked()
     {
-        SetPlacementMode(false);
+        CancelActiveWireConnection("");
         SyncBlueprintNameFromInput();
-        SyncPriorityOrder();
-        UpdateThreatSummary();
+        BossGraphCompileResult compileResult = CompileAndRefreshGraph();
 
         string savedPath;
         string errorMessage;
         bool saved = _storage.TrySaveToFile(_workingBlueprint, out savedPath, out errorMessage);
-
         if (saved == true)
         {
             string savedFileName = Path.GetFileName(savedPath);
             BossSession session = BossSession.GetOrCreate();
             session.SetActiveBlueprint(_workingBlueprint, savedFileName);
 
-            SetStatus("Saved and loaded " + savedFileName + " (" + FormatRuleCount(_workingBlueprint.rules.Count) + ") in " + _storage.GetBlueprintsDirectory());
+            string extra = "";
+            if (compileResult.IncompleteBlockCount > 0)
+            {
+                extra = " (" + FormatCount(compileResult.IncompleteBlockCount, "unlinked block", "unlinked blocks") + " ignored in combat)";
+            }
+            SetStatus("Saved and loaded " + savedFileName + " with " + FormatCount(_workingBlueprint.rules.Count, "active rule", "active rules") + extra + ".");
         }
         else
         {
@@ -201,88 +219,676 @@ public class BossBuilderController : MonoBehaviour
 
     public void HandleCopyJsonClicked()
     {
-        SetPlacementMode(false);
+        CancelActiveWireConnection("");
         SyncBlueprintNameFromInput();
-        SyncPriorityOrder();
-        UpdateThreatSummary();
+        CompileAndRefreshGraph();
 
-        string jsonText = _storage.ToJson(_workingBlueprint);
-        GUIUtility.systemCopyBuffer = jsonText;
-        SetStatus("Copied boss code (" + FormatRuleCount(_workingBlueprint.rules.Count) + ") to the clipboard.");
+        GUIUtility.systemCopyBuffer = _storage.ToJson(_workingBlueprint);
+        SetStatus("Copied boss code (" + FormatCount(_workingBlueprint.rules.Count, "active rule", "active rules") + ") to the clipboard.");
     }
 
-    private void BindLayoutEvents()
+    private void BindEvents()
     {
-        if (_layout == null)
+        _layout.BaseSurfaceTarget.OnSurfaceClicked += HandleBaseSurfaceLeftClicked;
+        _layout.BaseSurfaceTarget.OnSurfaceRightClicked += HandleBaseSurfaceRightClicked;
+        _layout.EnrageSurfaceTarget.OnSurfaceClicked += HandleEnrageSurfaceLeftClicked;
+        _layout.EnrageSurfaceTarget.OnSurfaceRightClicked += HandleEnrageSurfaceRightClicked;
+
+        _layout.BackButton.onClick.AddListener(HandleBackClicked);
+        _layout.NameInputField.onValueChanged.AddListener(HandleNameChanged);
+        _layout.AddNodeButton.onClick.AddListener(HandleInsertButtonClicked);
+        _layout.EnrageThresholdDropdown.onValueChanged.AddListener(HandleEnrageThresholdChanged);
+        _layout.EnrageModifierDropdown.onValueChanged.AddListener(HandleEnrageModifierChanged);
+        _layout.MirrorToEnrageButton.onClick.AddListener(HandleMirrorToEnrageClicked);
+        _layout.HealPunishDropdown.onValueChanged.AddListener(HandleHealPunishChanged);
+        _layout.PaceDropdown.onValueChanged.AddListener(HandlePaceChanged);
+        _layout.CopyJsonButton.onClick.AddListener(HandleCopyJsonClicked);
+        _layout.SaveButton.onClick.AddListener(HandleSaveClicked);
+
+        _contextMenu.OnInsertBlockRequested += HandleInsertBlockRequested;
+        _contextMenu.OnTidyLayoutRequested += HandleTidyLayoutRequested;
+        _contextMenu.OnDuplicateBlockRequested += HandleDuplicateBlockRequested;
+        _contextMenu.OnDisconnectBlockRequested += HandleDisconnectBlockRequested;
+        _contextMenu.OnDeleteBlockRequested += HandleDeleteBlockById;
+    }
+
+    private void HandleBaseSurfaceLeftClicked(Vector2 localPoint)
+    {
+        _lastActivePhase = BossRulePhase.Always;
+        if (_activeSourcePin != null)
+        {
+            CancelActiveWireConnection("Wire connection cancelled.");
+        }
+    }
+
+    private void HandleEnrageSurfaceLeftClicked(Vector2 localPoint)
+    {
+        _lastActivePhase = BossRulePhase.EnragedOnly;
+        if (_activeSourcePin != null)
+        {
+            CancelActiveWireConnection("Wire connection cancelled.");
+        }
+    }
+
+    private void HandleBaseSurfaceRightClicked(Vector2 localPoint, Vector2 screenPos, Camera eventCamera)
+    {
+        _lastActivePhase = BossRulePhase.Always;
+        CancelActiveWireConnection("");
+        _contextMenu.OpenForWorkspace(BossRulePhase.Always, localPoint, screenPos, eventCamera);
+    }
+
+    private void HandleEnrageSurfaceRightClicked(Vector2 localPoint, Vector2 screenPos, Camera eventCamera)
+    {
+        if (_workingBlueprint.enrageHealthRatio <= 0.001f)
+        {
+            return;
+        }
+        _lastActivePhase = BossRulePhase.EnragedOnly;
+        CancelActiveWireConnection("");
+        _contextMenu.OpenForWorkspace(BossRulePhase.EnragedOnly, localPoint, screenPos, eventCamera);
+    }
+
+    private void HandleInsertBlockRequested(BossRulePhase phase, BossGraphBlockType blockType, Vector2 localPos)
+    {
+        _lastActivePhase = phase;
+        string blockId = "block_" + _nextBlockNumber.ToString();
+        _nextBlockNumber = _nextBlockNumber + 1;
+
+        BossGraphBlockData block = BossGraphCompiler.CreateDefaultBlock(blockId, blockType, phase, localPos.x, localPos.y, _presets);
+        _workingBlueprint.graphBlocks.Add(block);
+        SpawnBlockView(block);
+        CompileAndRefreshGraph();
+        SetStatus("Inserted a " + blockType.ToString() + " block. Drag or click pins to connect blocks into a complete English rule.");
+    }
+
+    private void HandleTidyLayoutRequested(BossRulePhase phase)
+    {
+        RectTransform container = GetContainerForPhase(phase);
+        Rect bounds = new Rect(-450f, -450f, 900f, 900f);
+        if (container != null)
+        {
+            bounds = container.rect;
+        }
+        BossGraphCompiler.ComputeTidyPositions(_workingBlueprint, phase, bounds);
+        for (int i = 0; i < _blockViews.Count; i++)
+        {
+            if (_blockViews[i].BlockData.rulePhase == phase)
+            {
+                _blockViews[i].ReclampToWorkspace();
+            }
+        }
+        CompileAndRefreshGraph();
+        SetStatus("Tidied the workspace layout.");
+    }
+
+    private void HandleDuplicateBlockRequested(string blockId)
+    {
+        BossGraphBlockView sourceView;
+        if (_blockViewById.TryGetValue(blockId, out sourceView) == false || sourceView == null)
         {
             return;
         }
 
-        if (_layout.BaseSurfaceTarget != null)
-        {
-            _layout.BaseSurfaceTarget.OnSurfaceClicked += HandleBaseSurfaceClicked;
-        }
-
-        if (_layout.EnrageSurfaceTarget != null)
-        {
-            _layout.EnrageSurfaceTarget.OnSurfaceClicked += HandleEnrageSurfaceClicked;
-        }
-
-        if (_layout.BackButton != null)
-        {
-            _layout.BackButton.onClick.AddListener(HandleBackClicked);
-        }
-
-        if (_layout.NameInputField != null)
-        {
-            _layout.NameInputField.onValueChanged.AddListener(HandleNameChanged);
-        }
-
-        if (_layout.AddNodeButton != null)
-        {
-            _layout.AddNodeButton.onClick.AddListener(HandleAddNodeToggleClicked);
-        }
-
-        if (_layout.EnrageThresholdDropdown != null)
-        {
-            _layout.EnrageThresholdDropdown.onValueChanged.AddListener(HandleEnrageThresholdChanged);
-        }
-
-        if (_layout.EnrageModifierDropdown != null)
-        {
-            _layout.EnrageModifierDropdown.onValueChanged.AddListener(HandleEnrageModifierChanged);
-        }
-
-        if (_layout.MirrorToEnrageButton != null)
-        {
-            _layout.MirrorToEnrageButton.onClick.AddListener(HandleMirrorToEnrageClicked);
-        }
-
-        if (_layout.HealPunishDropdown != null)
-        {
-            _layout.HealPunishDropdown.onValueChanged.AddListener(HandleHealPunishChanged);
-        }
-
-        if (_layout.PaceDropdown != null)
-        {
-            _layout.PaceDropdown.onValueChanged.AddListener(HandlePaceChanged);
-        }
-
-        if (_layout.CopyJsonButton != null)
-        {
-            _layout.CopyJsonButton.onClick.AddListener(HandleCopyJsonClicked);
-        }
-
-        if (_layout.SaveButton != null)
-        {
-            _layout.SaveButton.onClick.AddListener(HandleSaveClicked);
-        }
+        string newId = "block_" + _nextBlockNumber.ToString();
+        _nextBlockNumber = _nextBlockNumber + 1;
+        BossGraphBlockData copy = BossGraphCompiler.CloneBlock(sourceView.BlockData, newId, sourceView.BlockData.rulePhase, 28f, -34f);
+        _workingBlueprint.graphBlocks.Add(copy);
+        SpawnBlockView(copy);
+        CompileAndRefreshGraph();
+        SetStatus("Duplicated block.");
     }
 
-    private void HandleNameChanged(string newName)
+    private void HandleDisconnectBlockRequested(string blockId)
     {
-        _workingBlueprint.blueprintName = newName;
+        int removed = RemoveLinksTouchingBlock(blockId);
+        CompileAndRefreshGraph();
+        SetStatus("Disconnected " + FormatCount(removed, "wire", "wires") + ".");
     }
+
+    private void HandleDeleteBlockById(string blockId)
+    {
+        BossGraphBlockView view;
+        if (_blockViewById.TryGetValue(blockId, out view) == true && view != null)
+        {
+            HandleBlockDeleteRequested(view);
+        }
+    }
+
+    private void HandleBlockDeleteRequested(BossGraphBlockView view)
+    {
+        if (view == null || view.BlockData == null)
+        {
+            return;
+        }
+
+        CancelActiveWireConnection("");
+        string id = view.BlockData.blockId;
+        RemoveLinksTouchingBlock(id);
+        _workingBlueprint.graphBlocks.Remove(view.BlockData);
+        DestroyBlockView(view);
+        CompileAndRefreshGraph();
+        SetStatus("Deleted block.");
+    }
+
+    private void HandleBlockRightClicked(BossGraphBlockView view, Vector2 screenPos, Camera eventCamera)
+    {
+        if (view == null || view.BlockData == null)
+        {
+            return;
+        }
+        CancelActiveWireConnection("");
+        _contextMenu.OpenForBlock(view.BlockData.blockId, view.BlockData.rulePhase, screenPos, eventCamera);
+    }
+
+    private void HandleBlockDataChanged(BossGraphBlockView view)
+    {
+        CompileAndRefreshGraph();
+    }
+
+    private void HandleBlockMoved(BossGraphBlockView view)
+    {
+        CompileAndRefreshGraph();
+    }
+
+    private void HandlePinPointerDown(BossGraphPinView pin, PointerEventData eventData)
+    {
+        if (pin == null)
+        {
+            return;
+        }
+
+        if (_activeSourcePin != null && _activeSourcePin != pin)
+        {
+            TryConnectPins(_activeSourcePin, pin);
+            CancelActiveWireConnection("");
+            return;
+        }
+
+        _activeSourcePin = pin;
+        _pinPointerDownScreenPos = eventData.position;
+        RefreshPinHighlights();
+        UpdatePreviewWire(eventData.position, eventData.pressEventCamera);
+        SetStatus("Drag or click a highlighted pin to connect (right-click a pin to disconnect, Escape to cancel).");
+    }
+
+    private void HandlePinDrag(BossGraphPinView pin, PointerEventData eventData)
+    {
+        if (_activeSourcePin == null)
+        {
+            return;
+        }
+        UpdatePreviewWire(eventData.position, eventData.pressEventCamera);
+    }
+
+    private void HandlePinPointerUp(BossGraphPinView pin, PointerEventData eventData)
+    {
+        if (_activeSourcePin == null)
+        {
+            return;
+        }
+
+        BossGraphPinView releasePin = null;
+        if (eventData != null && eventData.pointerCurrentRaycast.gameObject != null)
+        {
+            releasePin = eventData.pointerCurrentRaycast.gameObject.GetComponentInParent<BossGraphPinView>();
+        }
+
+        if (releasePin != null && releasePin != _activeSourcePin)
+        {
+            TryConnectPins(_activeSourcePin, releasePin);
+            CancelActiveWireConnection("");
+            return;
+        }
+
+        float dragDist = Vector2.Distance(_pinPointerDownScreenPos, eventData.position);
+        if (dragDist >= DragConnectThresholdPx)
+        {
+            CancelActiveWireConnection("Drop onto a highlighted pin to connect blocks.");
+        }
+    }
+
+    private void HandlePinRightClicked(BossGraphPinView pin)
+    {
+        CancelActiveWireConnection("");
+        if (pin == null)
+        {
+            return;
+        }
+
+        int removed = 0;
+        for (int i = _workingBlueprint.graphLinks.Count - 1; i >= 0; i--)
+        {
+            BossGraphLinkData link = _workingBlueprint.graphLinks[i];
+            bool matches = false;
+            if (link.linkKind == pin.LinkKind)
+            {
+                if (pin.IsOutput == true && link.fromBlockId == pin.BlockId)
+                {
+                    matches = true;
+                }
+                else if (pin.IsOutput == false && link.toBlockId == pin.BlockId)
+                {
+                    matches = true;
+                }
+            }
+
+            if (matches == true)
+            {
+                _workingBlueprint.graphLinks.RemoveAt(i);
+                removed = removed + 1;
+            }
+        }
+
+        CompileAndRefreshGraph();
+        if (removed > 0)
+        {
+            SetStatus("Disconnected " + FormatCount(removed, "wire", "wires") + " from pin.");
+        }
+    }
+
+    private bool ArePinsCompatible(BossGraphPinView a, BossGraphPinView b)
+    {
+        if (a == null || b == null || a == b)
+        {
+            return false;
+        }
+        if (a.BlockId == b.BlockId)
+        {
+            return false;
+        }
+        if (a.RulePhase != b.RulePhase)
+        {
+            return false;
+        }
+        if (a.LinkKind != b.LinkKind)
+        {
+            return false;
+        }
+        return a.IsOutput != b.IsOutput;
+    }
+
+    private void TryConnectPins(BossGraphPinView pinA, BossGraphPinView pinB)
+    {
+        if (pinA.RulePhase != pinB.RulePhase)
+        {
+            SetStatus("Connect blocks inside the same phase (Phase 1 or Phase 2).");
+            return;
+        }
+
+        if (ArePinsCompatible(pinA, pinB) == false)
+        {
+            SetStatus("Incompatible pins: connect THEN to IF, or WITH to ATTACK.");
+            return;
+        }
+
+        BossGraphPinView outputPin = pinB;
+        BossGraphPinView inputPin = pinA;
+        if (pinA.IsOutput == true)
+        {
+            outputPin = pinA;
+            inputPin = pinB;
+        }
+
+        for (int i = _workingBlueprint.graphLinks.Count - 1; i >= 0; i--)
+        {
+            BossGraphLinkData existing = _workingBlueprint.graphLinks[i];
+            if (existing.linkKind == outputPin.LinkKind)
+            {
+                if (existing.fromBlockId == outputPin.BlockId && existing.toBlockId == inputPin.BlockId)
+                {
+                    SetStatus("Those blocks are already connected.");
+                    return;
+                }
+
+                if (outputPin.LinkKind == BossGraphLinkKind.ActionToModifier)
+                {
+                    if (existing.fromBlockId == outputPin.BlockId || existing.toBlockId == inputPin.BlockId)
+                    {
+                        _workingBlueprint.graphLinks.RemoveAt(i);
+                    }
+                }
+            }
+        }
+
+        BossGraphLinkData newLink = new BossGraphLinkData();
+        newLink.fromBlockId = outputPin.BlockId;
+        newLink.toBlockId = inputPin.BlockId;
+        newLink.linkKind = outputPin.LinkKind;
+        _workingBlueprint.graphLinks.Add(newLink);
+
+        CompileAndRefreshGraph();
+        if (outputPin.LinkKind == BossGraphLinkKind.ConditionToAction)
+        {
+            SetStatus("Connected Condition to Action. Your English boss rule is now active!");
+        }
+        else
+        {
+            SetStatus("Connected Modifier to Action.");
+        }
+    }
+
+    private void CancelActiveWireConnection(string statusMessage)
+    {
+        _activeSourcePin = null;
+        if (_layout != null)
+        {
+            if (_layout.BaseWireLayer != null)
+            {
+                _layout.BaseWireLayer.ClearPreviewWire();
+            }
+            if (_layout.EnrageWireLayer != null)
+            {
+                _layout.EnrageWireLayer.ClearPreviewWire();
+            }
+        }
+        RefreshPinHighlights();
+        if (string.IsNullOrEmpty(statusMessage) == false)
+        {
+            SetStatus(statusMessage);
+        }
+    }
+
+    private void UpdatePreviewWire(Vector2 screenPos, Camera eventCamera)
+    {
+        if (_activeSourcePin == null)
+        {
+            return;
+        }
+
+        BossGraphWireLayer wireLayer = GetWireLayerForPhase(_activeSourcePin.RulePhase);
+        RectTransform container = GetContainerForPhase(_activeSourcePin.RulePhase);
+        if (wireLayer == null || container == null)
+        {
+            return;
+        }
+
+        RectTransform wireRect = wireLayer.rectTransform;
+        Vector2 pinPos = _activeSourcePin.GetCenterInRect(wireRect);
+        Vector2 cursorLocal;
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(wireRect, screenPos, eventCamera, out cursorLocal) == false)
+        {
+            return;
+        }
+
+        Color previewColor = ResolveWireColor(_activeSourcePin.LinkKind, _activeSourcePin.RulePhase);
+        if (_activeSourcePin.IsOutput == true)
+        {
+            wireLayer.SetPreviewWire(pinPos, cursorLocal, previewColor);
+        }
+        else
+        {
+            wireLayer.SetPreviewWire(cursorLocal, pinPos, previewColor);
+        }
+    }
+
+    private BossGraphCompileResult CompileAndRefreshGraph()
+    {
+        BossGraphCompileResult result = BossGraphCompiler.Compile(_workingBlueprint, _presets);
+
+        for (int i = 0; i < _blockViews.Count; i++)
+        {
+            BossGraphBlockView view = _blockViews[i];
+            BossGraphBlockVisualState state;
+            if (result.BlockStates.TryGetValue(view.BlockData.blockId, out state) == true)
+            {
+                view.ApplyCompiledState(state);
+            }
+        }
+
+        UpdateThreatSummary();
+        EnsureWorkspaceContentHeights();
+        RefreshPinHighlights();
+        if (_layout != null)
+        {
+            _layout.SetEmptyHintVisibility(
+                CountBlocksInPhase(BossRulePhase.Always) == 0,
+                CountBlocksInPhase(BossRulePhase.EnragedOnly) == 0
+            );
+        }
+
+        MarkWiresDirty(2);
+        return result;
+    }
+
+    private void EnsureWorkspaceContentHeights()
+    {
+        EnsureSinglePaneContentHeight(BossRulePhase.Always);
+        EnsureSinglePaneContentHeight(BossRulePhase.EnragedOnly);
+    }
+
+    private void EnsureSinglePaneContentHeight(BossRulePhase phase)
+    {
+        RectTransform container = GetContainerForPhase(phase);
+        if (container == null)
+        {
+            return;
+        }
+
+        float lowestY = -MinWorkspaceContentHeight + 220f;
+        for (int i = 0; i < _workingBlueprint.graphBlocks.Count; i++)
+        {
+            BossGraphBlockData b = _workingBlueprint.graphBlocks[i];
+            if (b != null && b.rulePhase == phase)
+            {
+                if (b.uiPosY < lowestY)
+                {
+                    lowestY = b.uiPosY;
+                }
+            }
+        }
+
+        float neededHeight = Mathf.Max(MinWorkspaceContentHeight, (-lowestY) + 240f);
+        if (Mathf.Abs(container.sizeDelta.y - neededHeight) > 4f)
+        {
+            container.sizeDelta = new Vector2(0f, neededHeight);
+        }
+    }
+
+    private void RebuildAllWires()
+    {
+        if (_layout == null || _workingBlueprint == null)
+        {
+            return;
+        }
+
+        if (_layout.BaseWireLayer != null)
+        {
+            _layout.BaseWireLayer.ClearWires();
+        }
+        if (_layout.EnrageWireLayer != null)
+        {
+            _layout.EnrageWireLayer.ClearWires();
+        }
+
+        for (int i = 0; i < _workingBlueprint.graphLinks.Count; i++)
+        {
+            BossGraphLinkData link = _workingBlueprint.graphLinks[i];
+            BossGraphBlockView fromView;
+            BossGraphBlockView toView;
+            if (_blockViewById.TryGetValue(link.fromBlockId, out fromView) == false
+                || _blockViewById.TryGetValue(link.toBlockId, out toView) == false)
+            {
+                continue;
+            }
+
+            if (fromView.OutputPin == null || toView.InputPin == null)
+            {
+                continue;
+            }
+
+            BossRulePhase phase = fromView.BlockData.rulePhase;
+            RectTransform container = GetContainerForPhase(phase);
+            BossGraphWireLayer wireLayer = GetWireLayerForPhase(phase);
+            if (container == null || wireLayer == null)
+            {
+                continue;
+            }
+
+            RectTransform wireRect = wireLayer.rectTransform;
+            Vector2 start = fromView.OutputPin.GetCenterInRect(wireRect);
+            Vector2 end = toView.InputPin.GetCenterInRect(wireRect);
+            wireLayer.AddWire(start, end, ResolveWireColor(link.linkKind, phase), 4.2f);
+        }
+
+        if (_layout.BaseWireLayer != null)
+        {
+            _layout.BaseWireLayer.CommitChanges();
+        }
+        if (_layout.EnrageWireLayer != null)
+        {
+            _layout.EnrageWireLayer.CommitChanges();
+        }
+    }
+
+    private void RefreshPinHighlights()
+    {
+        for (int i = 0; i < _blockViews.Count; i++)
+        {
+            BossGraphBlockView view = _blockViews[i];
+            UpdateSinglePinVisual(view.InputPin);
+            UpdateSinglePinVisual(view.OutputPin);
+        }
+    }
+
+    private void UpdateSinglePinVisual(BossGraphPinView pin)
+    {
+        if (pin == null)
+        {
+            return;
+        }
+
+        bool isSource = _activeSourcePin == pin;
+        bool isValidTarget = _activeSourcePin != null && ArePinsCompatible(_activeSourcePin, pin) == true;
+        bool isConnected = IsPinConnected(pin);
+        pin.SetVisualState(isConnected, isValidTarget, isSource);
+    }
+
+    private bool IsPinConnected(BossGraphPinView pin)
+    {
+        for (int i = 0; i < _workingBlueprint.graphLinks.Count; i++)
+        {
+            BossGraphLinkData link = _workingBlueprint.graphLinks[i];
+            if (link.linkKind != pin.LinkKind)
+            {
+                continue;
+            }
+            if (pin.IsOutput == true && link.fromBlockId == pin.BlockId)
+            {
+                return true;
+            }
+            if (pin.IsOutput == false && link.toBlockId == pin.BlockId)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void SpawnBlockView(BossGraphBlockData block)
+    {
+        RectTransform container = GetContainerForPhase(block.rulePhase);
+        if (container == null)
+        {
+            return;
+        }
+
+        GameObject obj = new GameObject("Block_" + block.blockId);
+        obj.transform.SetParent(container, false);
+
+        BossGraphBlockView view = obj.AddComponent<BossGraphBlockView>();
+        view.Initialize(block, _presets, container, _uiFont, _textures.WhiteSprite);
+
+        view.OnBlockDataChanged += HandleBlockDataChanged;
+        view.OnBlockMoved += HandleBlockMoved;
+        view.OnBlockDeleteRequested += HandleBlockDeleteRequested;
+        view.OnBlockRightClicked += HandleBlockRightClicked;
+
+        BindPinEvents(view.InputPin);
+        BindPinEvents(view.OutputPin);
+
+        _blockViews.Add(view);
+        _blockViewById[block.blockId] = view;
+    }
+
+    private void BindPinEvents(BossGraphPinView pin)
+    {
+        if (pin == null)
+        {
+            return;
+        }
+        pin.OnPinPointerDown += HandlePinPointerDown;
+        pin.OnPinDrag += HandlePinDrag;
+        pin.OnPinPointerUp += HandlePinPointerUp;
+        pin.OnPinRightClicked += HandlePinRightClicked;
+    }
+
+    private void UnbindPinEvents(BossGraphPinView pin)
+    {
+        if (pin == null)
+        {
+            return;
+        }
+        pin.OnPinPointerDown -= HandlePinPointerDown;
+        pin.OnPinDrag -= HandlePinDrag;
+        pin.OnPinPointerUp -= HandlePinPointerUp;
+        pin.OnPinRightClicked -= HandlePinRightClicked;
+    }
+
+    private void DestroyBlockView(BossGraphBlockView view)
+    {
+        if (view == null)
+        {
+            return;
+        }
+
+        view.OnBlockDataChanged -= HandleBlockDataChanged;
+        view.OnBlockMoved -= HandleBlockMoved;
+        view.OnBlockDeleteRequested -= HandleBlockDeleteRequested;
+        view.OnBlockRightClicked -= HandleBlockRightClicked;
+        UnbindPinEvents(view.InputPin);
+        UnbindPinEvents(view.OutputPin);
+
+        _blockViews.Remove(view);
+        if (view.BlockData != null)
+        {
+            _blockViewById.Remove(view.BlockData.blockId);
+        }
+        Destroy(view.gameObject);
+    }
+
+    private void RebuildAllBlockViewsFromBlueprint()
+    {
+        for (int i = _blockViews.Count - 1; i >= 0; i--)
+        {
+            DestroyBlockView(_blockViews[i]);
+        }
+
+        for (int i = 0; i < _workingBlueprint.graphBlocks.Count; i++)
+        {
+            BossGraphBlockData block = _workingBlueprint.graphBlocks[i];
+            if (block != null)
+            {
+                SpawnBlockView(block);
+            }
+        }
+    }
+
+    private int RemoveLinksTouchingBlock(string blockId)
+    {
+        int removed = 0;
+        for (int i = _workingBlueprint.graphLinks.Count - 1; i >= 0; i--)
+        {
+            BossGraphLinkData link = _workingBlueprint.graphLinks[i];
+            if (link.fromBlockId == blockId || link.toBlockId == blockId)
+            {
+                _workingBlueprint.graphLinks.RemoveAt(i);
+                removed = removed + 1;
+            }
+        }
+        return removed;
+    }
+
+    private void HandleNameChanged(string newName) { _workingBlueprint.blueprintName = newName; }
 
     private void HandleEnrageThresholdChanged(int selectedIndex)
     {
@@ -342,7 +948,6 @@ public class BossBuilderController : MonoBehaviour
     private void ApplySplitModeAndBounds()
     {
         bool enrageEnabled = _workingBlueprint.enrageHealthRatio > 0.001f;
-
         if (_layout != null)
         {
             _layout.SetSplitMode(enrageEnabled, _workingBlueprint.enrageHealthRatio);
@@ -357,14 +962,11 @@ public class BossBuilderController : MonoBehaviour
         _lastEnrageGridSize = Vector2.zero;
         UpdateGridTiling();
 
-        for (int i = 0; i < _nodeViews.Count; i++)
+        for (int i = 0; i < _blockViews.Count; i++)
         {
-            BlueprintNodeView view = _nodeViews[i];
-            if (view != null)
-            {
-                view.ReclampToWorkspace();
-            }
+            _blockViews[i].ReclampToWorkspace();
         }
+        MarkWiresDirty(2);
     }
 
     private void ReportEnrageStatus()
@@ -375,261 +977,15 @@ public class BossBuilderController : MonoBehaviour
 
         if (enrageEnabled == false)
         {
-            SetStatus("Enrage disabled: single moveset with a threat budget of " + baseCap.ToString() + " (Phase 2 rules are hidden).");
+            SetStatus("Enrage disabled: single moveset with a threat budget of " + baseCap.ToString() + " (Phase 2 blocks are hidden).");
             return;
         }
 
         int thresholdPct = Mathf.RoundToInt(_workingBlueprint.enrageHealthRatio * 100f);
-        int modCost = _workingBlueprint.enrageThreatCost;
         SetStatus(
             "Enrage at " + thresholdPct.ToString() + "% health. Budgets: Phase 1 " + baseCap.ToString()
-            + ", Phase 2 " + enrageCap.ToString() + " (Bonus: +" + modCost.ToString() + " Phase 2 threat)."
+            + ", Phase 2 " + enrageCap.ToString() + " (Bonus: +" + _workingBlueprint.enrageThreatCost.ToString() + " Phase 2 threat)."
         );
-    }
-
-    private void HandleBaseSurfaceClicked(Vector2 localPoint)
-    {
-        HandleWorkspaceClicked(localPoint, BossRulePhase.Always);
-    }
-
-    private void HandleEnrageSurfaceClicked(Vector2 localPoint)
-    {
-        if (_workingBlueprint.enrageHealthRatio <= 0.001f)
-        {
-            return;
-        }
-
-        HandleWorkspaceClicked(localPoint, BossRulePhase.EnragedOnly);
-    }
-
-    private void HandleWorkspaceClicked(Vector2 localPoint, BossRulePhase targetPhase)
-    {
-        if (_isPlacingNode == false)
-        {
-            return;
-        }
-
-        string nodeId = "node_" + _nextNodeNumber.ToString();
-        _nextNodeNumber = _nextNodeNumber + 1;
-
-        Vector2 adjustedPoint = new Vector2(localPoint.x, localPoint.y + PaneBannerHalfOffset);
-        BossRuleData newRule = _presets.CreateDefaultRule(nodeId, adjustedPoint.x, adjustedPoint.y);
-        newRule.rulePhase = targetPhase;
-        SpawnNodeView(newRule);
-
-        SetPlacementMode(false);
-        SyncPriorityOrder();
-        UpdateThreatSummary();
-
-        string sideName = "Phase 1";
-        if (targetPhase == BossRulePhase.EnragedOnly)
-        {
-            sideName = "Phase 2 (Enraged)";
-        }
-
-        SetStatus("Placed a " + sideName + " rule. Drag rules from top to bottom to set priority.");
-    }
-
-    private void HandleNodeRuleChanged(BlueprintNodeView nodeView)
-    {
-        UpdateThreatSummary();
-    }
-
-    private void HandleNodePositionChanged(BlueprintNodeView nodeView)
-    {
-        SyncPriorityOrder();
-    }
-
-    private void HandleNodeDeleteRequested(BlueprintNodeView nodeView)
-    {
-        if (nodeView == null)
-        {
-            return;
-        }
-
-        DestroyNodeView(nodeView);
-        SyncPriorityOrder();
-        UpdateThreatSummary();
-        SetStatus("Deleted rule (" + FormatRuleCount(_nodeViews.Count) + " remaining).");
-    }
-
-    private void DestroyNodeView(BlueprintNodeView nodeView)
-    {
-        if (nodeView == null)
-        {
-            return;
-        }
-
-        nodeView.OnRuleChanged -= HandleNodeRuleChanged;
-        nodeView.OnPositionChanged -= HandleNodePositionChanged;
-        nodeView.OnDeleteRequested -= HandleNodeDeleteRequested;
-
-        _nodeViews.Remove(nodeView);
-        Destroy(nodeView.gameObject);
-    }
-
-    private void ClearNodesForPhase(BossRulePhase phaseToClear)
-    {
-        for (int i = _nodeViews.Count - 1; i >= 0; i--)
-        {
-            BlueprintNodeView view = _nodeViews[i];
-            if (view != null && view.RuleData != null && view.RuleData.rulePhase == phaseToClear)
-            {
-                DestroyNodeView(view);
-            }
-        }
-    }
-
-    private BossRuleData CloneRuleForEnrage(BossRuleData source)
-    {
-        string nodeId = "node_" + _nextNodeNumber.ToString();
-        _nextNodeNumber = _nextNodeNumber + 1;
-
-        BossRuleData copy = new BossRuleData();
-        copy.nodeId = nodeId;
-        copy.nextNodeId = "";
-        copy.uiPosX = source.uiPosX;
-        copy.uiPosY = source.uiPosY;
-        copy.conditionType = source.conditionType;
-        copy.conditionThreshold = source.conditionThreshold;
-        copy.rulePhase = BossRulePhase.EnragedOnly;
-        copy.commandType = source.commandType;
-        copy.attackModifier = source.attackModifier;
-        if (source.customBurstDelays != null && source.customBurstDelays.Length > 0)
-        {
-            copy.customBurstDelays = new float[source.customBurstDelays.Length];
-            for (int i = 0; i < source.customBurstDelays.Length; i++)
-            {
-                copy.customBurstDelays[i] = source.customBurstDelays[i];
-            }
-        }
-        copy.windupDuration = source.windupDuration;
-        copy.recoveryDuration = source.recoveryDuration;
-        copy.cooldownDuration = source.cooldownDuration;
-        copy.damage = source.damage;
-        copy.radius = source.radius;
-        copy.poiseDamage = source.poiseDamage;
-        copy.knockbackForce = source.knockbackForce;
-        copy.knockbackUpwardForce = source.knockbackUpwardForce;
-        copy.threatCost = _presets.CalculateThreatCost(copy);
-        return copy;
-    }
-
-    private void SpawnNodeView(BossRuleData ruleData)
-    {
-        if (_layout == null || ruleData == null)
-        {
-            return;
-        }
-
-        RectTransform targetContainer = _layout.BaseNodesContainerRect;
-        if (ruleData.rulePhase == BossRulePhase.EnragedOnly && _layout.EnrageNodesContainerRect != null)
-        {
-            targetContainer = _layout.EnrageNodesContainerRect;
-        }
-
-        if (targetContainer == null)
-        {
-            return;
-        }
-
-        GameObject nodeObject = new GameObject("RuleNode_" + ruleData.nodeId);
-        nodeObject.transform.SetParent(targetContainer, false);
-
-        BlueprintNodeView nodeView = nodeObject.AddComponent<BlueprintNodeView>();
-        nodeView.Initialize(
-            ruleData,
-            _presets,
-            targetContainer,
-            _uiFont,
-            _textures.WhiteSprite,
-            _workingBlueprint.enrageHealthRatio
-        );
-
-        nodeView.OnRuleChanged += HandleNodeRuleChanged;
-        nodeView.OnPositionChanged += HandleNodePositionChanged;
-        nodeView.OnDeleteRequested += HandleNodeDeleteRequested;
-
-        _nodeViews.Add(nodeView);
-    }
-
-    private void SyncPriorityOrder()
-    {
-        List<BlueprintNodeView> baseViews = new List<BlueprintNodeView>();
-        List<BlueprintNodeView> enrageViews = new List<BlueprintNodeView>();
-
-        for (int i = 0; i < _nodeViews.Count; i++)
-        {
-            BlueprintNodeView view = _nodeViews[i];
-            if (view == null || view.RuleData == null)
-            {
-                continue;
-            }
-
-            if (view.RuleData.rulePhase == BossRulePhase.EnragedOnly)
-            {
-                enrageViews.Add(view);
-            }
-            else
-            {
-                baseViews.Add(view);
-            }
-        }
-
-        SortViewsByPriority(baseViews);
-        SortViewsByPriority(enrageViews);
-
-        _workingBlueprint.rules.Clear();
-
-        for (int i = 0; i < baseViews.Count; i++)
-        {
-            baseViews[i].SetPriorityRank(i + 1);
-            _workingBlueprint.rules.Add(baseViews[i].RuleData);
-        }
-
-        for (int i = 0; i < enrageViews.Count; i++)
-        {
-            enrageViews[i].SetPriorityRank(i + 1);
-            _workingBlueprint.rules.Add(enrageViews[i].RuleData);
-        }
-    }
-
-    private void SortViewsByPriority(List<BlueprintNodeView> views)
-    {
-        for (int i = 1; i < views.Count; i++)
-        {
-            BlueprintNodeView current = views[i];
-            int j = i - 1;
-
-            while (j >= 0 && IsHigherPriority(current, views[j]) == true)
-            {
-                views[j + 1] = views[j];
-                j = j - 1;
-            }
-
-            views[j + 1] = current;
-        }
-    }
-
-    private bool IsHigherPriority(BlueprintNodeView candidate, BlueprintNodeView other)
-    {
-        if (candidate == null || candidate.RuleData == null)
-        {
-            return false;
-        }
-
-        if (other == null || other.RuleData == null)
-        {
-            return true;
-        }
-
-        float yDiff = candidate.RuleData.uiPosY - other.RuleData.uiPosY;
-        if (Mathf.Abs(yDiff) > 1f)
-        {
-            return yDiff > 0f;
-        }
-
-        return candidate.RuleData.uiPosX < other.RuleData.uiPosX;
     }
 
     private void UpdateThreatSummary()
@@ -640,7 +996,6 @@ public class BossBuilderController : MonoBehaviour
         }
 
         bool enrageEnabled = _workingBlueprint.enrageHealthRatio > 0.001f;
-
         _workingBlueprint.maxThreatBudget = _presets.GetBaseThreatBudgetCap(_workingBlueprint.enrageHealthRatio, _workingBlueprint.paceMode);
         _workingBlueprint.maxEnrageThreatBudget = _presets.GetEnrageThreatBudgetCap(_workingBlueprint.enrageHealthRatio, _workingBlueprint.paceMode);
         _workingBlueprint.enrageThreatCost = _presets.CalculateEnrageThreatCost(_workingBlueprint);
@@ -651,13 +1006,12 @@ public class BossBuilderController : MonoBehaviour
 
         if (_layout.BaseThreatText != null)
         {
-            string basePrefix = "Threat: ";
+            string prefix = "Threat: ";
             if (enrageEnabled == true)
             {
-                basePrefix = "Phase 1: ";
+                prefix = "Phase 1: ";
             }
-
-            _layout.BaseThreatText.text = basePrefix + baseThreat.ToString() + " / " + baseCap.ToString();
+            _layout.BaseThreatText.text = prefix + baseThreat.ToString() + " / " + baseCap.ToString();
             _layout.BaseThreatText.color = ResolveMeterColor(baseThreat, baseCap, new Color(0.45f, 0.88f, 0.62f, 1f));
         }
 
@@ -670,63 +1024,59 @@ public class BossBuilderController : MonoBehaviour
         }
     }
 
-    private Color ResolveMeterColor(int current, int maxBudget, Color healthyColor)
+    private void LoadPendingBlueprintIfAny()
     {
-        if (maxBudget > 0 && current > maxBudget)
+        BossSession session = BossSession.Instance;
+        BossBlueprintData pending = null;
+        if (session != null)
         {
-            return new Color(0.98f, 0.35f, 0.32f, 1f);
+            pending = session.ConsumePendingEditBlueprint();
         }
 
-        if (maxBudget > 0 && current >= maxBudget * 0.75f)
+        if (pending == null)
         {
-            return new Color(0.98f, 0.75f, 0.25f, 1f);
+            SyncToolbarDropdownsFromBlueprint();
+            SetStatus("Right-click anywhere on the workspace (or click '+ Insert Block') to insert Condition, Action, and Modifier blocks.");
+            return;
         }
 
-        return healthyColor;
+        _workingBlueprint = pending;
+        if (_layout.NameInputField != null)
+        {
+            _layout.NameInputField.text = _workingBlueprint.blueprintName;
+        }
+
+        SyncToolbarDropdownsFromBlueprint();
+        _nextBlockNumber = BossGraphCompiler.EnsureGraphPopulated(_workingBlueprint, _presets);
+        RebuildAllBlockViewsFromBlueprint();
+        SetStatus("Editing " + _workingBlueprint.blueprintName + " (" + FormatCount(_workingBlueprint.graphBlocks.Count, "block", "blocks") + " loaded).");
     }
 
-    private void SetPlacementMode(bool isActive)
+    private void SyncToolbarDropdownsFromBlueprint()
     {
-        _isPlacingNode = isActive;
+        _layout.EnrageThresholdDropdown.SetValueWithoutNotify(_presets.GetEnrageThresholdIndex(_workingBlueprint.enrageHealthRatio));
+        _layout.EnrageThresholdDropdown.RefreshShownValue();
 
-        if (_isPlacingNode == true)
-        {
-            float halfSize = _textures.CursorSize * 0.5f;
-            Vector2 hotspot = new Vector2(halfSize, halfSize);
-            Cursor.SetCursor(_textures.PlaceCursorTexture, hotspot, CursorMode.Auto);
+        _layout.EnrageModifierDropdown.SetValueWithoutNotify((int)_workingBlueprint.enrageModifier);
+        _layout.EnrageModifierDropdown.RefreshShownValue();
+        _layout.EnrageModifierDropdown.interactable = _workingBlueprint.enrageHealthRatio > 0.001f;
 
-            Color activeNormal = new Color(0.16f, 0.62f, 0.82f, 1f);
-            ProceduralUiFactory.ApplyButtonColors(
-                _layout.AddNodeButton,
-                activeNormal,
-                new Color(0.22f, 0.72f, 0.92f, 1f),
-                activeNormal * 0.8f,
-                false
-            );
+        _layout.HealPunishDropdown.SetValueWithoutNotify((int)_workingBlueprint.healPunishMode);
+        _layout.HealPunishDropdown.RefreshShownValue();
 
-            if (_layout.AddNodeButtonLabel != null)
-            {
-                _layout.AddNodeButtonLabel.text = "Placing Rule...";
-            }
-        }
-        else
-        {
-            Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+        _layout.PaceDropdown.SetValueWithoutNotify(_presets.GetPaceIndex(_workingBlueprint.paceMode));
+        _layout.PaceDropdown.RefreshShownValue();
+    }
 
-            Color idleNormal = new Color(0.18f, 0.36f, 0.58f, 1f);
-            ProceduralUiFactory.ApplyButtonColors(
-                _layout.AddNodeButton,
-                idleNormal,
-                new Color(0.24f, 0.46f, 0.72f, 1f),
-                idleNormal * 0.8f,
-                false
-            );
-
-            if (_layout.AddNodeButtonLabel != null)
-            {
-                _layout.AddNodeButtonLabel.text = "+ Add Rule";
-            }
-        }
+    private BossBlueprintData CreateEmptyBlueprint()
+    {
+        BossBlueprintData data = new BossBlueprintData();
+        data.blueprintName = defaultBlueprintName;
+        data.enrageHealthRatio = 0.5f;
+        data.paceMode = BossPaceMode.Normal;
+        data.maxThreatBudget = _presets.GetBaseThreatBudgetCap(data.enrageHealthRatio, data.paceMode);
+        data.maxEnrageThreatBudget = _presets.GetEnrageThreatBudgetCap(data.enrageHealthRatio, data.paceMode);
+        return data;
     }
 
     private void SyncBlueprintNameFromInput()
@@ -734,6 +1084,72 @@ public class BossBuilderController : MonoBehaviour
         if (_layout != null && _layout.NameInputField != null)
         {
             _workingBlueprint.blueprintName = _layout.NameInputField.text;
+        }
+    }
+
+    private RectTransform GetContainerForPhase(BossRulePhase phase)
+    {
+        if (phase == BossRulePhase.EnragedOnly && _layout.EnrageNodesContainerRect != null)
+        {
+            return _layout.EnrageNodesContainerRect;
+        }
+        return _layout.BaseNodesContainerRect;
+    }
+
+    private BossGraphWireLayer GetWireLayerForPhase(BossRulePhase phase)
+    {
+        if (phase == BossRulePhase.EnragedOnly && _layout.EnrageWireLayer != null)
+        {
+            return _layout.EnrageWireLayer;
+        }
+        return _layout.BaseWireLayer;
+    }
+
+    private Color ResolveWireColor(BossGraphLinkKind kind, BossRulePhase phase)
+    {
+        if (kind == BossGraphLinkKind.ActionToModifier)
+        {
+            return new Color(0.98f, 0.78f, 0.28f, 0.96f);
+        }
+        if (phase == BossRulePhase.EnragedOnly)
+        {
+            return new Color(0.98f, 0.36f, 0.48f, 0.96f);
+        }
+        return new Color(0.34f, 0.86f, 0.98f, 0.96f);
+    }
+
+    private Color ResolveMeterColor(int current, int maxBudget, Color healthyColor)
+    {
+        if (maxBudget > 0 && current > maxBudget)
+        {
+            return new Color(0.98f, 0.35f, 0.32f, 1f);
+        }
+        if (maxBudget > 0 && current >= maxBudget * 0.75f)
+        {
+            return new Color(0.98f, 0.75f, 0.25f, 1f);
+        }
+        return healthyColor;
+    }
+
+    private int CountBlocksInPhase(BossRulePhase phase)
+    {
+        int count = 0;
+        for (int i = 0; i < _workingBlueprint.graphBlocks.Count; i++)
+        {
+            if (_workingBlueprint.graphBlocks[i] != null && _workingBlueprint.graphBlocks[i].rulePhase == phase)
+            {
+                count = count + 1;
+            }
+        }
+        return count;
+    }
+
+    private void MarkWiresDirty(int extraFrames)
+    {
+        _wiresDirty = true;
+        if (extraFrames > _wireRefreshFramesRemaining)
+        {
+            _wireRefreshFramesRemaining = extraFrames;
         }
     }
 
@@ -745,118 +1161,13 @@ public class BossBuilderController : MonoBehaviour
         }
     }
 
-    private string FormatRuleCount(int count)
+    private string FormatCount(int count, string singular, string plural)
     {
         if (count == 1)
         {
-            return "1 rule";
+            return "1 " + singular;
         }
-
-        return count.ToString() + " rules";
-    }
-
-    private BossBlueprintData CreateEmptyBlueprint()
-    {
-        BossBlueprintData data = new BossBlueprintData();
-        data.blueprintName = defaultBlueprintName;
-        data.enrageHealthRatio = 0.5f;
-        data.paceMode = BossPaceMode.Normal;
-        data.maxThreatBudget = _presets.GetBaseThreatBudgetCap(data.enrageHealthRatio, data.paceMode);
-        data.maxEnrageThreatBudget = _presets.GetEnrageThreatBudgetCap(data.enrageHealthRatio, data.paceMode);
-        data.enrageModifier = BossEnrageModifier.None;
-        data.enrageThreatCost = 0;
-        data.healPunishMode = BossHealPunishMode.Off;
-        data.healPunishThreatCost = 0;
-        data.rules = new List<BossRuleData>();
-        return data;
-    }
-
-    private void LoadPendingBlueprintIfAny()
-    {
-        BossSession session = BossSession.Instance;
-        if (session == null)
-        {
-            SyncToolbarDropdownsFromBlueprint();
-            SetStatus("Click '+ Add Rule', then click Phase 1 (blue) or Phase 2 (red) to place a rule, or click 'Copy Phase 1 to 2'.");
-            return;
-        }
-
-        BossBlueprintData pendingBlueprint = session.ConsumePendingEditBlueprint();
-        if (pendingBlueprint == null)
-        {
-            SyncToolbarDropdownsFromBlueprint();
-            SetStatus("Click '+ Add Rule', then click Phase 1 (blue) or Phase 2 (red) to place a rule, or click 'Copy Phase 1 to 2'.");
-            return;
-        }
-
-        _workingBlueprint = pendingBlueprint;
-
-        if (_layout != null && _layout.NameInputField != null)
-        {
-            _layout.NameInputField.text = _workingBlueprint.blueprintName;
-        }
-
-        SyncToolbarDropdownsFromBlueprint();
-
-        if (_workingBlueprint.rules != null)
-        {
-            for (int i = 0; i < _workingBlueprint.rules.Count; i++)
-            {
-                BossRuleData rule = _workingBlueprint.rules[i];
-                if (rule == null)
-                {
-                    continue;
-                }
-
-                if (string.IsNullOrEmpty(rule.nodeId) == true)
-                {
-                    rule.nodeId = "node_" + _nextNodeNumber.ToString();
-                }
-
-                _nextNodeNumber = _nextNodeNumber + 1;
-                SpawnNodeView(rule);
-            }
-        }
-
-        SyncPriorityOrder();
-        SetStatus("Editing " + _workingBlueprint.blueprintName + " (" + FormatRuleCount(_nodeViews.Count) + " loaded).");
-    }
-
-    private void SyncToolbarDropdownsFromBlueprint()
-    {
-        if (_layout == null)
-        {
-            return;
-        }
-
-        if (_layout.EnrageThresholdDropdown != null)
-        {
-            int thresholdIdx = _presets.GetEnrageThresholdIndex(_workingBlueprint.enrageHealthRatio);
-            _layout.EnrageThresholdDropdown.SetValueWithoutNotify(thresholdIdx);
-            _layout.EnrageThresholdDropdown.RefreshShownValue();
-        }
-
-        if (_layout.EnrageModifierDropdown != null)
-        {
-            int modIdx = (int)_workingBlueprint.enrageModifier;
-            _layout.EnrageModifierDropdown.SetValueWithoutNotify(modIdx);
-            _layout.EnrageModifierDropdown.RefreshShownValue();
-            _layout.EnrageModifierDropdown.interactable = _workingBlueprint.enrageHealthRatio > 0.001f;
-        }
-
-        if (_layout.HealPunishDropdown != null)
-        {
-            int punishIdx = (int)_workingBlueprint.healPunishMode;
-            _layout.HealPunishDropdown.SetValueWithoutNotify(punishIdx);
-            _layout.HealPunishDropdown.RefreshShownValue();
-        }
-
-        if (_layout.PaceDropdown != null)
-        {
-            int paceIdx = _presets.GetPaceIndex(_workingBlueprint.paceMode);
-            _layout.PaceDropdown.SetValueWithoutNotify(paceIdx);
-            _layout.PaceDropdown.RefreshShownValue();
-        }
+        return count.ToString() + " " + plural;
     }
 
     private void UpdateGridTiling()
@@ -865,7 +1176,6 @@ public class BossBuilderController : MonoBehaviour
         {
             return;
         }
-
         UpdateSingleGridTiling(_layout.BaseGridRawImage, _layout.BaseWorkspaceRect, ref _lastBaseGridSize);
         UpdateSingleGridTiling(_layout.EnrageGridRawImage, _layout.EnrageWorkspaceRect, ref _lastEnrageGridSize);
     }
@@ -876,21 +1186,16 @@ public class BossBuilderController : MonoBehaviour
         {
             return;
         }
-
         Rect rect = paneRect.rect;
         if (rect.width <= 0f || rect.height <= 0f)
         {
             return;
         }
-
         if (Mathf.Abs(rect.width - cachedSize.x) < 0.5f && Mathf.Abs(rect.height - cachedSize.y) < 0.5f)
         {
             return;
         }
-
         cachedSize = new Vector2(rect.width, rect.height);
-        float tilesX = rect.width / GridTilePixelSize;
-        float tilesY = rect.height / GridTilePixelSize;
-        gridImage.uvRect = new Rect(0f, 0f, tilesX, tilesY);
+        gridImage.uvRect = new Rect(0f, 0f, rect.width / GridTilePixelSize, rect.height / GridTilePixelSize);
     }
 }

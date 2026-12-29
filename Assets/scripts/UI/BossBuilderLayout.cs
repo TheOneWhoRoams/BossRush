@@ -8,14 +8,20 @@ public class BossBuilderLayout
     private const float StatusBarHeight = 32f;
     private const float PaneBannerHeight = 28f;
 
+    private RectTransform _canvasRect;
+
     private RectTransform _baseWorkspaceRect;
     private RectTransform _baseNodesContainerRect;
+    private BossGraphWireLayer _baseWireLayer;
+    private UnityEngine.UI.Text _baseEmptyHintText;
     private UnityEngine.UI.RawImage _baseGridRawImage;
     private BlueprintSurfaceTarget _baseSurfaceTarget;
     private UnityEngine.UI.Text _baseBannerText;
 
     private RectTransform _enrageWorkspaceRect;
     private RectTransform _enrageNodesContainerRect;
+    private BossGraphWireLayer _enrageWireLayer;
+    private UnityEngine.UI.Text _enrageEmptyHintText;
     private UnityEngine.UI.RawImage _enrageGridRawImage;
     private BlueprintSurfaceTarget _enrageSurfaceTarget;
     private UnityEngine.UI.Text _enrageBannerText;
@@ -36,13 +42,16 @@ public class BossBuilderLayout
     private UnityEngine.UI.Button _saveButton;
     private UnityEngine.UI.Text _statusText;
 
+    public RectTransform CanvasRect { get { return _canvasRect; } }
     public RectTransform BaseWorkspaceRect { get { return _baseWorkspaceRect; } }
     public RectTransform BaseNodesContainerRect { get { return _baseNodesContainerRect; } }
+    public BossGraphWireLayer BaseWireLayer { get { return _baseWireLayer; } }
     public UnityEngine.UI.RawImage BaseGridRawImage { get { return _baseGridRawImage; } }
     public BlueprintSurfaceTarget BaseSurfaceTarget { get { return _baseSurfaceTarget; } }
 
     public RectTransform EnrageWorkspaceRect { get { return _enrageWorkspaceRect; } }
     public RectTransform EnrageNodesContainerRect { get { return _enrageNodesContainerRect; } }
+    public BossGraphWireLayer EnrageWireLayer { get { return _enrageWireLayer; } }
     public UnityEngine.UI.RawImage EnrageGridRawImage { get { return _enrageGridRawImage; } }
     public BlueprintSurfaceTarget EnrageSurfaceTarget { get { return _enrageSurfaceTarget; } }
 
@@ -71,6 +80,7 @@ public class BossBuilderLayout
         string defaultBlueprintName)
     {
         GameObject canvasObject = ui.CreateOverlayCanvas("BossBuilderCanvas", parent, ReferenceWidth, ReferenceHeight);
+        _canvasRect = canvasObject.GetComponent<RectTransform>();
         BuildSplitWorkspaces(canvasObject.transform, ui, textures);
         BuildTopToolbar(canvasObject.transform, ui, dropdownBuilder, presets, workingBlueprint, defaultBlueprintName);
         BuildStatusBar(canvasObject.transform, ui);
@@ -146,6 +156,19 @@ public class BossBuilderLayout
         }
     }
 
+    public void SetEmptyHintVisibility(bool showBaseHint, bool showEnrageHint)
+    {
+        if (_baseEmptyHintText != null)
+        {
+            _baseEmptyHintText.gameObject.SetActive(showBaseHint);
+        }
+
+        if (_enrageEmptyHintText != null)
+        {
+            _enrageEmptyHintText.gameObject.SetActive(showEnrageHint);
+        }
+    }
+
     private void BuildSplitWorkspaces(Transform canvasTransform, ProceduralUiFactory ui, BlueprintTextures textures)
     {
         GameObject containerObj = new GameObject("WorkspacesContainer");
@@ -172,6 +195,8 @@ public class BossBuilderLayout
             out _baseGridRawImage,
             out _baseSurfaceTarget,
             out _baseNodesContainerRect,
+            out _baseWireLayer,
+            out _baseEmptyHintText,
             out _baseBannerText
         );
 
@@ -190,6 +215,8 @@ public class BossBuilderLayout
             out _enrageGridRawImage,
             out _enrageSurfaceTarget,
             out _enrageNodesContainerRect,
+            out _enrageWireLayer,
+            out _enrageEmptyHintText,
             out _enrageBannerText
         );
 
@@ -217,6 +244,8 @@ public class BossBuilderLayout
         out UnityEngine.UI.RawImage gridImage,
         out BlueprintSurfaceTarget surfaceTarget,
         out RectTransform nodesLayerRect,
+        out BossGraphWireLayer wireLayer,
+        out UnityEngine.UI.Text emptyHintText,
         out UnityEngine.UI.Text bannerText)
     {
         GameObject paneObj = new GameObject(paneName);
@@ -231,9 +260,7 @@ public class BossBuilderLayout
         gridImage = paneObj.AddComponent<UnityEngine.UI.RawImage>();
         gridImage.texture = gridTexture;
         gridImage.color = Color.white;
-        gridImage.raycastTarget = true;
-
-        surfaceTarget = paneObj.AddComponent<BlueprintSurfaceTarget>();
+        gridImage.raycastTarget = false;
 
         // Subtle header ribbon at top of pane
         RectTransform bannerRect = ui.CreatePanel(paneName + "_Banner", paneRect, bannerBgColor, false);
@@ -257,15 +284,80 @@ public class BossBuilderLayout
         bannerText.alignment = TextAnchor.MiddleCenter;
         bannerText.raycastTarget = false;
 
-        // Nodes container below banner
+        // Scrollable viewport strictly below banner
+        GameObject scrollObj = new GameObject(paneName + "_ScrollView");
+        scrollObj.transform.SetParent(paneRect, false);
+        RectTransform scrollRectTransform = scrollObj.AddComponent<RectTransform>();
+        scrollRectTransform.anchorMin = Vector2.zero;
+        scrollRectTransform.anchorMax = Vector2.one;
+        scrollRectTransform.offsetMin = Vector2.zero;
+        scrollRectTransform.offsetMax = new Vector2(0f, -PaneBannerHeight);
+
+        UnityEngine.UI.ScrollRect scrollRect = scrollObj.AddComponent<UnityEngine.UI.ScrollRect>();
+        scrollRect.horizontal = false;
+        scrollRect.vertical = true;
+        scrollRect.movementType = UnityEngine.UI.ScrollRect.MovementType.Clamped;
+        scrollRect.scrollSensitivity = 42f;
+        scrollRect.inertia = true;
+
+        GameObject viewportObj = new GameObject(paneName + "_Viewport");
+        viewportObj.transform.SetParent(scrollRectTransform, false);
+        RectTransform viewportRect = viewportObj.AddComponent<RectTransform>();
+        ProceduralUiFactory.StretchFull(viewportRect);
+        viewportObj.AddComponent<UnityEngine.UI.RectMask2D>();
+
+        // Scrollable content canvas (top-center pivot so rows grow cleanly downward)
         GameObject nodesObj = new GameObject(paneName + "_Nodes");
-        nodesObj.transform.SetParent(paneRect, false);
+        nodesObj.transform.SetParent(viewportRect, false);
 
         nodesLayerRect = nodesObj.AddComponent<RectTransform>();
-        nodesLayerRect.anchorMin = Vector2.zero;
-        nodesLayerRect.anchorMax = Vector2.one;
-        nodesLayerRect.offsetMin = Vector2.zero;
-        nodesLayerRect.offsetMax = new Vector2(0f, -PaneBannerHeight);
+        nodesLayerRect.anchorMin = new Vector2(0f, 1f);
+        nodesLayerRect.anchorMax = new Vector2(1f, 1f);
+        nodesLayerRect.pivot = new Vector2(0.5f, 1f);
+        nodesLayerRect.anchoredPosition = Vector2.zero;
+        nodesLayerRect.sizeDelta = new Vector2(0f, 1600f);
+
+        UnityEngine.UI.Image surfaceCatcher = nodesObj.AddComponent<UnityEngine.UI.Image>();
+        surfaceCatcher.sprite = ui.WhiteSprite;
+        surfaceCatcher.color = new Color(0f, 0f, 0f, 0.001f);
+        surfaceCatcher.raycastTarget = true;
+        surfaceTarget = nodesObj.AddComponent<BlueprintSurfaceTarget>();
+
+        scrollRect.viewport = viewportRect;
+        scrollRect.content = nodesLayerRect;
+
+        // Wire layer behind all blocks inside scrollable content
+        GameObject wiresObj = new GameObject(paneName + "_Wires");
+        wiresObj.transform.SetParent(nodesLayerRect, false);
+        RectTransform wiresRect = wiresObj.AddComponent<RectTransform>();
+        ProceduralUiFactory.StretchFull(wiresRect);
+        wiresRect.pivot = new Vector2(0.5f, 1f);
+        wiresObj.AddComponent<CanvasRenderer>();
+        wireLayer = wiresObj.AddComponent<BossGraphWireLayer>();
+        if (ui.WhiteSprite != null)
+        {
+            wireLayer.SetWireTexture(ui.WhiteSprite.texture);
+        }
+        wireLayer.raycastTarget = false;
+
+        // Subtle watermark prompt centered in viewport when pane is empty
+        GameObject hintObj = new GameObject(paneName + "_EmptyHint");
+        hintObj.transform.SetParent(viewportRect, false);
+        RectTransform hintRect = hintObj.AddComponent<RectTransform>();
+        hintRect.anchorMin = new Vector2(0.5f, 0.5f);
+        hintRect.anchorMax = new Vector2(0.5f, 0.5f);
+        hintRect.pivot = new Vector2(0.5f, 0.5f);
+        hintRect.sizeDelta = new Vector2(460f, 64f);
+        hintRect.anchoredPosition = Vector2.zero;
+
+        emptyHintText = hintObj.AddComponent<UnityEngine.UI.Text>();
+        emptyHintText.font = ui.UiFont;
+        emptyHintText.text = "Right-click anywhere here to insert a Condition, Action, or Modifier block.\nConnect Condition to Action to build an active boss rule.";
+        emptyHintText.fontSize = 14;
+        emptyHintText.fontStyle = FontStyle.Italic;
+        emptyHintText.color = new Color(0.75f, 0.84f, 0.96f, 0.42f);
+        emptyHintText.alignment = TextAnchor.MiddleCenter;
+        emptyHintText.raycastTarget = false;
     }
 
     private void BuildTopToolbar(
@@ -307,7 +399,7 @@ public class BossBuilderLayout
             topBarRect,
             defaultBlueprintName,
             "Boss name...",
-            146f,
+            140f,
             32
         );
 
@@ -361,9 +453,9 @@ public class BossBuilderLayout
         _addNodeButton = CreateToolbarButton(
             ui,
             "AddNodeButton",
-            "+ Add Rule",
+            "+ Insert Block",
             toolTrayObject.transform,
-            118f,
+            124f,
             new Color(0.18f, 0.36f, 0.58f, 1f),
             new Color(0.24f, 0.46f, 0.72f, 1f)
         );

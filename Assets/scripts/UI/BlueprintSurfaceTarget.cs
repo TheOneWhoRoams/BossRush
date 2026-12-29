@@ -7,6 +7,7 @@ public class BlueprintSurfaceTarget : MonoBehaviour, IPointerClickHandler
     private RectTransform _surfaceRect;
 
     public event Action<Vector2> OnSurfaceClicked;
+    public event Action<Vector2, Vector2, Camera> OnSurfaceRightClicked;
 
     private void Awake()
     {
@@ -16,11 +17,6 @@ public class BlueprintSurfaceTarget : MonoBehaviour, IPointerClickHandler
     public void OnPointerClick(PointerEventData eventData)
     {
         if (eventData == null)
-        {
-            return;
-        }
-
-        if (eventData.button != PointerEventData.InputButton.Left)
         {
             return;
         }
@@ -48,9 +44,19 @@ public class BlueprintSurfaceTarget : MonoBehaviour, IPointerClickHandler
             return;
         }
 
-        if (OnSurfaceClicked != null)
+        if (eventData.button == PointerEventData.InputButton.Left)
         {
-            OnSurfaceClicked.Invoke(localPoint);
+            if (OnSurfaceClicked != null)
+            {
+                OnSurfaceClicked.Invoke(localPoint);
+            }
+        }
+        else if (eventData.button == PointerEventData.InputButton.Right)
+        {
+            if (OnSurfaceRightClicked != null)
+            {
+                OnSurfaceRightClicked.Invoke(localPoint, eventData.position, eventData.pressEventCamera);
+            }
         }
     }
 }
