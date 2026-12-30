@@ -57,7 +57,7 @@ public class CombatHudController : MonoBehaviour
 
         ResolveFallbackReferences();
 
-        Font uiFont = UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        Font uiFont = UiSkinService.GetBodyFont();
         _textures = new BlueprintTextures();
         _textures.InitializeWhiteSpriteOnly();
 
@@ -276,14 +276,15 @@ public class CombatHudController : MonoBehaviour
         Keyboard keyboard = Keyboard.current;
         if (keyboard == null) { return; }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        if (keyboard.f1Key.wasPressedThisFrame == true) { SetDebugUiMode(_isDebugUiMode == false); }
-
-        if (keyboard.f2Key.wasPressedThisFrame == true && bossTreeVisuals != null)
+        if (Application.isEditor == true || Debug.isDebugBuild == true)
         {
-            bossTreeVisuals.SetPreviewControlsVisible(bossTreeVisuals.IsPreviewControlsVisible == false);
+            if (keyboard.f1Key.wasPressedThisFrame == true) { SetDebugUiMode(_isDebugUiMode == false); }
+
+            if (keyboard.f2Key.wasPressedThisFrame == true && bossTreeVisuals != null)
+            {
+                bossTreeVisuals.SetPreviewControlsVisible(bossTreeVisuals.IsPreviewControlsVisible == false);
+            }
         }
-#endif
 
         if (keyboard.escapeKey.wasPressedThisFrame == true && IsEncounterEnded == false)
         {

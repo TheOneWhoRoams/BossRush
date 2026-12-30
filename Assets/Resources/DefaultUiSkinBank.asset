@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7dff76bacd9f6a41a951167a4e48e08, type: 3}
+  m_Name: DefaultUiSkinBank
+  m_EditorClassIdentifier: Assembly-CSharp::UiSkinBank
+  titleFont: {fileID: 12800000, guid: c15c7fd2084d63b4bbac9571a3308910, type: 3}
+  bodyFont: {fileID: 12800000, guid: 92114ae527f18224abf03040fe39093d, type: 3}
+  bodyBoldFont: {fileID: 12800000, guid: 2048c8d02710e7b49bee56a07013aa07, type: 3}
+  barkButtonNormal: {fileID: 21300000, guid: 439c08bc7d36a474c85bf0de5c297257, type: 3}
+  barkButtonHover: {fileID: 21300000, guid: 953b1f32d898eff40b14cb2dca038b7f, type: 3}
+  barkButtonPressed: {fileID: 21300000, guid: 9ad0a2814d72d284f85d13a90310ba61, type: 3}
+  barkPrimaryNormal: {fileID: 21300000, guid: 9d6b807b7170db641a3f265dee71ceda, type: 3}
+  barkPrimaryHover: {fileID: 21300000, guid: c41bf65a9f5e2984999601c22115bb71, type: 3}
+  barkPrimaryPressed: {fileID: 21300000, guid: 63d2ed5271560234da79365d5af56255, type: 3}
+  smokedBarkPanelFrame: {fileID: 21300000, guid: 1b4d7c9716ad33b44b2bf17f2a6e1c22, type: 3}
+  barkBarFrame: {fileID: 21300000, guid: 6b09985b3e018504994686a24e0f4440, type: 3}
+  warmBoneText: {r: 0.96, g: 0.93, b: 0.86, a: 1}
+  mutedAshText: {r: 0.78, g: 0.72, b: 0.66, a: 1}
+  crimsonAccent: {r: 0.86, g: 0.12, b: 0.15, a: 1}
+  emberHighlight: {r: 0.96, g: 0.74, b: 0.34, a: 1}
+  framelessBackdrop: {r: 0.03, g: 0.02, b: 0.025, a: 0.68}
+  modalBackdrop: {r: 0.025, g: 0.018, b: 0.02, a: 0.72}
+  smokedPanelTint: {r: 1, g: 1, b: 1, a: 0.96}
+  mutedButtonTint: {r: 0.82, g: 0.78, b: 0.76, a: 1}

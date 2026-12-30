@@ -25,7 +25,7 @@ public class MainMenuController : MonoBehaviour
     private void Awake()
     {
         _storage = new BossBlueprintStorage();
-        Font uiFont = UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        Font uiFont = UiSkinService.GetBodyFont();
 
         _textures = new BlueprintTextures();
         _textures.InitializeWhiteSpriteOnly();
@@ -47,6 +47,9 @@ public class MainMenuController : MonoBehaviour
 
     private void Update()
     {
+        bool anyModalOpen = (_creditsModal != null && _creditsModal.IsOpen == true) || (_settingsModal != null && _settingsModal.IsOpen == true) || (_loadModal != null && _loadModal.IsOpen == true);
+        if (_viewRefs != null) { _viewRefs.SetMenuCardVisible(anyModalOpen == false); }
+
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame == true)
         {
@@ -357,21 +360,21 @@ public class MainMenuController : MonoBehaviour
             }
 
             _viewRefs.LoadedRulesetText.text = "Loaded: " + displayFile;
-            _viewRefs.LoadedRulesetText.color = new Color(0.55f, 0.90f, 0.72f, 1f);
+            _viewRefs.LoadedRulesetText.color = UiSkinService.EmberHighlight;
 
             if (_viewRefs.LoadedRulesetBackground != null)
             {
-                _viewRefs.LoadedRulesetBackground.color = new Color(0.10f, 0.21f, 0.19f, 0.95f);
+                _viewRefs.LoadedRulesetBackground.color = new Color(0.10f, 0.04f, 0.045f, 0.56f);
             }
         }
         else
         {
             _viewRefs.LoadedRulesetText.text = "Loaded: Default (Corrupted Tree)";
-            _viewRefs.LoadedRulesetText.color = new Color(0.68f, 0.74f, 0.84f, 1f);
+            _viewRefs.LoadedRulesetText.color = UiSkinService.MutedAshText;
 
             if (_viewRefs.LoadedRulesetBackground != null)
             {
-                _viewRefs.LoadedRulesetBackground.color = new Color(0.14f, 0.17f, 0.23f, 0.90f);
+                _viewRefs.LoadedRulesetBackground.color = new Color(0.04f, 0.025f, 0.025f, 0.44f);
             }
         }
     }

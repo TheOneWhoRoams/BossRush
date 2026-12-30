@@ -155,7 +155,7 @@ public class ProceduralUiDropdownBuilder
         UnityEngine.UI.Text captionText = captionObject.AddComponent<UnityEngine.UI.Text>();
         captionText.font = _uiFont;
         captionText.fontSize = style.CaptionFontSize;
-        captionText.fontStyle = style.CaptionFontStyle;
+        UiSkinService.ApplyBodyFontForStyle(captionText, style.CaptionFontStyle);
         captionText.color = style.CaptionColor;
         captionText.alignment = TextAnchor.MiddleLeft;
         captionText.raycastTarget = false;

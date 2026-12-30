@@ -114,14 +114,6 @@ public class BlueprintFileRowView : MonoBehaviour
         button.targetGraphic = image;
         buttonObject.AddComponent<UiButtonHoverSound>();
 
-        UnityEngine.UI.ColorBlock colors = button.colors;
-        colors.normalColor = normalColor;
-        colors.highlightedColor = hoverColor;
-        colors.pressedColor = normalColor * 0.8f;
-        colors.selectedColor = hoverColor;
-        colors.fadeDuration = 0.08f;
-        button.colors = colors;
-
         GameObject labelObject = new GameObject("Label");
         labelObject.transform.SetParent(buttonObject.transform, false);
         RectTransform labelRect = labelObject.AddComponent<RectTransform>();
@@ -134,10 +126,22 @@ public class BlueprintFileRowView : MonoBehaviour
         textComponent.font = uiFont;
         textComponent.text = label;
         textComponent.fontSize = 16;
-        textComponent.fontStyle = FontStyle.Bold;
-        textComponent.color = new Color(0.95f, 0.97f, 1f, 1f);
+        textComponent.color = UiSkinService.WarmBoneText;
         textComponent.alignment = textAlignment;
         textComponent.raycastTarget = false;
+
+        bool appliedBark = UiSkinService.ApplyBarkButtonSkin(button, image, textComponent, UiButtonSkinVariant.StandardBark);
+        if (appliedBark == false)
+        {
+            UnityEngine.UI.ColorBlock colors = button.colors;
+            colors.normalColor = normalColor;
+            colors.highlightedColor = hoverColor;
+            colors.pressedColor = normalColor * 0.8f;
+            colors.selectedColor = hoverColor;
+            colors.fadeDuration = 0.08f;
+            button.colors = colors;
+            UiSkinService.ApplyBodyFontForStyle(textComponent, FontStyle.Bold);
+        }
 
         return button;
     }

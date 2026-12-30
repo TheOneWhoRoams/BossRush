@@ -43,20 +43,24 @@ public class BossBuilderUnsavedModal
         _onSaveAndLeave = onSaveAndLeave;
         _onDiscard = onDiscard;
 
-        RectTransform backdrop = ui.CreatePanel("UnsavedChangesBackdrop", canvasTransform, new Color(0.03f, 0.04f, 0.07f, 0.80f), true);
+        RectTransform backdrop = ui.CreatePanel("UnsavedChangesBackdrop", canvasTransform, UiSkinService.ModalBackdrop, true);
         ProceduralUiFactory.StretchFull(backdrop);
         _rootObject = backdrop.gameObject;
 
-        RectTransform cardRect = ui.CreatePanel("UnsavedChangesCard", backdrop, new Color(0.09f, 0.12f, 0.18f, 0.98f), true);
+        RectTransform cardRect = ui.CreatePanel("UnsavedChangesCard", backdrop, new Color(0.08f, 0.06f, 0.055f, 0.82f), true);
         cardRect.anchorMin = new Vector2(0.5f, 0.5f);
         cardRect.anchorMax = new Vector2(0.5f, 0.5f);
         cardRect.pivot = new Vector2(0.5f, 0.5f);
         cardRect.anchoredPosition = Vector2.zero;
-        cardRect.sizeDelta = new Vector2(520f, 0f);
+        cardRect.sizeDelta = new Vector2(540f, 0f);
 
-        UnityEngine.UI.Outline outline = cardRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
-        outline.effectColor = new Color(0.96f, 0.72f, 0.24f, 0.75f);
-        outline.effectDistance = new Vector2(1.5f, -1.5f);
+        bool appliedPanel = UiSkinService.ApplySmokedBarkPanel(cardRect.GetComponent<UnityEngine.UI.Image>(), 1.0f);
+        if (appliedPanel == false)
+        {
+            UnityEngine.UI.Outline outline = cardRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
+            outline.effectColor = new Color(0.96f, 0.72f, 0.24f, 0.75f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+        }
 
         UnityEngine.UI.VerticalLayoutGroup cardLayout = cardRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
         cardLayout.padding = new RectOffset(28, 28, 24, 24);
@@ -71,21 +75,22 @@ public class BossBuilderUnsavedModal
         fitter.horizontalFit = UnityEngine.UI.ContentSizeFitter.FitMode.Unconstrained;
         fitter.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
 
-        RectTransform accentBar = ui.CreatePanel("AccentBar", cardRect, new Color(0.96f, 0.72f, 0.24f, 0.95f), false);
+        RectTransform accentBar = ui.CreatePanel("AccentBar", cardRect, UiSkinService.EmberHighlight, false);
         UnityEngine.UI.LayoutElement barElement = accentBar.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
         barElement.preferredHeight = 3f;
         barElement.minHeight = 3f;
 
-        ui.CreateHeightLabel(
+        UnityEngine.UI.Text title = ui.CreateHeightLabel(
             "TitleLabel",
             "UNSAVED CHANGES",
             cardRect,
-            22,
+            20,
             FontStyle.Bold,
-            new Color(0.98f, 0.84f, 0.42f, 1f),
+            UiSkinService.EmberHighlight,
             32f,
             TextAnchor.MiddleLeft
         );
+        UiSkinService.ApplyTitleStyle(title, false);
 
         _messageText = ui.CreateHeightLabel(
             "MessageLabel",
@@ -93,8 +98,8 @@ public class BossBuilderUnsavedModal
             cardRect,
             15,
             FontStyle.Normal,
-            new Color(0.86f, 0.90f, 0.96f, 1f),
-            38f,
+            UiSkinService.WarmBoneText,
+            40f,
             TextAnchor.MiddleLeft
         );
         _messageText.horizontalOverflow = HorizontalWrapMode.Wrap;

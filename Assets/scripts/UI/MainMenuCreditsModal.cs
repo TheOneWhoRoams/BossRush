@@ -35,24 +35,28 @@ public class MainMenuCreditsModal
             return;
         }
 
-        RectTransform backdrop = _ui.CreatePanel("CreditsModalBackdrop", canvasTransform, new Color(0.03f, 0.04f, 0.07f, 0.84f), true);
+        RectTransform backdrop = _ui.CreatePanel("CreditsModalBackdrop", canvasTransform, UiSkinService.ModalBackdrop, true);
         ProceduralUiFactory.StretchFull(backdrop);
         _rootObject = backdrop.gameObject;
 
-        _cardRect = _ui.CreatePanel("CreditsCard", backdrop, new Color(0.09f, 0.11f, 0.16f, 0.98f), true);
+        _cardRect = _ui.CreatePanel("CreditsCard", backdrop, new Color(0.08f, 0.06f, 0.055f, 0.80f), true);
         _cardRect.anchorMin = new Vector2(0.5f, 0.5f);
         _cardRect.anchorMax = new Vector2(0.5f, 0.5f);
         _cardRect.pivot = new Vector2(0.5f, 0.5f);
         _cardRect.anchoredPosition = Vector2.zero;
-        _cardRect.sizeDelta = new Vector2(600f, 0f);
+        _cardRect.sizeDelta = new Vector2(620f, 0f);
 
-        UnityEngine.UI.Outline outline = _cardRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
-        outline.effectColor = new Color(0.32f, 0.52f, 0.78f, 0.65f);
-        outline.effectDistance = new Vector2(1.5f, -1.5f);
+        bool appliedPanel = UiSkinService.ApplySmokedBarkPanel(_cardRect.GetComponent<UnityEngine.UI.Image>(), 1.0f);
+        if (appliedPanel == false)
+        {
+            UnityEngine.UI.Outline outline = _cardRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
+            outline.effectColor = new Color(0.45f, 0.25f, 0.20f, 0.72f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+        }
 
         UnityEngine.UI.VerticalLayoutGroup cardLayout = _cardRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
-        cardLayout.padding = new RectOffset(30, 30, 26, 26);
-        cardLayout.spacing = 12f;
+        cardLayout.padding = new RectOffset(30, 30, 24, 24);
+        cardLayout.spacing = 10f;
         cardLayout.childAlignment = TextAnchor.UpperCenter;
         cardLayout.childControlWidth = true;
         cardLayout.childControlHeight = true;
@@ -63,23 +67,24 @@ public class MainMenuCreditsModal
         fitter.horizontalFit = UnityEngine.UI.ContentSizeFitter.FitMode.Unconstrained;
         fitter.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
 
-        BuildAccentRule(_cardRect, new Color(0.32f, 0.68f, 0.96f, 0.92f), 3f);
+        BuildAccentRule(_cardRect, UiSkinService.CrimsonAccent, 3f);
 
-        _ui.CreateHeightLabel(
+        UnityEngine.UI.Text titleLabel = _ui.CreateHeightLabel(
             "TitleLabel",
             "CREDITS",
             _cardRect,
             24,
             FontStyle.Bold,
-            new Color(0.95f, 0.97f, 1f, 1f),
+            UiSkinService.WarmBoneText,
             36f,
             TextAnchor.MiddleLeft
         );
+        UiSkinService.ApplyTitleStyle(titleLabel, false);
 
         BuildSectionBox(
             _cardRect,
             "CREATED BY",
-            new Color(0.96f, 0.78f, 0.34f, 1f),
+            UiSkinService.EmberHighlight,
             new string[] { "Eliasz Warzocha" },
             new string[] { "Game Design, Systems Architecture, Combat, Boss Builder & Audio Design" }
         );
@@ -87,7 +92,7 @@ public class MainMenuCreditsModal
         BuildSectionBox(
             _cardRect,
             "MUSIC",
-            new Color(0.45f, 0.84f, 0.98f, 1f),
+            new Color(0.92f, 0.42f, 0.36f, 1f),
             new string[] { "Marllon Silva (xDeviruchi)" },
             new string[] { "16-Bit Fantasy & Adventure Music Pack  (itch.io)" }
         );
@@ -95,9 +100,17 @@ public class MainMenuCreditsModal
         BuildSectionBox(
             _cardRect,
             "SOUND EFFECTS",
-            new Color(0.48f, 0.88f, 0.66f, 1f),
+            new Color(0.68f, 0.84f, 0.56f, 1f),
             new string[] { "Atelier Magicae", "TomMusic" },
             new string[] { "Be Not Afraid UI / Unholy SFX  (itch.io)", "Free Fantasy SFX Pack  (itch.io)" }
+        );
+
+        BuildSectionBox(
+            _cardRect,
+            "TYPOGRAPHY (SIL OFL)",
+            UiSkinService.EmberHighlight,
+            new string[] { "Jason Kottke  |  Stefie Justprince" },
+            new string[] { "Silkscreen (Titles)  |  Pixelify Sans (UI Body)" }
         );
 
         string versionLabel = "BossRush  v" + Application.version + "   |   Built with Unity";
@@ -105,9 +118,9 @@ public class MainMenuCreditsModal
             "FooterVersionLabel",
             versionLabel,
             _cardRect,
-            13,
-            FontStyle.Italic,
-            new Color(0.60f, 0.68f, 0.80f, 1f),
+            14,
+            FontStyle.Normal,
+            UiSkinService.MutedAshText,
             22f,
             TextAnchor.MiddleLeft
         );
@@ -158,10 +171,10 @@ public class MainMenuCreditsModal
         string[] names,
         string[] roles)
     {
-        RectTransform boxRect = _ui.CreatePanel("Section_" + sectionTitle, parent, new Color(0.13f, 0.16f, 0.23f, 0.94f), false);
+        RectTransform boxRect = _ui.CreatePanel("Section_" + sectionTitle, parent, new Color(0.11f, 0.08f, 0.075f, 0.60f), false);
 
         UnityEngine.UI.VerticalLayoutGroup layout = boxRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
-        layout.padding = new RectOffset(16, 16, 12, 12);
+        layout.padding = new RectOffset(16, 16, 10, 10);
         layout.spacing = 4f;
         layout.childAlignment = TextAnchor.UpperLeft;
         layout.childControlWidth = true;
@@ -173,7 +186,7 @@ public class MainMenuCreditsModal
             "SectionHeader",
             sectionTitle,
             boxRect,
-            12,
+            13,
             FontStyle.Bold,
             titleColor,
             18f,
@@ -194,7 +207,7 @@ public class MainMenuCreditsModal
                 boxRect,
                 16,
                 FontStyle.Bold,
-                new Color(0.95f, 0.97f, 1f, 1f),
+                UiSkinService.WarmBoneText,
                 22f,
                 TextAnchor.MiddleLeft
             );
@@ -207,7 +220,7 @@ public class MainMenuCreditsModal
                     boxRect,
                     14,
                     FontStyle.Normal,
-                    new Color(0.76f, 0.82f, 0.90f, 1f),
+                    UiSkinService.MutedAshText,
                     20f,
                     TextAnchor.MiddleLeft
                 );

@@ -33,20 +33,24 @@ public static class GameSettingsModalBuilder
     {
         GameSettingsModalRefs refs = new GameSettingsModalRefs();
 
-        RectTransform backdrop = ui.CreatePanel("SettingsModalBackdrop", canvasTransform, new Color(0.03f, 0.04f, 0.07f, 0.84f), true);
+        RectTransform backdrop = ui.CreatePanel("SettingsModalBackdrop", canvasTransform, UiSkinService.ModalBackdrop, true);
         ProceduralUiFactory.StretchFull(backdrop);
         refs.RootObject = backdrop.gameObject;
 
-        refs.CardRect = ui.CreatePanel("SettingsCard", backdrop, new Color(0.09f, 0.11f, 0.16f, 0.98f), true);
+        refs.CardRect = ui.CreatePanel("SettingsCard", backdrop, new Color(0.08f, 0.06f, 0.055f, 0.80f), true);
         refs.CardRect.anchorMin = new Vector2(0.5f, 0.5f);
         refs.CardRect.anchorMax = new Vector2(0.5f, 0.5f);
         refs.CardRect.pivot = new Vector2(0.5f, 0.5f);
         refs.CardRect.anchoredPosition = Vector2.zero;
-        refs.CardRect.sizeDelta = new Vector2(620f, 0f);
+        refs.CardRect.sizeDelta = new Vector2(640f, 0f);
 
-        UnityEngine.UI.Outline outline = refs.CardRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
-        outline.effectColor = new Color(0.32f, 0.52f, 0.78f, 0.65f);
-        outline.effectDistance = new Vector2(1.5f, -1.5f);
+        bool appliedPanel = UiSkinService.ApplySmokedBarkPanel(refs.CardRect.GetComponent<UnityEngine.UI.Image>(), 1.0f);
+        if (appliedPanel == false)
+        {
+            UnityEngine.UI.Outline outline = refs.CardRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
+            outline.effectColor = new Color(0.45f, 0.25f, 0.20f, 0.72f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+        }
 
         UnityEngine.UI.VerticalLayoutGroup cardLayout = refs.CardRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
         cardLayout.padding = new RectOffset(30, 30, 26, 26);
@@ -61,7 +65,7 @@ public static class GameSettingsModalBuilder
         fitter.horizontalFit = UnityEngine.UI.ContentSizeFitter.FitMode.Unconstrained;
         fitter.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
 
-        BuildAccentRule(refs.CardRect, ui, new Color(0.32f, 0.68f, 0.96f, 0.92f), 3f);
+        BuildAccentRule(refs.CardRect, ui, UiSkinService.CrimsonAccent, 3f);
         BuildHeaderRow(refs.CardRect, ui);
         ui.CreateVerticalSpacer(refs.CardRect, 2f);
 
@@ -129,9 +133,9 @@ public static class GameSettingsModalBuilder
             "SettingsStatusText",
             "Changes save and apply immediately.",
             refs.CardRect,
-            13,
-            FontStyle.Italic,
-            new Color(0.64f, 0.72f, 0.84f, 1f),
+            14,
+            FontStyle.Normal,
+            UiSkinService.MutedAshText,
             24f,
             TextAnchor.MiddleLeft
         );
@@ -144,7 +148,8 @@ public static class GameSettingsModalBuilder
     private static void BuildHeaderRow(Transform parent, ProceduralUiFactory ui)
     {
         GameObject row = ui.CreateHorizontalRow("HeaderRow", parent, 40f, 8f, Color.clear);
-        ui.CreateFlexibleLabel("TitleLabel", "SETTINGS", row.transform, 24, FontStyle.Bold, new Color(0.95f, 0.97f, 1f, 1f), TextAnchor.MiddleLeft);
+        UnityEngine.UI.Text title = ui.CreateFlexibleLabel("TitleLabel", "SETTINGS", row.transform, 24, FontStyle.Bold, UiSkinService.WarmBoneText, TextAnchor.MiddleLeft);
+        UiSkinService.ApplyTitleStyle(title, false);
     }
 
     private static void BuildSliderRow(
@@ -157,11 +162,11 @@ public static class GameSettingsModalBuilder
         out UnityEngine.UI.Slider slider,
         out UnityEngine.UI.Text valueLabel)
     {
-        GameObject row = ui.CreateHorizontalRow(rowName, parent, 44f, 12f, new Color(0.13f, 0.16f, 0.23f, 0.94f));
+        GameObject row = ui.CreateHorizontalRow(rowName, parent, 44f, 12f, new Color(0.11f, 0.08f, 0.075f, 0.62f));
         UnityEngine.UI.HorizontalLayoutGroup hLayout = row.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
         hLayout.padding = new RectOffset(14, 14, 6, 6);
 
-        ui.CreateWidthLabel("Label", labelText, row.transform, 170f, 16, FontStyle.Bold, new Color(0.90f, 0.93f, 0.98f, 1f), TextAnchor.MiddleLeft);
+        ui.CreateWidthLabel("Label", labelText, row.transform, 182f, 16, FontStyle.Bold, UiSkinService.WarmBoneText, TextAnchor.MiddleLeft);
 
         GameObject sliderObj = new GameObject("Slider");
         sliderObj.transform.SetParent(row.transform, false);
@@ -170,7 +175,7 @@ public static class GameSettingsModalBuilder
         sliderElement.flexibleWidth = 1f;
         sliderElement.preferredHeight = 26f;
 
-        RectTransform bgRect = ui.CreatePanel("Background", sliderRect, new Color(0.07f, 0.10f, 0.16f, 1f), true);
+        RectTransform bgRect = ui.CreatePanel("Background", sliderRect, new Color(0.05f, 0.035f, 0.035f, 0.94f), true);
         bgRect.anchorMin = new Vector2(0f, 0.5f);
         bgRect.anchorMax = new Vector2(1f, 0.5f);
         bgRect.pivot = new Vector2(0.5f, 0.5f);
@@ -185,7 +190,7 @@ public static class GameSettingsModalBuilder
         fillAreaRect.offsetMin = new Vector2(6f, -5f);
         fillAreaRect.offsetMax = new Vector2(-6f, 5f);
 
-        RectTransform fillRect = ui.CreatePanel("Fill", fillAreaRect, new Color(0.28f, 0.68f, 0.96f, 1f), false);
+        RectTransform fillRect = ui.CreatePanel("Fill", fillAreaRect, UiSkinService.CrimsonAccent, false);
         fillRect.anchorMin = Vector2.zero;
         fillRect.anchorMax = Vector2.one;
         fillRect.offsetMin = Vector2.zero;
@@ -200,7 +205,7 @@ public static class GameSettingsModalBuilder
         handleAreaRect.offsetMin = new Vector2(8f, -11f);
         handleAreaRect.offsetMax = new Vector2(-8f, 11f);
 
-        RectTransform handleRect = ui.CreatePanel("Handle", handleAreaRect, new Color(0.95f, 0.97f, 1f, 1f), true);
+        RectTransform handleRect = ui.CreatePanel("Handle", handleAreaRect, UiSkinService.WarmBoneText, true);
         handleRect.sizeDelta = new Vector2(16f, 0f);
 
         slider = sliderObj.AddComponent<UnityEngine.UI.Slider>();
@@ -212,7 +217,7 @@ public static class GameSettingsModalBuilder
         slider.maxValue = maxValue;
         slider.wholeNumbers = false;
 
-        valueLabel = ui.CreateWidthLabel("ValueLabel", "", row.transform, 64f, 15, FontStyle.Bold, new Color(0.58f, 0.84f, 1f, 1f), TextAnchor.MiddleRight);
+        valueLabel = ui.CreateWidthLabel("ValueLabel", "", row.transform, 64f, 15, FontStyle.Bold, UiSkinService.EmberHighlight, TextAnchor.MiddleRight);
     }
 
     private static UnityEngine.UI.Dropdown BuildDropdownRow(
@@ -224,11 +229,11 @@ public static class GameSettingsModalBuilder
         List<string> options,
         ProceduralDropdownStyle style)
     {
-        GameObject row = ui.CreateHorizontalRow(rowName, parent, 44f, 12f, new Color(0.13f, 0.16f, 0.23f, 0.94f));
+        GameObject row = ui.CreateHorizontalRow(rowName, parent, 44f, 12f, new Color(0.11f, 0.08f, 0.075f, 0.62f));
         UnityEngine.UI.HorizontalLayoutGroup hLayout = row.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
         hLayout.padding = new RectOffset(14, 14, 6, 6);
 
-        ui.CreateWidthLabel("Label", labelText, row.transform, 170f, 16, FontStyle.Bold, new Color(0.90f, 0.93f, 0.98f, 1f), TextAnchor.MiddleLeft);
+        ui.CreateWidthLabel("Label", labelText, row.transform, 182f, 16, FontStyle.Bold, UiSkinService.WarmBoneText, TextAnchor.MiddleLeft);
 
         UnityEngine.UI.Dropdown dropdown = dropdownBuilder.CreateDropdown("Dropdown", row.transform, options, 0, 0f, 32f, style);
         UnityEngine.UI.LayoutElement element = dropdown.GetComponent<UnityEngine.UI.LayoutElement>();
@@ -241,11 +246,11 @@ public static class GameSettingsModalBuilder
 
     private static void BuildVSyncRow(Transform parent, ProceduralUiFactory ui, GameSettingsModalRefs refs)
     {
-        GameObject row = ui.CreateHorizontalRow("VSyncRow", parent, 44f, 12f, new Color(0.13f, 0.16f, 0.23f, 0.94f));
+        GameObject row = ui.CreateHorizontalRow("VSyncRow", parent, 44f, 12f, new Color(0.11f, 0.08f, 0.075f, 0.62f));
         UnityEngine.UI.HorizontalLayoutGroup hLayout = row.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
         hLayout.padding = new RectOffset(14, 14, 6, 6);
 
-        ui.CreateWidthLabel("Label", "VSync", row.transform, 170f, 16, FontStyle.Bold, new Color(0.90f, 0.93f, 0.98f, 1f), TextAnchor.MiddleLeft);
+        ui.CreateWidthLabel("Label", "VSync", row.transform, 182f, 16, FontStyle.Bold, UiSkinService.WarmBoneText, TextAnchor.MiddleLeft);
         ui.CreateFlexibleHorizontalSpacer("Spacer", row.transform);
 
         refs.VSyncButton = ui.CreateButton(
@@ -312,6 +317,15 @@ public static class GameSettingsModalBuilder
     private static ProceduralDropdownStyle CreateSettingsDropdownStyle()
     {
         ProceduralDropdownStyle style = new ProceduralDropdownStyle();
+        style.NormalColor = new Color(0.17f, 0.12f, 0.10f, 0.96f);
+        style.HighlightedColor = new Color(0.26f, 0.17f, 0.14f, 1f);
+        style.PressedColor = new Color(0.12f, 0.08f, 0.07f, 1f);
+        style.SelectedColor = new Color(0.22f, 0.15f, 0.12f, 1f);
+        style.CaptionColor = UiSkinService.WarmBoneText;
+        style.ArrowColor = UiSkinService.EmberHighlight;
+        style.TemplateColor = new Color(0.08f, 0.06f, 0.055f, 0.96f);
+        style.ItemBackgroundColor = new Color(0.15f, 0.10f, 0.09f, 1f);
+        style.CheckmarkColor = UiSkinService.CrimsonAccent;
         style.CaptionFontSize = 15;
         style.CaptionFontStyle = FontStyle.Bold;
         style.ItemHeight = 30f;

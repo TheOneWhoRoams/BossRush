@@ -40,7 +40,7 @@ public class BossCutsceneOverlay
             return;
         }
 
-        Font uiFont = UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        Font uiFont = UiSkinService.GetBodyFont();
         _textures = new BlueprintTextures();
         _textures.InitializeWhiteSpriteOnly();
 
@@ -236,11 +236,11 @@ public class BossCutsceneOverlay
         _mainTitleText = CreateStyledLabel(
             "MainBossTitle",
             _titleCardRect,
-            ui.UiFont,
+            UiSkinService.GetTitleFont(),
             "C O R R U P T E D   T R E E",
-            54,
-            FontStyle.Bold,
-            new Color(0.95f, 0.92f, 0.85f, 1f),
+            44,
+            FontStyle.Normal,
+            UiSkinService.WarmBoneText,
             TextAnchor.MiddleCenter
         );
         RectTransform titleRect = _mainTitleText.rectTransform;
@@ -250,10 +250,7 @@ public class BossCutsceneOverlay
         titleRect.anchoredPosition = new Vector2(0f, -12f);
         titleRect.sizeDelta = new Vector2(TitleCardWidth, 68f);
 
-        UnityEngine.UI.Outline titleOutline = _mainTitleText.gameObject.AddComponent<UnityEngine.UI.Outline>();
-        titleOutline.effectColor = new Color(0.03f, 0.02f, 0.02f, 0.88f);
-        titleOutline.effectDistance = new Vector2(1.2f, -1.2f);
-        AddDropShadow(_mainTitleText.gameObject, new Vector2(2.6f, -2.6f), 0.95f);
+        UiSkinService.ApplyTitleStyle(_mainTitleText, true);
 
         GameObject dividerObj = new GameObject("TitleDividerRoot");
         dividerObj.transform.SetParent(_titleCardRect, false);
@@ -348,7 +345,14 @@ public class BossCutsceneOverlay
         label.font = font;
         label.text = content;
         label.fontSize = fontSize;
-        label.fontStyle = style;
+        if (font == UiSkinService.GetTitleFont())
+        {
+            label.fontStyle = FontStyle.Normal;
+        }
+        else
+        {
+            UiSkinService.ApplyBodyFontForStyle(label, style);
+        }
         label.color = color;
         label.alignment = alignment;
         label.horizontalOverflow = HorizontalWrapMode.Overflow;

@@ -1,0 +1,58 @@
+using UnityEngine;
+
+[CreateAssetMenu(fileName = "DefaultUiSkinBank", menuName = "BossRush/UI Skin Bank")]
+public class UiSkinBank : ScriptableObject
+{
+    [Header("Typography")]
+    [SerializeField] private Font titleFont;
+    [SerializeField] private Font bodyFont;
+    [SerializeField] private Font bodyBoldFont;
+
+    [Header("Corrupted Bark Buttons (9-Sliced)")]
+    [SerializeField] private Sprite barkButtonNormal;
+    [SerializeField] private Sprite barkButtonHover;
+    [SerializeField] private Sprite barkButtonPressed;
+
+    [Header("Primary Crimson Bark Buttons (9-Sliced)")]
+    [SerializeField] private Sprite barkPrimaryNormal;
+    [SerializeField] private Sprite barkPrimaryHover;
+    [SerializeField] private Sprite barkPrimaryPressed;
+
+    [Header("Panels & Bar Frames (9-Sliced)")]
+    [SerializeField] private Sprite smokedBarkPanelFrame;
+    [SerializeField] private Sprite barkBarFrame;
+
+    [Header("Palette & Opacity Controls")]
+    [SerializeField] private Color warmBoneText = new Color(0.96f, 0.93f, 0.86f, 1f);
+    [SerializeField] private Color mutedAshText = new Color(0.78f, 0.72f, 0.66f, 1f);
+    [SerializeField] private Color crimsonAccent = new Color(0.86f, 0.12f, 0.15f, 1f);
+    [SerializeField] private Color emberHighlight = new Color(0.96f, 0.74f, 0.34f, 1f);
+    [SerializeField] private Color framelessBackdrop = new Color(0.03f, 0.02f, 0.025f, 0.68f);
+    [SerializeField] private Color modalBackdrop = new Color(0.025f, 0.018f, 0.020f, 0.72f);
+    [SerializeField] private Color smokedPanelTint = new Color(1f, 1f, 1f, 0.96f);
+    [SerializeField] private Color mutedButtonTint = new Color(0.82f, 0.78f, 0.76f, 1f);
+
+    public Font TitleFont { get { return titleFont; } }
+    public Font BodyFont { get { return bodyFont; } }
+    public Font BodyBoldFont { get { return bodyBoldFont; } }
+
+    public Sprite BarkButtonNormal { get { return barkButtonNormal; } }
+    public Sprite BarkButtonHover { get { return barkButtonHover; } }
+    public Sprite BarkButtonPressed { get { return barkButtonPressed; } }
+
+    public Sprite BarkPrimaryNormal { get { return barkPrimaryNormal; } }
+    public Sprite BarkPrimaryHover { get { return barkPrimaryHover; } }
+    public Sprite BarkPrimaryPressed { get { return barkPrimaryPressed; } }
+
+    public Sprite SmokedBarkPanelFrame { get { return smokedBarkPanelFrame; } }
+    public Sprite BarkBarFrame { get { return barkBarFrame; } }
+
+    public Color WarmBoneText { get { return warmBoneText; } }
+    public Color MutedAshText { get { return mutedAshText; } }
+    public Color CrimsonAccent { get { return crimsonAccent; } }
+    public Color EmberHighlight { get { return emberHighlight; } }
+    public Color FramelessBackdrop { get { return framelessBackdrop; } }
+    public Color ModalBackdrop { get { return modalBackdrop; } }
+    public Color SmokedPanelTint { get { return smokedPanelTint; } }
+    public Color MutedButtonTint { get { return mutedButtonTint; } }
+}

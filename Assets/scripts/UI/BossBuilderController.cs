@@ -39,7 +39,7 @@ public class BossBuilderController : MonoBehaviour
         _presets = new BossRulePresets();
         _storage = new BossBlueprintStorage();
         BossBlueprintData initialBlueprint = BossBuilderSettingsHandler.CreateEmptyBlueprint(_presets, defaultBlueprintName);
-        _uiFont = UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        _uiFont = UiSkinService.GetBodyFont();
 
         _textures = new BlueprintTextures();
         _textures.InitializeBuilderTextures();

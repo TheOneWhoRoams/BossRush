@@ -33,7 +33,7 @@ public class TutorialGauntletUi
             return;
         }
 
-        Font uiFont = UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        Font uiFont = UiSkinService.GetBodyFont();
         _textures = new BlueprintTextures();
         _textures.InitializeWhiteSpriteOnly();
 
@@ -52,16 +52,24 @@ public class TutorialGauntletUi
             raycaster.enabled = false;
         }
 
-        _bannerRect = ui.CreatePanel("TutorialBanner", _canvasObject.transform, new Color(0.05f, 0.08f, 0.13f, 0.88f), false);
+        _bannerRect = ui.CreatePanel("TutorialBanner", _canvasObject.transform, new Color(0.07f, 0.05f, 0.048f, 0.78f), false);
         _bannerRect.anchorMin = new Vector2(0.5f, 1f);
         _bannerRect.anchorMax = new Vector2(0.5f, 1f);
         _bannerRect.pivot = new Vector2(0.5f, 1f);
         _bannerRect.anchoredPosition = new Vector2(0f, -TopOffsetY);
         _bannerRect.sizeDelta = new Vector2(BannerWidth, 0f);
 
-        _cardOutline = _bannerRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
-        _cardOutline.effectColor = new Color(0.32f, 0.78f, 0.96f, 0.78f);
-        _cardOutline.effectDistance = new Vector2(1.5f, -1.5f);
+        bool appliedPanel = UiSkinService.ApplySmokedBarkPanel(_bannerRect.GetComponent<UnityEngine.UI.Image>(), 0.95f);
+        if (appliedPanel == false)
+        {
+            _cardOutline = _bannerRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
+            _cardOutline.effectColor = new Color(0.32f, 0.78f, 0.96f, 0.78f);
+            _cardOutline.effectDistance = new Vector2(1.5f, -1.5f);
+        }
+        else
+        {
+            _cardOutline = null;
+        }
 
         UnityEngine.UI.VerticalLayoutGroup layout = _bannerRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
         layout.padding = new RectOffset(24, 24, 14, 16);
@@ -97,11 +105,12 @@ public class TutorialGauntletUi
             "StepTitle",
             "Movement",
             headerRow.transform,
-            22,
+            20,
             FontStyle.Bold,
-            new Color(0.96f, 0.97f, 0.99f, 1f),
+            UiSkinService.WarmBoneText,
             TextAnchor.MiddleLeft
         );
+        UiSkinService.ApplyTitleStyle(_titleText, false);
 
         _instructionText = ui.CreateHeightLabel(
             "InstructionText",
@@ -109,7 +118,7 @@ public class TutorialGauntletUi
             _bannerRect,
             18,
             FontStyle.Normal,
-            new Color(0.88f, 0.92f, 0.98f, 1f),
+            UiSkinService.WarmBoneText,
             46f,
             TextAnchor.UpperLeft
         );

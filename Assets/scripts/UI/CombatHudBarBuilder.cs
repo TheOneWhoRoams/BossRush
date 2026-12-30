@@ -62,7 +62,7 @@ public static class CombatHudBarBuilder
         text.font = font;
         text.text = content;
         text.fontSize = fontSize;
-        text.fontStyle = style;
+        UiSkinService.ApplyBodyFontForStyle(text, style);
         text.color = color;
         text.alignment = alignment;
         text.raycastTarget = false;
@@ -153,19 +153,20 @@ public static class CombatHudBarBuilder
         float pipsTotalWidth = (clampedMax * CombatHudTheme.FlaskPipWidth) + ((clampedMax - 1) * CombatHudTheme.FlaskPipSpacing);
         float panelWidth = 12f + pipsTotalWidth + 14f + 58f + 46f + 10f;
 
-        refs.FlaskContainerRect = ui.CreatePanel("FlaskCluster", parent, CombatHudTheme.FlaskBacking, false);
+        GameObject flaskClusterObj = new GameObject("FlaskCluster");
+        flaskClusterObj.transform.SetParent(parent, false);
+        refs.FlaskContainerRect = flaskClusterObj.AddComponent<RectTransform>();
         refs.FlaskContainerRect.anchorMin = new Vector2(0f, 1f);
         refs.FlaskContainerRect.anchorMax = new Vector2(0f, 1f);
         refs.FlaskContainerRect.pivot = new Vector2(0f, 1f);
         refs.FlaskContainerRect.anchoredPosition = new Vector2(0f, topOffsetY);
         refs.FlaskContainerRect.sizeDelta = new Vector2(panelWidth, CombatHudTheme.FlaskPanelHeight);
-        AddOutlineBorder(refs.FlaskContainerRect.gameObject, CombatHudTheme.FrameBorder, 1f);
 
         refs.FlaskPipObjects = new GameObject[MaxFlaskPips];
         refs.FlaskBodyImages = new UnityEngine.UI.Image[MaxFlaskPips];
         refs.FlaskCorkImages = new UnityEngine.UI.Image[MaxFlaskPips];
 
-        float cursorX = 12f;
+        float cursorX = 2f;
         for (int i = 0; i < MaxFlaskPips; i++)
         {
             RectTransform pipRoot = ui.CreatePanel("FlaskPip_" + i.ToString(), refs.FlaskContainerRect, CombatHudTheme.FrameOuter, false);
@@ -174,6 +175,7 @@ public static class CombatHudBarBuilder
             pipRoot.pivot = new Vector2(0f, 0.5f);
             pipRoot.anchoredPosition = new Vector2(cursorX, -1f);
             pipRoot.sizeDelta = new Vector2(CombatHudTheme.FlaskPipWidth, CombatHudTheme.FlaskPipHeight);
+            AddOutlineBorder(pipRoot.gameObject, CombatHudTheme.FrameBorder, 1f);
 
             RectTransform corkRect = ui.CreatePanel("Cork", pipRoot, CombatHudTheme.FlaskCorkFull, false);
             corkRect.anchorMin = new Vector2(0.5f, 1f);
@@ -196,7 +198,7 @@ public static class CombatHudBarBuilder
             cursorX = cursorX + CombatHudTheme.FlaskPipWidth + CombatHudTheme.FlaskPipSpacing;
         }
 
-        float countX = 12f + pipsTotalWidth + 14f;
+        float countX = 2f + pipsTotalWidth + 12f;
         refs.FlaskCountText = CreateShadowedLabel(
             "FlaskCountText",
             refs.FlaskContainerRect,
@@ -207,12 +209,13 @@ public static class CombatHudBarBuilder
             CombatHudTheme.PrimaryText,
             TextAnchor.MiddleLeft
         );
+        AddOutlineBorder(refs.FlaskCountText.gameObject, CombatHudTheme.TextOutline, 1f);
         RectTransform countRect = refs.FlaskCountText.rectTransform;
         countRect.anchorMin = new Vector2(0f, 0f);
         countRect.anchorMax = new Vector2(0f, 1f);
         countRect.pivot = new Vector2(0f, 0.5f);
         countRect.anchoredPosition = new Vector2(countX, 0f);
-        countRect.sizeDelta = new Vector2(58f, 0f);
+        countRect.sizeDelta = new Vector2(62f, 0f);
 
         UnityEngine.UI.Text tabHint = CreateShadowedLabel(
             "FlaskKeyHint",
@@ -222,14 +225,15 @@ public static class CombatHudBarBuilder
             CombatHudTheme.CaptionFontSize,
             FontStyle.Bold,
             CombatHudTheme.SecondaryText,
-            TextAnchor.MiddleRight
+            TextAnchor.MiddleLeft
         );
+        AddOutlineBorder(tabHint.gameObject, CombatHudTheme.TextOutline, 1f);
         RectTransform tabRect = tabHint.rectTransform;
-        tabRect.anchorMin = new Vector2(1f, 0f);
-        tabRect.anchorMax = new Vector2(1f, 1f);
-        tabRect.pivot = new Vector2(1f, 0.5f);
-        tabRect.anchoredPosition = new Vector2(-10f, 0f);
-        tabRect.sizeDelta = new Vector2(46f, 0f);
+        tabRect.anchorMin = new Vector2(0f, 0f);
+        tabRect.anchorMax = new Vector2(0f, 1f);
+        tabRect.pivot = new Vector2(0f, 0.5f);
+        tabRect.anchoredPosition = new Vector2(countX + 58f, 0f);
+        tabRect.sizeDelta = new Vector2(56f, 0f);
     }
 
     private static void BuildBossBottomCluster(Transform parent, ProceduralUiFactory ui, bool showBossPoise, CombatHudBarRefs refs)
@@ -256,7 +260,7 @@ public static class CombatHudBarBuilder
             CombatHudTheme.BossNameText,
             TextAnchor.LowerLeft
         );
-        AddOutlineBorder(refs.BossNameText.gameObject, CombatHudTheme.TextOutline, 1.2f);
+        UiSkinService.ApplyTitleStyle(refs.BossNameText, true);
         RectTransform nameRect = refs.BossNameText.rectTransform;
         nameRect.anchorMin = new Vector2(0f, 1f);
         nameRect.anchorMax = new Vector2(1f, 1f);
@@ -340,7 +344,11 @@ public static class CombatHudBarBuilder
         frameRect.pivot = new Vector2(0f, 1f);
         frameRect.anchoredPosition = anchoredPos;
         frameRect.sizeDelta = new Vector2(width, height);
-        AddOutlineBorder(frameRect.gameObject, CombatHudTheme.FrameBorder, 1f);
+        bool appliedBarkFrame = UiSkinService.ApplyBarkBarFrame(frameRect.GetComponent<UnityEngine.UI.Image>());
+        if (appliedBarkFrame == false)
+        {
+            AddOutlineBorder(frameRect.gameObject, CombatHudTheme.FrameBorder, 1f);
+        }
 
         float pad = CombatHudTheme.BarBorderThickness;
         RectTransform trackRect = ui.CreatePanel("Track", frameRect, CombatHudTheme.BarTrack, false);

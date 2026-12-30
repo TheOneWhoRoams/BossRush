@@ -49,7 +49,7 @@ public static class BossBuilderToolbarBuilder
         BossBuilderTooltipOverlay tooltipOverlay,
         BossBuilderToolbarRefs refs)
     {
-        RectTransform topBarRect = ui.CreatePanel("TopToolbar", canvasTransform, new Color(0.08f, 0.11f, 0.18f, 0.98f), true);
+        RectTransform topBarRect = ui.CreatePanel("TopToolbar", canvasTransform, new Color(0.085f, 0.062f, 0.058f, 0.97f), true);
         topBarRect.anchorMin = new Vector2(0f, 1f);
         topBarRect.anchorMax = new Vector2(1f, 1f);
         topBarRect.pivot = new Vector2(0.5f, 1f);
@@ -70,9 +70,9 @@ public static class BossBuilderToolbarBuilder
             "BackButton",
             "Main Menu",
             topBarRect,
-            96f,
-            new Color(0.18f, 0.22f, 0.30f, 1f),
-            new Color(0.26f, 0.31f, 0.42f, 1f)
+            106f,
+            new Color(0.20f, 0.16f, 0.14f, 1f),
+            new Color(0.28f, 0.22f, 0.19f, 1f)
         );
 
         refs.NameInputField = ui.CreateInputField(
@@ -107,9 +107,9 @@ public static class BossBuilderToolbarBuilder
             "CopyJsonButton",
             "Copy Code",
             topBarRect,
-            104f,
-            new Color(0.18f, 0.25f, 0.36f, 1f),
-            new Color(0.25f, 0.34f, 0.48f, 1f)
+            108f,
+            new Color(0.20f, 0.16f, 0.14f, 1f),
+            new Color(0.28f, 0.22f, 0.19f, 1f)
         );
 
         refs.SaveButton = CreateToolbarButton(
@@ -117,7 +117,7 @@ public static class BossBuilderToolbarBuilder
             "SaveButton",
             "Save",
             topBarRect,
-            72f,
+            76f,
             new Color(0.18f, 0.52f, 0.34f, 1f),
             new Color(0.24f, 0.65f, 0.43f, 1f)
         );
@@ -127,7 +127,7 @@ public static class BossBuilderToolbarBuilder
             "SaveAndFightButton",
             "Save & Fight",
             topBarRect,
-            118f,
+            128f,
             new Color(0.76f, 0.22f, 0.20f, 1f),
             new Color(0.88f, 0.28f, 0.26f, 1f)
         );
@@ -175,9 +175,9 @@ public static class BossBuilderToolbarBuilder
             "AddNodeButton",
             "+ Insert Block",
             toolTrayObject.transform,
-            118f,
-            new Color(0.18f, 0.36f, 0.58f, 1f),
-            new Color(0.24f, 0.46f, 0.72f, 1f)
+            128f,
+            new Color(0.22f, 0.17f, 0.15f, 1f),
+            new Color(0.32f, 0.24f, 0.20f, 1f)
         );
         refs.AddNodeButtonLabel = refs.AddNodeButton.GetComponentInChildren<UnityEngine.UI.Text>();
 
@@ -200,7 +200,7 @@ public static class BossBuilderToolbarBuilder
             toolTrayObject.transform,
             presets.EnrageThresholdLabels,
             presets.GetEnrageThresholdIndex(workingBlueprint.enrageHealthRatio),
-            130f,
+            146f,
             0f,
             enrageStyle
         );
@@ -231,13 +231,13 @@ public static class BossBuilderToolbarBuilder
             "MirrorToEnrageButton",
             "Copy Phase 1 to 2",
             toolTrayObject.transform,
-            136f,
+            162f,
             0f,
-            13,
-            new Color(0.98f, 0.94f, 0.96f, 1f),
-            new Color(0.56f, 0.16f, 0.28f, 1f),
-            new Color(0.72f, 0.22f, 0.36f, 1f),
-            new Color(0.42f, 0.12f, 0.20f, 1f),
+            14,
+            UiSkinService.WarmBoneText,
+            new Color(0.60f, 0.16f, 0.20f, 1f),
+            new Color(0.76f, 0.22f, 0.26f, 1f),
+            new Color(0.44f, 0.12f, 0.15f, 1f),
             false
         );
 
@@ -335,7 +335,7 @@ public static class BossBuilderToolbarBuilder
 
     private static void BuildStatusBar(Transform canvasTransform, ProceduralUiFactory ui, float statusBarHeight, BossBuilderToolbarRefs refs)
     {
-        RectTransform statusRect = ui.CreatePanel("StatusBar", canvasTransform, new Color(0.06f, 0.09f, 0.14f, 0.98f), false);
+        RectTransform statusRect = ui.CreatePanel("StatusBar", canvasTransform, new Color(0.065f, 0.048f, 0.046f, 0.97f), false);
         statusRect.anchorMin = new Vector2(0f, 0f);
         statusRect.anchorMax = new Vector2(1f, 0f);
         statusRect.pivot = new Vector2(0.5f, 0f);

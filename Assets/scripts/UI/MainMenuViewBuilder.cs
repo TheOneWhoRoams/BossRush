@@ -3,6 +3,7 @@ using UnityEngine;
 public class MainMenuViewRefs
 {
     public Transform CanvasTransform;
+    public GameObject MenuCardObject;
     public UnityEngine.UI.RawImage DioramaDissolveOverlay;
     public UnityEngine.UI.Image DioramaFadeVeil;
     public UnityEngine.UI.Button PlayButton;
@@ -16,18 +17,26 @@ public class MainMenuViewRefs
     public UnityEngine.UI.Text LoadedRulesetText;
     public UnityEngine.UI.Image LoadedRulesetBackground;
     public UnityEngine.UI.Text StatusText;
+
+    public void SetMenuCardVisible(bool visible)
+    {
+        if (MenuCardObject != null && MenuCardObject.activeSelf != visible)
+        {
+            MenuCardObject.SetActive(visible);
+        }
+    }
 }
 
 public static class MainMenuViewBuilder
 {
     private const float ReferenceWidth = 1920f;
     private const float ReferenceHeight = 1080f;
-    private const float CardWidth = 408f;
+    private const float CardWidth = 428f;
     private const float ButtonHeight = 48f;
-    private const int TitleFontSize = 44;
-    private const int SubtitleFontSize = 17;
+    private const int TitleFontSize = 48;
+    private const int SubtitleFontSize = 18;
     private const int ButtonFontSize = 20;
-    private const int StatusFontSize = 14;
+    private const int StatusFontSize = 15;
 
     public static MainMenuViewRefs Build(Transform parent, ProceduralUiFactory ui)
     {
@@ -49,10 +58,11 @@ public static class MainMenuViewBuilder
         ProceduralUiFactory.StretchFull(fadeVeilRect);
         refs.DioramaFadeVeil = fadeVeilRect.GetComponent<UnityEngine.UI.Image>();
 
-        RectTransform backdropRect = ui.CreatePanel("Backdrop", refs.CanvasTransform, new Color(0.02f, 0.03f, 0.05f, 0.16f), false);
+        RectTransform backdropRect = ui.CreatePanel("Backdrop", refs.CanvasTransform, new Color(0.02f, 0.015f, 0.02f, 0.14f), false);
         ProceduralUiFactory.StretchFull(backdropRect);
 
         RectTransform cardRect = CreateMenuCard(backdropRect, ui);
+        refs.MenuCardObject = cardRect.gameObject;
         CreateTitleBlock(cardRect, ui);
         ui.CreateVerticalSpacer(cardRect, 12f);
 
@@ -104,9 +114,9 @@ public static class MainMenuViewBuilder
             "TutorialButton",
             "Tutorial",
             cardRect,
-            new Color(0.14f, 0.34f, 0.44f, 1f),
-            new Color(0.20f, 0.46f, 0.58f, 1f),
-            new Color(0.10f, 0.25f, 0.33f, 1f)
+            new Color(0.24f, 0.20f, 0.17f, 1f),
+            new Color(0.32f, 0.26f, 0.22f, 1f),
+            new Color(0.16f, 0.13f, 0.11f, 1f)
         );
 
         GameObject utilityRow = ui.CreateHorizontalRow("UtilityButtonsRow", cardRect, ButtonHeight, 12f, Color.clear);
@@ -153,38 +163,37 @@ public static class MainMenuViewBuilder
             cardRect,
             StatusFontSize,
             FontStyle.Normal,
-            new Color(0.75f, 0.80f, 0.88f, 1f),
+            UiSkinService.WarmBoneText,
             36f,
             TextAnchor.MiddleCenter
         );
         refs.StatusText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        UiSkinService.EnsureTextShadow(refs.StatusText.gameObject, new Color(0f, 0f, 0f, 0.95f), new Vector2(1.5f, -1.5f));
 
         return refs;
     }
 
     private static RectTransform CreateMenuCard(Transform parent, ProceduralUiFactory ui)
     {
-        RectTransform cardRect = ui.CreatePanel("MenuCard", parent, new Color(0.05f, 0.07f, 0.11f, 0.48f), false);
+        GameObject cardObject = new GameObject("MenuCard");
+        cardObject.transform.SetParent(parent, false);
+        RectTransform cardRect = cardObject.AddComponent<RectTransform>();
         cardRect.anchorMin = new Vector2(0.5f, 0.5f);
         cardRect.anchorMax = new Vector2(0.5f, 0.5f);
         cardRect.pivot = new Vector2(0.5f, 0.5f);
         cardRect.anchoredPosition = Vector2.zero;
         cardRect.sizeDelta = new Vector2(CardWidth, 0f);
 
-        UnityEngine.UI.Outline cardOutline = cardRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
-        cardOutline.effectColor = new Color(0.36f, 0.44f, 0.58f, 0.42f);
-        cardOutline.effectDistance = new Vector2(1.5f, -1.5f);
-
-        UnityEngine.UI.VerticalLayoutGroup layout = cardRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
-        layout.padding = new RectOffset(28, 28, 26, 22);
-        layout.spacing = 10f;
+        UnityEngine.UI.VerticalLayoutGroup layout = cardObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
+        layout.padding = new RectOffset(20, 20, 12, 12);
+        layout.spacing = 11f;
         layout.childAlignment = TextAnchor.UpperCenter;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = false;
 
-        UnityEngine.UI.ContentSizeFitter fitter = cardRect.gameObject.AddComponent<UnityEngine.UI.ContentSizeFitter>();
+        UnityEngine.UI.ContentSizeFitter fitter = cardObject.AddComponent<UnityEngine.UI.ContentSizeFitter>();
         fitter.horizontalFit = UnityEngine.UI.ContentSizeFitter.FitMode.Unconstrained;
         fitter.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
 
@@ -199,23 +208,29 @@ public static class MainMenuViewBuilder
             parent,
             TitleFontSize,
             FontStyle.Bold,
-            new Color(0.97f, 0.98f, 1f, 1f),
-            52f,
+            UiSkinService.WarmBoneText,
+            68f,
             TextAnchor.MiddleCenter
         );
-        CombatHudBarBuilder.AddTextShadow(titleText.gameObject);
+        UiSkinService.ApplyTitleStyle(titleText, true);
+
+        RectTransform ruleRect = ui.CreatePanel("TitleCrimsonRule", parent, UiSkinService.CrimsonAccent, false);
+        UnityEngine.UI.LayoutElement ruleElement = ruleRect.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+        ruleElement.preferredHeight = 3f;
+        ruleElement.minHeight = 3f;
 
         UnityEngine.UI.Text subtitleText = ui.CreateHeightLabel(
             "SubtitleText",
             "Boss Encounter Builder",
             parent,
             SubtitleFontSize,
-            FontStyle.Normal,
-            new Color(0.76f, 0.82f, 0.90f, 1f),
+            FontStyle.Bold,
+            UiSkinService.MutedAshText,
             24f,
             TextAnchor.MiddleCenter
         );
-        CombatHudBarBuilder.AddTextShadow(subtitleText.gameObject);
+        UiSkinService.EnsureTextOutline(subtitleText.gameObject, new Color(0.03f, 0.015f, 0.015f, 0.92f), 1.2f);
+        UiSkinService.EnsureTextShadow(subtitleText.gameObject, new Color(0f, 0f, 0f, 0.95f), new Vector2(1.5f, -1.5f));
     }
 
     private static void BuildLoadedRulesetIndicator(Transform parent, ProceduralUiFactory ui, MainMenuViewRefs refs)
@@ -225,12 +240,12 @@ public static class MainMenuViewBuilder
         indicatorObject.AddComponent<RectTransform>();
 
         UnityEngine.UI.LayoutElement element = indicatorObject.AddComponent<UnityEngine.UI.LayoutElement>();
-        element.preferredHeight = 36f;
-        element.minHeight = 36f;
+        element.preferredHeight = 32f;
+        element.minHeight = 32f;
 
         refs.LoadedRulesetBackground = indicatorObject.AddComponent<UnityEngine.UI.Image>();
         refs.LoadedRulesetBackground.sprite = ui.WhiteSprite;
-        refs.LoadedRulesetBackground.color = new Color(0.14f, 0.17f, 0.23f, 0.90f);
+        refs.LoadedRulesetBackground.color = new Color(0.04f, 0.025f, 0.025f, 0.44f);
         refs.LoadedRulesetBackground.raycastTarget = false;
 
         GameObject textObject = new GameObject("LoadedRulesetText");
@@ -242,13 +257,13 @@ public static class MainMenuViewBuilder
         textRect.offsetMax = new Vector2(-12f, 0f);
 
         refs.LoadedRulesetText = textObject.AddComponent<UnityEngine.UI.Text>();
-        refs.LoadedRulesetText.font = ui.UiFont;
         refs.LoadedRulesetText.text = "Loaded: Default (Corrupted Tree)";
-        refs.LoadedRulesetText.fontSize = 15;
-        refs.LoadedRulesetText.fontStyle = FontStyle.Bold;
+        refs.LoadedRulesetText.fontSize = 16;
+        UiSkinService.ApplyBodyFontForStyle(refs.LoadedRulesetText, FontStyle.Normal);
         refs.LoadedRulesetText.alignment = TextAnchor.MiddleCenter;
-        refs.LoadedRulesetText.color = new Color(0.68f, 0.74f, 0.84f, 1f);
+        refs.LoadedRulesetText.color = UiSkinService.MutedAshText;
         refs.LoadedRulesetText.raycastTarget = false;
+        UiSkinService.EnsureTextShadow(textObject, new Color(0f, 0f, 0f, 0.95f), new Vector2(1.5f, -1.5f));
     }
 
     private static UnityEngine.UI.Button CreateMenuButton(

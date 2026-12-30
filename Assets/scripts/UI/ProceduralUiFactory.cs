@@ -179,7 +179,6 @@ public class ProceduralUiFactory
 
         UnityEngine.UI.Button button = buttonObject.AddComponent<UnityEngine.UI.Button>();
         button.targetGraphic = image;
-        ApplyButtonColors(button, normalColor, highlightedColor, pressedColor, setDisabledColor);
         buttonObject.AddComponent<UiButtonHoverSound>();
 
         GameObject labelObject = new GameObject("Label");
@@ -188,13 +187,19 @@ public class ProceduralUiFactory
         StretchFull(labelRect);
 
         UnityEngine.UI.Text textComponent = labelObject.AddComponent<UnityEngine.UI.Text>();
-        textComponent.font = _uiFont;
         textComponent.text = labelText;
         textComponent.fontSize = fontSize;
-        textComponent.fontStyle = FontStyle.Bold;
         textComponent.alignment = TextAnchor.MiddleCenter;
         textComponent.color = textColor;
         textComponent.raycastTarget = false;
+
+        UiButtonSkinVariant skinVariant = ResolveButtonSkinVariant(normalColor);
+        bool appliedBarkSkin = UiSkinService.ApplyBarkButtonSkin(button, image, textComponent, skinVariant);
+        if (appliedBarkSkin == false)
+        {
+            ApplyButtonColors(button, normalColor, highlightedColor, pressedColor, setDisabledColor);
+            UiSkinService.ApplyBodyFontForStyle(textComponent, FontStyle.Bold);
+        }
 
         return button;
     }
@@ -299,7 +304,7 @@ public class ProceduralUiFactory
 
         UnityEngine.UI.Image bgImage = inputObject.AddComponent<UnityEngine.UI.Image>();
         bgImage.sprite = _whiteSprite;
-        bgImage.color = new Color(0.12f, 0.17f, 0.27f, 1f);
+        bgImage.color = new Color(0.11f, 0.08f, 0.075f, 0.96f);
         bgImage.raycastTarget = true;
 
         UnityEngine.UI.InputField inputField = inputObject.AddComponent<UnityEngine.UI.InputField>();
@@ -360,10 +365,27 @@ public class ProceduralUiFactory
         textComponent.font = _uiFont;
         textComponent.text = content;
         textComponent.fontSize = fontSize;
-        textComponent.fontStyle = fontStyle;
+        UiSkinService.ApplyBodyFontForStyle(textComponent, fontStyle);
         textComponent.color = textColor;
         textComponent.alignment = alignment;
         textComponent.raycastTarget = false;
         return textComponent;
+    }
+
+    private static UiButtonSkinVariant ResolveButtonSkinVariant(Color normalColor)
+    {
+        bool isCrimson = normalColor.r >= 0.55f && normalColor.r > (normalColor.g + 0.25f) && normalColor.r > (normalColor.b + 0.20f);
+        if (isCrimson == true)
+        {
+            return UiButtonSkinVariant.PrimaryCrimsonBark;
+        }
+
+        bool isMuted = normalColor.r <= 0.16f && normalColor.g <= 0.19f && normalColor.b <= 0.24f;
+        if (isMuted == true)
+        {
+            return UiButtonSkinVariant.MutedBark;
+        }
+
+        return UiButtonSkinVariant.StandardBark;
     }
 }

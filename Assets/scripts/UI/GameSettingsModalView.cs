@@ -309,24 +309,20 @@ public class GameSettingsModalView
         if (_vSyncEnabled == true)
         {
             _refs.VSyncButtonLabel.text = "On";
-            ProceduralUiFactory.ApplyButtonColors(
-                _refs.VSyncButton,
-                new Color(0.16f, 0.44f, 0.34f, 1f),
-                new Color(0.22f, 0.56f, 0.44f, 1f),
-                new Color(0.12f, 0.33f, 0.25f, 1f),
-                false
-            );
+            _refs.VSyncButtonLabel.color = new Color(0.56f, 0.94f, 0.62f, 1f);
+            if (_refs.VSyncButton.targetGraphic != null)
+            {
+                _refs.VSyncButton.targetGraphic.color = Color.white;
+            }
         }
         else
         {
             _refs.VSyncButtonLabel.text = "Off";
-            ProceduralUiFactory.ApplyButtonColors(
-                _refs.VSyncButton,
-                new Color(0.22f, 0.25f, 0.33f, 1f),
-                new Color(0.30f, 0.34f, 0.44f, 1f),
-                new Color(0.16f, 0.18f, 0.24f, 1f),
-                false
-            );
+            _refs.VSyncButtonLabel.color = UiSkinService.MutedAshText;
+            if (_refs.VSyncButton.targetGraphic != null)
+            {
+                _refs.VSyncButton.targetGraphic.color = new Color(0.76f, 0.72f, 0.70f, 1f);
+            }
         }
     }
 

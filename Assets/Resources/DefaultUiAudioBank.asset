@@ -29,10 +29,10 @@ MonoBehaviour:
   eclipseAmbienceClip: {fileID: 8300000, guid: c52997eac1cd12d449ef4bad1c5ecff8, type: 3}
   eclipseAmbienceVolume: 0.4
   pausedAmbienceMultiplier: 0.38
-  menuMusicClip: {fileID: 0}
-  menuMusicVolume: 0.42
-  bossMusicClip: {fileID: 0}
-  bossMusicVolume: 0.48
+  menuMusicClip: {fileID: 8300000, guid: f7feb03ff8567a14483e9ba90a0901ce, type: 3}
+  menuMusicVolume: 0.6
+  bossMusicClip: {fileID: 8300000, guid: 63194c4f52639c140bc075e294ad15e4, type: 3}
+  bossMusicVolume: 0.6
   bossPhase2MusicClip: {fileID: 0}
   bossPhase2MusicVolume: 0.54
   pausedMusicMultiplier: 0.35

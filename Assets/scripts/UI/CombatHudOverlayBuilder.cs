@@ -66,13 +66,14 @@ public static class CombatHudOverlayBuilder
 
     public static void BuildCornerHint(Transform parent, ProceduralUiFactory ui)
     {
-        RectTransform pillRect = ui.CreatePanel("ControlsHintPill", parent, CombatHudTheme.SubtleHintBg, false);
+        GameObject hintObj = new GameObject("ControlsHintPill");
+        hintObj.transform.SetParent(parent, false);
+        RectTransform pillRect = hintObj.AddComponent<RectTransform>();
         pillRect.anchorMin = new Vector2(1f, 0f);
         pillRect.anchorMax = new Vector2(1f, 0f);
         pillRect.pivot = new Vector2(1f, 0f);
-        pillRect.anchoredPosition = new Vector2(-20f, 8f);
-        pillRect.sizeDelta = new Vector2(148f, 22f);
-        CombatHudBarBuilder.AddOutlineBorder(pillRect.gameObject, CombatHudTheme.FrameBorder, 1f);
+        pillRect.anchoredPosition = new Vector2(-26f, 12f);
+        pillRect.sizeDelta = new Vector2(180f, 24f);
 
         UnityEngine.UI.Text hintText = CombatHudBarBuilder.CreateShadowedLabel(
             "ControlsHintText",
@@ -82,8 +83,9 @@ public static class CombatHudOverlayBuilder
             CombatHudTheme.CaptionFontSize,
             FontStyle.Bold,
             CombatHudTheme.SubtleHintText,
-            TextAnchor.MiddleCenter
+            TextAnchor.MiddleRight
         );
+        CombatHudBarBuilder.AddOutlineBorder(hintText.gameObject, CombatHudTheme.TextOutline, 1f);
         ProceduralUiFactory.StretchFull(hintText.rectTransform);
     }
 
@@ -97,15 +99,15 @@ public static class CombatHudOverlayBuilder
         refs.OverlayCanvasGroup = refs.OverlayRootObject.AddComponent<CanvasGroup>();
         refs.OverlayCanvasGroup.alpha = 1f;
 
-        RectTransform cardRect = ui.CreatePanel("OutcomeCard", backdrop, CombatHudTheme.OverlayCardBg, false);
+        GameObject cardObj = new GameObject("OutcomeCard");
+        cardObj.transform.SetParent(backdrop, false);
+        RectTransform cardRect = cardObj.AddComponent<RectTransform>();
         cardRect.anchorMin = new Vector2(0.5f, 0.5f);
         cardRect.anchorMax = new Vector2(0.5f, 0.5f);
         cardRect.pivot = new Vector2(0.5f, 0.5f);
         cardRect.anchoredPosition = Vector2.zero;
-        cardRect.sizeDelta = new Vector2(540f, 0f);
-        refs.OverlayCardOutline = cardRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
-        refs.OverlayCardOutline.effectColor = CombatHudTheme.FrameBorder;
-        refs.OverlayCardOutline.effectDistance = new Vector2(1.5f, -1.5f);
+        cardRect.sizeDelta = new Vector2(584f, 0f);
+        refs.OverlayCardOutline = null;
 
         UnityEngine.UI.VerticalLayoutGroup verticalLayout = cardRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
         verticalLayout.padding = new RectOffset(36, 36, 28, 30);
@@ -132,18 +134,19 @@ public static class CombatHudOverlayBuilder
             64f,
             TextAnchor.MiddleCenter
         );
-        CombatHudBarBuilder.AddTextShadow(refs.OverlayTitleText.gameObject);
+        UiSkinService.ApplyTitleStyle(refs.OverlayTitleText, true);
 
         refs.OverlaySubtitleText = ui.CreateHeightLabel(
             "OverlaySubtitle",
             "Corrupted Tree Felled",
             cardRect,
             CombatHudTheme.OutcomeSubtitleFontSize,
-            FontStyle.Normal,
+            FontStyle.Bold,
             CombatHudTheme.PrimaryText,
             28f,
             TextAnchor.MiddleCenter
         );
+        CombatHudBarBuilder.AddTextShadow(refs.OverlaySubtitleText.gameObject);
 
         refs.OverlayStatsText = ui.CreateHeightLabel(
             "OverlayStats",
@@ -155,6 +158,7 @@ public static class CombatHudOverlayBuilder
             24f,
             TextAnchor.MiddleCenter
         );
+        CombatHudBarBuilder.AddTextShadow(refs.OverlayStatsText.gameObject);
 
         ui.CreateVerticalSpacer(cardRect, 8f);
 
@@ -216,8 +220,12 @@ public static class CombatHudOverlayBuilder
 
     private static GameObject BuildControlsReferencePanel(Transform parent, ProceduralUiFactory ui)
     {
-        RectTransform boxRect = ui.CreatePanel("ControlsReferencePanel", parent, new Color(0.05f, 0.07f, 0.11f, 0.92f), false);
-        CombatHudBarBuilder.AddOutlineBorder(boxRect.gameObject, new Color(0.32f, 0.42f, 0.56f, 0.48f), 1f);
+        RectTransform boxRect = ui.CreatePanel("ControlsReferencePanel", parent, new Color(0.05f, 0.035f, 0.035f, 0.56f), false);
+        bool appliedControlsFrame = UiSkinService.ApplySmokedBarkPanel(boxRect.GetComponent<UnityEngine.UI.Image>(), 0.72f);
+        if (appliedControlsFrame == false)
+        {
+            CombatHudBarBuilder.AddOutlineBorder(boxRect.gameObject, new Color(0.36f, 0.25f, 0.20f, 0.48f), 1f);
+        }
 
         UnityEngine.UI.VerticalLayoutGroup layout = boxRect.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
         layout.padding = new RectOffset(14, 14, 10, 10);
@@ -257,7 +265,7 @@ public static class CombatHudOverlayBuilder
         BuildControlPair(leftColumn, ui, "WASD", "Move");
         BuildControlPair(leftColumn, ui, "LMB", "Light Attack");
         BuildControlPair(leftColumn, ui, "Hold R", "Ranged Shot");
-        BuildControlPair(leftColumn, ui, "Shift", "Roll / Hold Sprint");
+        BuildControlPair(leftColumn, ui, "Shift", "Roll / Sprint");
 
         BuildControlPair(rightColumn, ui, "Mouse", "Camera");
         BuildControlPair(rightColumn, ui, "Hold RMB", "Charged Heavy");
@@ -292,10 +300,11 @@ public static class CombatHudOverlayBuilder
     {
         GameObject pair = ui.CreateHorizontalRow("Pair_" + keyLabel, parent, 22f, 8f, Color.clear);
 
-        RectTransform keyBadge = ui.CreatePanel("KeyBadge", pair.transform, new Color(0.14f, 0.20f, 0.30f, 0.96f), false);
+        RectTransform keyBadge = ui.CreatePanel("KeyBadge", pair.transform, new Color(0.16f, 0.11f, 0.10f, 0.92f), false);
+        CombatHudBarBuilder.AddOutlineBorder(keyBadge.gameObject, new Color(0.38f, 0.25f, 0.20f, 0.65f), 1f);
         UnityEngine.UI.LayoutElement badgeElement = keyBadge.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
-        badgeElement.preferredWidth = 86f;
-        badgeElement.minWidth = 86f;
+        badgeElement.preferredWidth = 92f;
+        badgeElement.minWidth = 92f;
         badgeElement.preferredHeight = 22f;
 
         UnityEngine.UI.Text badgeText = CombatHudBarBuilder.CreateShadowedLabel(
