@@ -266,11 +266,13 @@ public static class CombatHudOverlayBuilder
         BuildControlPair(leftColumn, ui, "LMB", "Light Attack");
         BuildControlPair(leftColumn, ui, "Hold R", "Ranged Shot");
         BuildControlPair(leftColumn, ui, "Shift", "Roll / Sprint");
+        BuildControlPair(leftColumn, ui, "Q / MMB", "Lock On");
 
         BuildControlPair(rightColumn, ui, "Mouse", "Camera");
         BuildControlPair(rightColumn, ui, "Hold RMB", "Charged Heavy");
         BuildControlPair(rightColumn, ui, "Tab", "Heal Flask");
         BuildControlPair(rightColumn, ui, "Space", "Jump");
+        BuildControlPair(rightColumn, ui, "Esc", "Pause");
 
         return boxRect.gameObject;
     }

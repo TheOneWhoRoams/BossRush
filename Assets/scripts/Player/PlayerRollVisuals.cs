@@ -2,11 +2,10 @@ using UnityEngine;
 
 public class PlayerRollVisuals
 {
-    private const float FullSpinDegrees = 360f;
-    private const float LeapVisualHopHeight = 0.26f;
     private const float TouchdownCrouchDropY = -0.22f;
 
     private readonly PlayerRollDustVfx _dustVfx = new PlayerRollDustVfx();
+    private readonly PlayerDirectionalRollPoseHelper _poseHelper = new PlayerDirectionalRollPoseHelper();
     private bool _wasInRoll;
     private bool _hasSpawnedTouchdownDust;
 
@@ -76,12 +75,26 @@ public class PlayerRollVisuals
         bool isInRecovery = false;
         float leapProgress = 0.5f;
         float recoveryProgress = 0f;
+        float localRollX = 0f;
+        float localRollZ = 1f;
+        Vector3 worldRollDir = Vector3.forward;
+
+        if (playerTransform != null)
+        {
+            worldRollDir = playerTransform.forward;
+        }
 
         if (motor != null)
         {
             isInRecovery = motor.IsInRollRecovery;
             leapProgress = motor.RollLeapProgress;
             recoveryProgress = motor.RollRecoveryProgress;
+            localRollX = motor.LocalRollDirX;
+            localRollZ = motor.LocalRollDirZ;
+            if (motor.ActiveRollDirection.sqrMagnitude > 0.001f)
+            {
+                worldRollDir = motor.ActiveRollDirection;
+            }
         }
 
         if (isInRecovery == false)
@@ -89,6 +102,8 @@ public class PlayerRollVisuals
             AnimateLeapPhase(
                 dt,
                 leapProgress,
+                localRollX,
+                localRollZ,
                 visualRoot,
                 torsoPivot,
                 headPivot,
@@ -109,12 +124,14 @@ public class PlayerRollVisuals
             if (_hasSpawnedTouchdownDust == false)
             {
                 _hasSpawnedTouchdownDust = true;
-                _dustVfx.SpawnTouchdownDust(playerTransform);
+                _dustVfx.SpawnTouchdownDust(playerTransform, worldRollDir);
             }
 
             AnimateRecoveryPhase(
                 dt,
                 recoveryProgress,
+                localRollX,
+                localRollZ,
                 visualRoot,
                 torsoPivot,
                 headPivot,
@@ -136,6 +153,8 @@ public class PlayerRollVisuals
     private void AnimateLeapPhase(
         float dt,
         float leapProgress,
+        float localRollX,
+        float localRollZ,
         Transform visualRoot,
         Transform torsoPivot,
         Transform headPivot,
@@ -155,30 +174,24 @@ public class PlayerRollVisuals
         float easedSpin = 1f - ((oneMinusT * oneMinusT * oneMinusT * 0.55f) + (oneMinusT * 0.45f));
         float arcSin = Mathf.Sin(t * Mathf.PI);
 
-        if (visualRoot != null)
-        {
-            visualRoot.localPosition = new Vector3(0f, arcSin * LeapVisualHopHeight, 0f);
-            visualRoot.localRotation = Quaternion.Euler(FullSpinDegrees * easedSpin, 0f, 0f);
-            visualRoot.localScale = new Vector3(
-                1f - (0.08f * arcSin),
-                1f - (0.06f * arcSin),
-                1f + (0.14f * arcSin)
-            );
-        }
+        _poseHelper.ApplyLeapRootTransform(visualRoot, easedSpin, arcSin, localRollX, localRollZ);
 
-        // Tight Rayman cannonball tuck: unmistakable airborne invulnerability silhouette
+        PlayerRollPoseOffsets pose = _poseHelper.BuildLeapTuckPose(localRollX, localRollZ);
         float blend = Mathf.Clamp01(28f * dt);
-        SetPivot(torsoPivot, torsoRestPos + new Vector3(0f, 0.02f, 0f), Quaternion.Euler(26f, 0f, 0f), blend);
-        SetPivot(headPivot, headRestPos + new Vector3(0f, -0.22f, 0.14f), Quaternion.Euler(34f, 0f, 0f), blend);
-        SetPivot(leftFootPivot, leftFootRestPos + new Vector3(0.04f, 0.44f, -0.10f), Quaternion.Euler(-58f, 0f, 0f), blend);
-        SetPivot(rightFootPivot, rightFootRestPos + new Vector3(-0.04f, 0.44f, -0.10f), Quaternion.Euler(-58f, 0f, 0f), blend);
-        SetPivot(leftHandPivot, leftHandRestPos + new Vector3(0.24f, 0.04f, 0.24f), Quaternion.Euler(40f, 0f, 18f), blend);
-        SetPivot(rightHandPivot, rightHandRestPos + new Vector3(-0.22f, 0.04f, 0.16f), Quaternion.Euler(-68f, 12f, -16f), blend);
+
+        SetPivot(torsoPivot, torsoRestPos + pose.TorsoPos, Quaternion.Euler(pose.TorsoEuler), blend);
+        SetPivot(headPivot, headRestPos + pose.HeadPos, Quaternion.Euler(pose.HeadEuler), blend);
+        SetPivot(leftFootPivot, leftFootRestPos + pose.LeftFootPos, Quaternion.Euler(pose.LeftFootEuler), blend);
+        SetPivot(rightFootPivot, rightFootRestPos + pose.RightFootPos, Quaternion.Euler(pose.RightFootEuler), blend);
+        SetPivot(leftHandPivot, leftHandRestPos + pose.LeftHandPos, Quaternion.Euler(pose.LeftHandEuler), blend);
+        SetPivot(rightHandPivot, rightHandRestPos + pose.RightHandPos, Quaternion.Euler(pose.RightHandEuler), blend);
     }
 
     private void AnimateRecoveryPhase(
         float dt,
         float recoveryProgress,
+        float localRollX,
+        float localRollZ,
         Transform visualRoot,
         Transform torsoPivot,
         Transform headPivot,
@@ -209,55 +222,17 @@ public class PlayerRollVisuals
             visualRoot.localScale = new Vector3(squashXZ, squashY, squashXZ);
         }
 
-        // 3-point grounded skid crouch rising smoothly back onto feet
+        PlayerRollPoseOffsets pose = _poseHelper.BuildRecoverySkidPose(
+            localRollX, localRollZ, crouchWeight, rootDropY, swordIdleEuler
+        );
         float blend = Mathf.Clamp01(30f * dt);
 
-        SetPivot(
-            torsoPivot,
-            torsoRestPos + new Vector3(0f, -0.04f * crouchWeight, 0.06f * crouchWeight),
-            Quaternion.Euler(28f * crouchWeight, -12f * crouchWeight, 0f),
-            blend
-        );
-
-        SetPivot(
-            headPivot,
-            headRestPos + new Vector3(0f, -0.06f * crouchWeight, 0.12f * crouchWeight),
-            Quaternion.Euler(-10f * crouchWeight, 10f * crouchWeight, 0f),
-            blend
-        );
-
-        // Compensate boot Y by -rootDropY so boots plant flush on the floor during the skid
-        SetPivot(
-            leftFootPivot,
-            leftFootRestPos + new Vector3(-0.04f * crouchWeight, (-rootDropY) + (0.04f * crouchWeight), 0.34f * crouchWeight),
-            Quaternion.Euler(-26f * crouchWeight, 0f, 0f),
-            blend
-        );
-
-        SetPivot(
-            rightFootPivot,
-            rightFootRestPos + new Vector3(0.06f * crouchWeight, -rootDropY, -0.26f * crouchWeight),
-            Quaternion.Euler(22f * crouchWeight, 0f, 0f),
-            blend
-        );
-
-        // Left hand braces low near the floor for 3-point stability
-        SetPivot(
-            leftHandPivot,
-            leftHandRestPos + new Vector3(0.14f * crouchWeight, -0.44f * crouchWeight, 0.36f * crouchWeight),
-            Quaternion.Euler(52f * crouchWeight, 0f, -14f * crouchWeight),
-            blend
-        );
-
-        // Right sword hand sweeps low-back for counterbalance, recovering to vertical idle grip
-        Quaternion swordIdleRot = Quaternion.Euler(swordIdleEuler);
-        Quaternion swordSkidRot = Quaternion.Euler(swordIdleEuler.x + 28f, swordIdleEuler.y + 24f, swordIdleEuler.z + 18f);
-        SetPivot(
-            rightHandPivot,
-            rightHandRestPos + new Vector3(0.18f * crouchWeight, -0.14f * crouchWeight, -0.26f * crouchWeight),
-            Quaternion.Slerp(swordIdleRot, swordSkidRot, crouchWeight),
-            blend
-        );
+        SetPivot(torsoPivot, torsoRestPos + pose.TorsoPos, Quaternion.Euler(pose.TorsoEuler), blend);
+        SetPivot(headPivot, headRestPos + pose.HeadPos, Quaternion.Euler(pose.HeadEuler), blend);
+        SetPivot(leftFootPivot, leftFootRestPos + pose.LeftFootPos, Quaternion.Euler(pose.LeftFootEuler), blend);
+        SetPivot(rightFootPivot, rightFootRestPos + pose.RightFootPos, Quaternion.Euler(pose.RightFootEuler), blend);
+        SetPivot(leftHandPivot, leftHandRestPos + pose.LeftHandPos, Quaternion.Euler(pose.LeftHandEuler), blend);
+        SetPivot(rightHandPivot, rightHandRestPos + pose.RightHandPos, Quaternion.Euler(pose.RightHandEuler), blend);
     }
 
     private void SetPivot(Transform pivot, Vector3 targetPos, Quaternion targetRot, float blend)

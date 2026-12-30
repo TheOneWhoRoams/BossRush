@@ -19,6 +19,7 @@ public class TutorialTargetCrystal : MonoBehaviour, IDamageable
     private bool _isFlashing;
     private float _age;
     private bool _isShattered;
+    private LockOnTarget _lockOnTarget;
 
     public event Action<bool, bool, bool> OnCrystalHit;
 
@@ -31,6 +32,13 @@ public class TutorialTargetCrystal : MonoBehaviour, IDamageable
         transform.position = startPos;
 
         BuildVisuals();
+
+        _lockOnTarget = GetComponent<LockOnTarget>();
+        if (_lockOnTarget == null)
+        {
+            _lockOnTarget = gameObject.AddComponent<LockOnTarget>();
+        }
+        _lockOnTarget.ConfigureSimple(transform, Vector3.zero, null);
     }
 
     public void SetTargetPosition(Vector3 newPos, Color newColor)
@@ -46,6 +54,10 @@ public class TutorialTargetCrystal : MonoBehaviour, IDamageable
     public void TriggerShatter()
     {
         _isShattered = true;
+        if (_lockOnTarget != null)
+        {
+            _lockOnTarget.SetForceInvalid(true);
+        }
         Collider col = GetComponent<Collider>();
         if (col != null)
         {

@@ -161,7 +161,7 @@ public class PlayerRollDustVfx
         _hasActiveDust = anyActive;
     }
 
-    public void SpawnTouchdownDust(Transform playerTransform)
+    public void SpawnTouchdownDust(Transform playerTransform, Vector3 rollDirection)
     {
         if (playerTransform == null)
         {
@@ -175,7 +175,7 @@ public class PlayerRollDustVfx
             playerTransform.position.z
         );
 
-        Vector3 forward = playerTransform.forward;
+        Vector3 forward = rollDirection;
         forward.y = 0f;
         if (forward.sqrMagnitude > 0.001f)
         {
@@ -183,7 +183,16 @@ public class PlayerRollDustVfx
         }
         else
         {
-            forward = Vector3.forward;
+            forward = playerTransform.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude > 0.001f)
+            {
+                forward.Normalize();
+            }
+            else
+            {
+                forward = Vector3.forward;
+            }
         }
 
         Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;

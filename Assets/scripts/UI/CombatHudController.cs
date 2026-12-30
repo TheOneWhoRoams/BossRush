@@ -35,6 +35,8 @@ public class CombatHudController : MonoBehaviour
     private CombatHudResourceSync _resourceSync;
     private CombatHudOverlayController _overlayController;
     private GameSettingsModalView _settingsModal;
+    private PlayerLockOn _playerLockOn;
+    private Camera _worldCamera;
 
     private bool _isDebugUiMode;
     private bool _isCutsceneHudHidden;
@@ -143,6 +145,8 @@ public class CombatHudController : MonoBehaviour
         {
             _resourceSync.UpdateFrame(Time.unscaledDeltaTime, paused, ended, _isCutsceneHudHidden);
         }
+
+        UpdateLockOnIndicator(Time.unscaledDeltaTime, paused, ended);
     }
 
     private void OnDestroy()
@@ -325,6 +329,41 @@ public class CombatHudController : MonoBehaviour
         }
     }
 
+    private void UpdateLockOnIndicator(float unscaledDt, bool isPaused, bool isEncounterEnded)
+    {
+        if (_layout == null)
+        {
+            return;
+        }
+
+        if (_playerLockOn == null && playerStateMachine != null)
+        {
+            _playerLockOn = playerStateMachine.GetComponent<PlayerLockOn>();
+        }
+
+        if (_worldCamera == null)
+        {
+            if (cameraHandler != null)
+            {
+                _worldCamera = cameraHandler.GetComponent<Camera>();
+            }
+
+            if (_worldCamera == null)
+            {
+                _worldCamera = Camera.main;
+            }
+        }
+
+        bool isAiming = playerStateMachine != null && playerStateMachine.IsShooting == true;
+        bool suppressed = isPaused == true
+            || isEncounterEnded == true
+            || _isCutsceneHudHidden == true
+            || _isDebugUiMode == true
+            || isAiming == true;
+
+        _layout.UpdateLockOnIndicator(unscaledDt, _worldCamera, _playerLockOn, suppressed);
+    }
+
     private string BuildCurrentStatsLine()
     {
         if (_resourceSync != null) { return _resourceSync.BuildFightStatsLine(_encounterElapsedSeconds); }
@@ -341,9 +380,12 @@ public class CombatHudController : MonoBehaviour
             if (playerHealing == null) { playerHealing = playerStateMachine.GetComponent<PlayerHealing>(); }
             if (playerCombat == null) { playerCombat = playerStateMachine.GetComponent<PlayerCombat>(); }
             if (legacyDebugMenu == null) { legacyDebugMenu = playerStateMachine.GetComponent<DebugMenu>(); }
+            if (_playerLockOn == null) { _playerLockOn = playerStateMachine.GetComponent<PlayerLockOn>(); }
         }
 
         if (cameraHandler == null) { cameraHandler = FindAnyObjectByType<CameraHandler>(); }
+        if (cameraHandler != null && _worldCamera == null) { _worldCamera = cameraHandler.GetComponent<Camera>(); }
+        if (_worldCamera == null) { _worldCamera = Camera.main; }
         if (bossBrain == null) { bossBrain = FindAnyObjectByType<BossBrain>(); }
 
         if (bossBrain != null)

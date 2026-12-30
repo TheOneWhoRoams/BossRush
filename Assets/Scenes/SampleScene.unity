@@ -5344,6 +5344,7 @@ GameObject:
   - component: {fileID: 88313469}
   - component: {fileID: 88313470}
   - component: {fileID: 88313471}
+  - component: {fileID: 88313472}
   m_Layer: 3
   m_Name: Player
   m_TagString: Player
@@ -5438,6 +5439,7 @@ MonoBehaviour:
   activeTime: 0.18
   recoveryTime: 0.15
   swingAngle: 75
+  lightAttackBufferWindow: 0.16
   heavyDamage: 45
   heavyPoiseDamage: 42
   heavyStaminaCost: 40
@@ -5485,9 +5487,11 @@ MonoBehaviour:
   shootMoveSpeed: 2.5
   healMoveSpeed: 2
   moveSpeed: 6
+  lockedMoveSpeedMultiplier: 1
   sprintSpeed: 9.5
   sprintStaminaCostPerSecond: 18
   rotationSpeed: 12
+  lockOnFacingSpeed: 16
   jumpHeight: 1.5
   horizontalJumpForce: 7
   jumpStaminaCost: 15
@@ -5682,6 +5686,22 @@ MonoBehaviour:
   chargedReadyColor: {r: 1, g: 0.78, b: 0.12, a: 1}
   shotBeamDuration: 0.14
   shotBeamThickness: 0.085
+--- !u!114 &88313472
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 88313455}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31d13b3527e6d0d458d2b8aa3eac99ad, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerLockOn
+  maxLockDistance: 42
+  maxBreakDistance: 50
+  screenCenterBiasWeight: 2.4
+  playLockAudio: 1
 --- !u!1 &93795896
 GameObject:
   m_ObjectHideFlags: 0
@@ -88600,6 +88620,14 @@ MonoBehaviour:
   aimOffset: {x: 0.75, y: 1.5, z: 0}
   aimDistance: 3
   aimLerpSpeed: 10
+  lockOffset: {x: 0, y: 1.25, z: 0}
+  lockDistance: 5.6
+  lockYawFollowSpeed: 10.5
+  lockPitchFollowSpeed: 7.5
+  lockNearPitch: 15
+  lockFarPitch: 8
+  lockNearRange: 4
+  lockFarRange: 18
   cameraCollisionLayers:
     serializedVersion: 2
     m_Bits: 4294967295

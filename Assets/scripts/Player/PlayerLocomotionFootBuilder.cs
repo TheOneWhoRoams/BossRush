@@ -62,15 +62,20 @@ public class PlayerLocomotionFootBuilder
             return;
         }
 
-        float strideFront = halfStride * 0.96f;
-        float strideBack = halfStride * 1.04f;
+        float backwardWeight = Mathf.Clamp01(-state.LocalMoveDirZ);
+        float absStrafeX = Mathf.Abs(state.LocalMoveDirX);
+
+        float strideScale = Mathf.Lerp(1f, 0.84f, backwardWeight);
+        float strideFront = halfStride * 0.96f * strideScale;
+        float strideBack = halfStride * 1.04f * strideScale;
         float heelStrikePitch = EvaluateTierValue(-14f, -18f, -22f, ref state);
         float toeOffPitch = EvaluateTierValue(22f, 30f, 38f, ref state);
         float swingDragPitch = EvaluateTierValue(18f, 26f, 32f, ref state);
 
         float travel;
         float liftY;
-        float rawPitch;
+        float forwardPitch;
+        float backpedalPitch;
         float swingOutwardX;
 
         if (cycleU < stanceFrac)
@@ -79,7 +84,8 @@ public class PlayerLocomotionFootBuilder
             travel = Mathf.Lerp(strideFront, -strideBack, s);
             liftY = 0f;
             swingOutwardX = 0f;
-            rawPitch = EvaluateStanceFootPitch(s, heelStrikePitch, toeOffPitch);
+            forwardPitch = EvaluateStanceFootPitch(s, heelStrikePitch, toeOffPitch);
+            backpedalPitch = EvaluateBackpedalStancePitch(s);
         }
         else
         {
@@ -87,17 +93,33 @@ public class PlayerLocomotionFootBuilder
             travel = Mathf.Lerp(-strideBack, strideFront, Mathf.Lerp(w, Mathf.SmoothStep(0f, 1f, w), 0.75f));
 
             float liftShape = Mathf.Sin(Mathf.Pow(w, 0.78f) * Mathf.PI);
-            liftY = liftShape * liftHeight;
+            float strafeLiftBoost = Mathf.Lerp(1f, 1.18f, absStrafeX);
+            liftY = liftShape * liftHeight * strafeLiftBoost;
             swingOutwardX = sideSign * liftShape * 0.028f * state.MoveWeight;
-            rawPitch = EvaluateSwingFootPitch(w, toeOffPitch, swingDragPitch, heelStrikePitch);
+            forwardPitch = EvaluateSwingFootPitch(w, toeOffPitch, swingDragPitch, heelStrikePitch);
+            backpedalPitch = EvaluateBackpedalSwingPitch(w);
         }
 
-        float absStrafeX = Mathf.Abs(state.LocalMoveDirX);
-        float forwardZ = (travel * state.LocalMoveDirZ) - (sideSign * absStrafeX * 0.045f);
-        float lateralX = (travel * state.LocalMoveDirX * 0.45f) + (sideSign * absStrafeX * 0.08f) + swingOutwardX;
+        // Anti-clip front/back Z-stagger during lateral sidesteps so boots cross cleanly without overlapping
+        float strafeCrossStaggerZ = 0f;
+        if (absStrafeX > 0.01f)
+        {
+            float leadSign = 1f;
+            if (state.LocalMoveDirX < 0f)
+            {
+                leadSign = -1f;
+            }
+            strafeCrossStaggerZ = sideSign * leadSign * absStrafeX * 0.115f;
+        }
 
-        float finalPitchX = rawPitch * state.LocalMoveDirZ * activeWeight;
-        float finalRollZ = -(travel * state.LocalMoveDirX * 16f) * activeWeight;
+        float forwardZ = (travel * state.LocalMoveDirZ) + strafeCrossStaggerZ;
+        float defensiveWidthX = sideSign * ((absStrafeX * 0.095f) + (backwardWeight * 0.055f));
+        float lateralX = (travel * state.LocalMoveDirX * 0.92f) + defensiveWidthX + swingOutwardX;
+
+        float forwardDirWeight = Mathf.Clamp01(state.LocalMoveDirZ);
+        float finalPitchX = ((forwardPitch * forwardDirWeight) + (backpedalPitch * backwardWeight)) * activeWeight;
+        float finalRollZ = -(travel * state.LocalMoveDirX * 24f) * activeWeight;
+        float strafeYaw = ((state.LocalMoveDirX * 22f) + (sideSign * absStrafeX * 8f)) * activeWeight;
         float idleFootZ = -sideSign * 0.035f * idleStanceWeight;
         float idleFootYaw = sideSign * 7f * idleStanceWeight;
 
@@ -107,7 +129,7 @@ public class PlayerLocomotionFootBuilder
             groundCompY + (liftY * activeWeight),
             (forwardZ * activeWeight) + idleFootZ
         );
-        SetPivot(footPivot, footRestPos + offset, Quaternion.Euler(finalPitchX, idleFootYaw, finalRollZ), blend);
+        SetPivot(footPivot, footRestPos + offset, Quaternion.Euler(finalPitchX, idleFootYaw + strafeYaw, finalRollZ), blend);
     }
 
     private float EvaluateStanceFootPitch(float s, float heelStrikePitch, float toeOffPitch)
@@ -138,6 +160,33 @@ public class PlayerLocomotionFootBuilder
         }
 
         return Mathf.Lerp(heelStrikePitch * 1.12f, heelStrikePitch, Mathf.SmoothStep(0f, 1f, (w - 0.78f) / 0.22f));
+    }
+
+    private float EvaluateBackpedalStancePitch(float s)
+    {
+        // Backpedal touches down toe-first behind player, flattens across mid-stance, lifts heel at front
+        if (s < 0.24f)
+        {
+            return Mathf.Lerp(22f, 0f, Mathf.SmoothStep(0f, 1f, s / 0.24f));
+        }
+
+        if (s < 0.68f)
+        {
+            return 0f;
+        }
+
+        return Mathf.Lerp(0f, -14f, Mathf.SmoothStep(0f, 1f, (s - 0.68f) / 0.32f));
+    }
+
+    private float EvaluateBackpedalSwingPitch(float w)
+    {
+        // Reach back toe-down so boot searches cleanly for ground behind the Warden
+        if (w < 0.30f)
+        {
+            return Mathf.Lerp(-14f, 10f, Mathf.SmoothStep(0f, 1f, w / 0.30f));
+        }
+
+        return Mathf.Lerp(10f, 24f, Mathf.SmoothStep(0f, 1f, (w - 0.30f) / 0.70f));
     }
 
     private float ComputeBootGroundClearance(float pitchDegrees)

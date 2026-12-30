@@ -25,9 +25,11 @@ public class PlayerMotor : MonoBehaviour
     [SerializeField] private float shootMoveSpeed = 2.5f;
     [SerializeField] private float healMoveSpeed = 2.8f;
     [SerializeField] private float moveSpeed = 6f;
+    [SerializeField] private float lockedMoveSpeedMultiplier = 1.0f;
     [SerializeField] private float sprintSpeed = 9.5f;
     [SerializeField] private float sprintStaminaCostPerSecond = 18f;
     [SerializeField] private float rotationSpeed = 12f;
+    [SerializeField] private float lockOnFacingSpeed = 16f;
 
     [Header("Jump & Gravity")]
     [SerializeField] private float jumpHeight = 1.5f;
@@ -45,6 +47,8 @@ public class PlayerMotor : MonoBehaviour
     private CharacterController _controller;
     private ReadInput _input;
     private PlayerStateMachine _stateMachine;
+    private PlayerLockOn _lockOn;
+    private PlayerCombat _combat;
 
     private readonly PlayerLocomotionMotor _locomotionMotor = new PlayerLocomotionMotor();
     private readonly PlayerRollController _rollController = new PlayerRollController();
@@ -54,6 +58,10 @@ public class PlayerMotor : MonoBehaviour
     public bool IsInRollRecovery { get { return _rollController.IsInRollRecovery; } }
     public float RollLeapProgress { get { return _rollController.RollLeapProgress; } }
     public float RollRecoveryProgress { get { return _rollController.RollRecoveryProgress; } }
+    public Vector3 ActiveRollDirection { get { return _rollController.ActiveRollDirection; } }
+    public float LocalRollDirX { get { return _rollController.LocalRollDirX; } }
+    public float LocalRollDirZ { get { return _rollController.LocalRollDirZ; } }
+    public bool IsLockedOnRoll { get { return _rollController.IsLockedOnRoll; } }
     public float MoveSpeed { get { return moveSpeed; } }
     public float SprintSpeed { get { return sprintSpeed; } }
 
@@ -67,6 +75,8 @@ public class PlayerMotor : MonoBehaviour
         _controller = GetComponent<CharacterController>();
         _input = GetComponent<ReadInput>();
         _stateMachine = GetComponent<PlayerStateMachine>();
+        _lockOn = GetComponent<PlayerLockOn>();
+        _combat = GetComponent<PlayerCombat>();
 
         if (cameraTransform == null && Camera.main != null)
         {
@@ -134,10 +144,14 @@ public class PlayerMotor : MonoBehaviour
             return;
         }
 
+        Vector3 lockDirection;
+        bool hasLockTarget = TryGetLockOnDirection(out lockDirection);
+
         if (_stateMachine.IsHealing == true)
         {
             _locomotionMotor.StepHealingMovement(
-                transform, cameraTransform, _controller, _input.MoveInput, healMoveSpeed, rotationSpeed, dt
+                transform, cameraTransform, _controller, _input.MoveInput,
+                healMoveSpeed, rotationSpeed, hasLockTarget, lockDirection, lockOnFacingSpeed, dt
             );
             return;
         }
@@ -146,11 +160,17 @@ public class PlayerMotor : MonoBehaviour
         {
             _locomotionMotor.StepGroundMovement(
                 transform, cameraTransform, _controller, _input, _stateMachine, _resources,
-                moveSpeed, sprintSpeed, sprintStaminaCostPerSecond, rotationSpeed, dt
+                moveSpeed, lockedMoveSpeedMultiplier, sprintSpeed, sprintStaminaCostPerSecond,
+                rotationSpeed, hasLockTarget, lockDirection, lockOnFacingSpeed, dt
             );
         }
         else if (_stateMachine.CurrentState == PlayerState.Attacking)
         {
+            if (hasLockTarget == true && ShouldTrackLockDuringAttack() == true)
+            {
+                _locomotionMotor.FaceDirection(transform, lockDirection, lockOnFacingSpeed, dt);
+            }
+
             _locomotionMotor.StepAttackAirborneGravity(_controller, dt);
         }
     }
@@ -241,8 +261,26 @@ public class PlayerMotor : MonoBehaviour
     private void StartRollFromCurrentInput()
     {
         Vector3 moveDir = _locomotionMotor.GetCameraRelativeMoveDir(cameraTransform, _input.MoveInput);
-        Vector3 rollDirection = _rollController.ResolveRollDirection(moveDir, transform.forward);
-        transform.rotation = Quaternion.LookRotation(rollDirection);
+        Vector3 lockDirection;
+        bool hasLockTarget = TryGetLockOnDirection(out lockDirection);
+
+        Vector3 rollDirection;
+        float localRollX;
+        float localRollZ;
+
+        if (hasLockTarget == true)
+        {
+            // Keep player squared up toward locked target; neutral Shift tap performs a backflip
+            transform.rotation = Quaternion.LookRotation(lockDirection);
+            rollDirection = _rollController.ResolveLockedRollDirection(moveDir, lockDirection, out localRollX, out localRollZ);
+        }
+        else
+        {
+            rollDirection = _rollController.ResolveRollDirection(moveDir, transform.forward);
+            transform.rotation = Quaternion.LookRotation(rollDirection);
+            localRollX = 0f;
+            localRollZ = 1f;
+        }
 
         PlayerRollConfig config = new PlayerRollConfig(
             rollSpeed, rollDuration, iFrameDuration, rollStaminaCost,
@@ -250,7 +288,40 @@ public class PlayerMotor : MonoBehaviour
         );
 
         StartCoroutine(_rollController.RunRollRoutine(
-            this, rollDirection, _stateMachine, _resources, _controller, visualModel, config
+            this, rollDirection, hasLockTarget, localRollX, localRollZ,
+            _stateMachine, _resources, _controller, visualModel, config
         ));
+    }
+
+    private bool TryGetLockOnDirection(out Vector3 flatDirection)
+    {
+        if (_lockOn == null)
+        {
+            _lockOn = GetComponent<PlayerLockOn>();
+        }
+
+        if (_lockOn == null)
+        {
+            flatDirection = Vector3.zero;
+            return false;
+        }
+
+        return _lockOn.TryGetHorizontalDirectionToTarget(transform.position, out flatDirection);
+    }
+
+    private bool ShouldTrackLockDuringAttack()
+    {
+        if (_combat == null)
+        {
+            return false;
+        }
+
+        PlayerMeleePhase phase = _combat.ActiveMeleePhase;
+        if (phase == PlayerMeleePhase.Windup || phase == PlayerMeleePhase.Charging)
+        {
+            return true;
+        }
+
+        return false;
     }
 }

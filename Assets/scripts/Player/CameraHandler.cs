@@ -13,6 +13,16 @@ public class CameraHandler : MonoBehaviour
     [SerializeField] private float aimDistance = 3f;
     [SerializeField] private float aimLerpSpeed = 10f;
 
+    [Header("Lock-On")]
+    [SerializeField] private Vector3 lockOffset = new Vector3(0f, 1.25f, 0f);
+    [SerializeField] private float lockDistance = 5.6f;
+    [SerializeField] private float lockYawFollowSpeed = 10.5f;
+    [SerializeField] private float lockPitchFollowSpeed = 7.5f;
+    [SerializeField] private float lockNearPitch = 15f;
+    [SerializeField] private float lockFarPitch = 8f;
+    [SerializeField] private float lockNearRange = 4f;
+    [SerializeField] private float lockFarRange = 18f;
+
     [Header("Wall Collision")]
     [SerializeField] private LayerMask cameraCollisionLayers = ~0;
     [SerializeField] private float cameraCollisionRadius = 0.35f;
@@ -27,6 +37,8 @@ public class CameraHandler : MonoBehaviour
 
     private ReadInput _input;
     private PlayerStateMachine _stateMachine;
+    private PlayerLockOn _lockOn;
+    private readonly CameraLockOnHelper _lockOnHelper = new CameraLockOnHelper();
 
     private Vector3 _currentOffset;
     private float _currentDistance;
@@ -50,6 +62,11 @@ public class CameraHandler : MonoBehaviour
     public float DefaultDistance
     {
         get { return distance; }
+    }
+
+    public bool IsCutsceneOverride
+    {
+        get { return _isCutsceneOverride; }
     }
 
     private void Awake()
@@ -110,6 +127,7 @@ public class CameraHandler : MonoBehaviour
         {
             _input = target.GetComponent<ReadInput>();
             _stateMachine = target.GetComponent<PlayerStateMachine>();
+            _lockOn = target.GetComponent<PlayerLockOn>();
         }
 
         GameSettingsService.ApplyAllSavedSettings(this);
@@ -127,12 +145,25 @@ public class CameraHandler : MonoBehaviour
             return;
         }
 
-        if (IsPlayerDead() == false && _isCursorUnlocked == false)
+        if (_lockOn == null)
         {
-            UpdateCameraAngles();
+            _lockOn = target.GetComponent<PlayerLockOn>();
         }
 
-        UpdateAimZoom();
+        bool isLockCameraActive = IsLockCameraActive();
+        if (IsPlayerDead() == false && _isCursorUnlocked == false)
+        {
+            if (isLockCameraActive == true)
+            {
+                UpdateLockedCameraAngles();
+            }
+            else
+            {
+                UpdateCameraAngles();
+            }
+        }
+
+        UpdateAimZoom(isLockCameraActive);
         UpdateCameraPosition();
     }
 
@@ -226,6 +257,22 @@ public class CameraHandler : MonoBehaviour
         return _stateMachine.IsShooting;
     }
 
+    private bool IsLockCameraActive()
+    {
+        if (_lockOn == null || _lockOn.IsLockedOn == false)
+        {
+            return false;
+        }
+
+        // Manual fine-aim override while holding R so player can snipe the exposed Core
+        if (IsAiming() == true)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
     private void UpdateCameraAngles()
     {
         _yaw += _input.LookInput.x * sensitivity;
@@ -233,7 +280,16 @@ public class CameraHandler : MonoBehaviour
         _pitch = Mathf.Clamp(_pitch, MinPitch, MaxPitch);
     }
 
-    private void UpdateAimZoom()
+    private void UpdateLockedCameraAngles()
+    {
+        CameraLockOnConfig config = new CameraLockOnConfig(
+            lockYawFollowSpeed, lockPitchFollowSpeed, lockNearPitch, lockFarPitch,
+            lockNearRange, lockFarRange, MinPitch, MaxPitch
+        );
+        _lockOnHelper.StepLockedAngles(target, _currentOffset, _lockOn, config, Time.deltaTime, ref _yaw, ref _pitch);
+    }
+
+    private void UpdateAimZoom(bool isLockCameraActive)
     {
         Vector3 desiredOffset;
         float desiredDistance;
@@ -242,6 +298,11 @@ public class CameraHandler : MonoBehaviour
         {
             desiredOffset = aimOffset;
             desiredDistance = aimDistance;
+        }
+        else if (isLockCameraActive == true)
+        {
+            desiredOffset = lockOffset;
+            desiredDistance = lockDistance;
         }
         else
         {

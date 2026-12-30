@@ -110,14 +110,19 @@ public class PlayerLocomotionMotor
         PlayerStateMachine stateMachine,
         Resources resources,
         float moveSpeed,
+        float lockedMoveSpeedMultiplier,
         float sprintSpeed,
         float sprintStaminaCostPerSecond,
         float rotationSpeed,
+        bool hasLockTarget,
+        Vector3 lockDirection,
+        float lockFacingSpeed,
         float dt)
     {
         Vector3 moveDirection = GetCameraRelativeMoveDir(cameraTransform, input.MoveInput);
         bool isMoving = moveDirection.sqrMagnitude > MovementThreshold;
         float activeSpeed = moveSpeed;
+        bool isSprinting = false;
 
         if (isMoving == true)
         {
@@ -127,17 +132,33 @@ public class PlayerLocomotionMotor
                 stateMachine.SetState(PlayerState.Sprinting);
                 resources.SpendStamina(sprintStaminaCostPerSecond * dt);
                 activeSpeed = sprintSpeed;
+                isSprinting = true;
             }
             else
             {
                 stateMachine.SetState(PlayerState.Moving);
+                if (hasLockTarget == true)
+                {
+                    activeSpeed = moveSpeed * Mathf.Clamp(lockedMoveSpeedMultiplier, 0.4f, 1.5f);
+                }
             }
 
-            RotateTowardsDirection(ownerTransform, moveDirection, rotationSpeed, dt);
+            if (hasLockTarget == true && isSprinting == false)
+            {
+                RotateTowardsDirection(ownerTransform, lockDirection, lockFacingSpeed, dt);
+            }
+            else
+            {
+                RotateTowardsDirection(ownerTransform, moveDirection, rotationSpeed, dt);
+            }
         }
         else
         {
             stateMachine.SetState(PlayerState.Idle);
+            if (hasLockTarget == true)
+            {
+                RotateTowardsDirection(ownerTransform, lockDirection, lockFacingSpeed, dt);
+            }
         }
 
         Vector3 finalVelocity = moveDirection * activeSpeed;
@@ -179,10 +200,17 @@ public class PlayerLocomotionMotor
         Vector2 moveInput,
         float healMoveSpeed,
         float rotationSpeed,
+        bool hasLockTarget,
+        Vector3 lockDirection,
+        float lockFacingSpeed,
         float dt)
     {
         Vector3 moveDirection = GetCameraRelativeMoveDir(cameraTransform, moveInput);
-        if (moveDirection.sqrMagnitude > MovementThreshold)
+        if (hasLockTarget == true)
+        {
+            RotateTowardsDirection(ownerTransform, lockDirection, lockFacingSpeed, dt);
+        }
+        else if (moveDirection.sqrMagnitude > MovementThreshold)
         {
             RotateTowardsDirection(ownerTransform, moveDirection, rotationSpeed, dt);
         }
@@ -190,6 +218,16 @@ public class PlayerLocomotionMotor
         Vector3 finalVelocity = moveDirection * healMoveSpeed;
         finalVelocity.y = _verticalVelocity;
         controller.Move(finalVelocity * dt);
+    }
+
+    public void FaceDirection(Transform ownerTransform, Vector3 direction, float turnSpeed, float dt)
+    {
+        if (ownerTransform == null || direction.sqrMagnitude <= MovementThreshold)
+        {
+            return;
+        }
+
+        RotateTowardsDirection(ownerTransform, direction, turnSpeed, dt);
     }
 
     public Vector3 GetCameraRelativeMoveDir(Transform cameraTransform, Vector2 moveInput)

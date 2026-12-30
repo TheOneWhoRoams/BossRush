@@ -42,6 +42,7 @@ public class ReadInput : MonoBehaviour
     public event Action OnShootPressed;
     public event Action OnShootReleased;
     public event Action OnDrinkPotionPressed;
+    public event Action OnLockOnPressed;
 
     private void Update()
     {
@@ -188,6 +189,21 @@ public class ReadInput : MonoBehaviour
         if (OnDrinkPotionPressed != null)
         {
             OnDrinkPotionPressed.Invoke();
+        }
+    }
+
+    private void OnLockOn(InputValue value)
+    {
+        if (value.isPressed == false)
+        {
+            return;
+        }
+
+        LogInput("Lock On");
+
+        if (OnLockOnPressed != null)
+        {
+            OnLockOnPressed.Invoke();
         }
     }
 

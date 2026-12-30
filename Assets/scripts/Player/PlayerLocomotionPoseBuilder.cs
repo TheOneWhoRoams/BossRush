@@ -19,6 +19,7 @@ public class PlayerLocomotionPoseBuilder
     private const float AxeInertialLagCycles = 0.45f / (Mathf.PI * 2f);
 
     private readonly PlayerLocomotionFootBuilder _footBuilder = new PlayerLocomotionFootBuilder();
+    private readonly PlayerDirectionalWalkPoseHelper _directionalHelper = new PlayerDirectionalWalkPoseHelper();
 
     public void AnimateLocomotionPose(
         float dt,
@@ -91,6 +92,8 @@ public class PlayerLocomotionPoseBuilder
         float turnWhipYaw = state.SmoothedTurnNorm * Mathf.Lerp(8f, 24f, clampedIntensity);
         float turnWhipRoll = -state.SmoothedTurnNorm * Mathf.Lerp(4f, 15f, clampedIntensity);
 
+        _directionalHelper.ApplyScarfDirectionalFlow(ref state, ref basePitch, ref swayYaw, ref turnWhipRoll);
+
         Quaternion targetRot = rig.ScarfRestRot * Quaternion.Euler(
             basePitch + stepRipple + windFlutter,
             swayYaw + turnWhipYaw,
@@ -135,7 +138,14 @@ public class PlayerLocomotionPoseBuilder
         float gaitRoll = Mathf.Sin(state.GaitCycles * TwoPi) * EvaluateTierValue(1.8f, 3.4f, 4.4f, ref state) * state.MoveWeight;
         torsoRoll = gaitRoll - (state.SmoothedTurnNorm * settings.TurnBankMaxAngle);
 
-        Vector3 targetPos = rig.TorsoRestPos + new Vector3(torsoShiftX, torsoDropY, 0.025f * state.SprintWeight);
+        float torsoOffsetZ = 0.025f * state.SprintWeight;
+        DirectionalWalkWeights dirWeights = _directionalHelper.ComputeWeights(ref state);
+        _directionalHelper.ApplyTorsoDirectionalModifiers(
+            ref state, ref dirWeights,
+            ref torsoLean, ref torsoYaw, ref torsoRoll, ref torsoShiftX, ref torsoDropY, ref torsoOffsetZ
+        );
+
+        Vector3 targetPos = rig.TorsoRestPos + new Vector3(torsoShiftX, torsoDropY, torsoOffsetZ);
         SetPivot(rig.TorsoPivot, targetPos, Quaternion.Euler(torsoLean, torsoYaw, torsoRoll), blend);
     }
 
@@ -165,6 +175,12 @@ public class PlayerLocomotionPoseBuilder
         float headYaw = (-torsoYaw * 0.45f) + (state.SmoothedTurnNorm * 12f);
         float headRoll = torsoRoll * 0.42f;
 
+        DirectionalWalkWeights dirWeights = _directionalHelper.ComputeWeights(ref state);
+        _directionalHelper.ApplyHeadDirectionalModifiers(
+            torsoYaw, torsoRoll, ref state, ref dirWeights,
+            ref headPitch, ref headYaw, ref headRoll, ref headOffsetX, ref headOffsetZ
+        );
+
         Vector3 targetPos = rig.HeadRestPos + new Vector3(headOffsetX, headOffsetY, headOffsetZ);
         SetPivot(rig.HeadPivot, targetPos, Quaternion.Euler(headPitch, headYaw, headRoll), blend);
     }
@@ -189,7 +205,7 @@ public class PlayerLocomotionPoseBuilder
             + (0.05f * forwardDrive * state.SprintWeight);
         float crouchDropY = -(settings.SprintCrouchDrop * 0.65f * state.SprintWeight);
 
-        Vector3 movePos = rig.LeftHandRestPos + new Vector3(
+        Vector3 moveOffset = new Vector3(
             sprintInwardX - (0.02f * state.MoveWeight),
             crouchDropY + liftY - 0.01f,
             (armDrive * swingAmp) + (0.04f * state.SprintWeight)
@@ -199,6 +215,10 @@ public class PlayerLocomotionPoseBuilder
             (14f * forwardDrive * state.RunWeight) + (16f * forwardDrive * state.SprintWeight),
             (8f * state.RunWeight) + (10f * state.SprintWeight)
         );
+
+        DirectionalWalkWeights dirWeights = _directionalHelper.ComputeWeights(ref state);
+        _directionalHelper.ApplyLeftHandDirectionalModifiers(ref state, ref dirWeights, ref moveOffset, ref moveEuler);
+        Vector3 movePos = rig.LeftHandRestPos + moveOffset;
 
         SetPivot(
             rig.LeftHandPivot,
@@ -244,6 +264,11 @@ public class PlayerLocomotionPoseBuilder
             -lagDrop * EvaluateTierValue(1.8f, 3.0f, 3.4f, ref state),
             (-lagCos * EvaluateTierValue(2.8f, 4.0f, 3.6f, ref state)) - (state.SmoothedTurnNorm * 6f),
             lagCos * EvaluateTierValue(2.0f, 3.0f, 3.8f, ref state)
+        );
+
+        DirectionalWalkWeights dirWeights = _directionalHelper.ComputeWeights(ref state);
+        _directionalHelper.ApplyRightHandAxeDirectionalModifiers(
+            rig.RightHandRestPos, ref state, ref dirWeights, ref movingPos, ref movingEuler
         );
 
         SetPivot(

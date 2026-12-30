@@ -244,6 +244,14 @@ public class BossBrain : MonoBehaviour
 
         _commandRunner = new BossBrainCommandRunner();
         _commandRunner.Initialize(this);
+
+        LockOnTarget lockTarget = GetComponent<LockOnTarget>();
+        if (lockTarget == null)
+        {
+            lockTarget = gameObject.AddComponent<LockOnTarget>();
+        }
+        lockTarget.ConfigureForBossTree(bossResources, treeVisuals);
+
         _isInitialized = true;
     }
 

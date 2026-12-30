@@ -8,6 +8,7 @@ public class CombatHudLayout
     private GameObject _gameplayHudRoot;
     private CombatHudBarRefs _bars;
     private CombatHudOverlayRefs _overlay;
+    private CombatHudLockOnIndicator _lockOnIndicator;
 
     private float _cachedPlayerHealthRatio = -1f;
     private float _cachedPlayerTrailRatio = -1f;
@@ -38,6 +39,7 @@ public class CombatHudLayout
     public RectTransform BossClusterRect { get { if (_bars == null) { return null; } return _bars.BossClusterRect; } }
     public RectTransform FlaskContainerRect { get { if (_bars == null) { return null; } return _bars.FlaskContainerRect; } }
     public GameObject ReticleRootObject { get { if (_bars == null) { return null; } return _bars.ReticleRootObject; } }
+    public GameObject LockOnIndicatorRootObject { get { if (_lockOnIndicator == null) { return null; } return _lockOnIndicator.RootObject; } }
     public GameObject OverlayRootObject { get { if (_overlay == null) { return null; } return _overlay.OverlayRootObject; } }
     public CanvasGroup OverlayCanvasGroup { get { if (_overlay == null) { return null; } return _overlay.OverlayCanvasGroup; } }
     public UnityEngine.UI.Button ResumeButton { get { if (_overlay == null) { return null; } return _overlay.ResumeButton; } }
@@ -67,6 +69,8 @@ public class CombatHudLayout
         ProceduralUiFactory.StretchFull(hudRootRect);
 
         _bars = CombatHudBarBuilder.BuildAll(_gameplayHudRoot.transform, ui, maxFlaskCount, showBossPoise);
+        _lockOnIndicator = new CombatHudLockOnIndicator();
+        _lockOnIndicator.Build(_gameplayHudRoot.transform, _canvasObject.GetComponent<RectTransform>(), ui);
         _overlay = CombatHudOverlayBuilder.BuildOutcomeOverlay(_canvasObject.transform, ui);
 
         SetReticleVisible(false);
@@ -268,6 +272,14 @@ public class CombatHudLayout
         }
 
         _hasChargeColorCache = true;
+    }
+
+    public void UpdateLockOnIndicator(float unscaledDt, Camera worldCamera, PlayerLockOn playerLockOn, bool isSuppressed)
+    {
+        if (_lockOnIndicator != null)
+        {
+            _lockOnIndicator.UpdateIndicator(unscaledDt, worldCamera, playerLockOn, isSuppressed);
+        }
     }
 
     public void SetOverlayVisible(bool visible)
