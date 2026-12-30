@@ -264,6 +264,62 @@ public static class UiSkinService
         return true;
     }
 
+    public static Sprite GetLifeFlaskCavitySprite()
+    {
+        UiSkinBank bank = GetBank();
+        if (bank != null) { return bank.LifeFlaskCavitySprite; }
+        return null;
+    }
+
+    public static Sprite GetLifeFlaskFillSprite()
+    {
+        UiSkinBank bank = GetBank();
+        if (bank != null) { return bank.LifeFlaskFillSprite; }
+        return null;
+    }
+
+    public static Sprite GetLifeFlaskGlassSprite()
+    {
+        UiSkinBank bank = GetBank();
+        if (bank != null) { return bank.LifeFlaskGlassSprite; }
+        return null;
+    }
+
+    public static HudGlassTubeSkin GetStaminaTubeSkin()
+    {
+        UiSkinBank bank = GetBank();
+        if (bank != null) { return bank.StaminaTubeSkin; }
+        return null;
+    }
+
+    public static Sprite GetPlayerAxeDividerSprite()
+    {
+        UiSkinBank bank = GetBank();
+        if (bank != null) { return bank.PlayerAxeDividerSprite; }
+        return null;
+    }
+
+    public static Sprite GetFlaskFullSprite()
+    {
+        UiSkinBank bank = GetBank();
+        if (bank != null) { return bank.FlaskFullSprite; }
+        return null;
+    }
+
+    public static Sprite GetFlaskEmptySprite()
+    {
+        UiSkinBank bank = GetBank();
+        if (bank != null) { return bank.FlaskEmptySprite; }
+        return null;
+    }
+
+    public static BossHealthBarSkin GetBossHealthBarSkin()
+    {
+        UiSkinBank bank = GetBank();
+        if (bank != null) { return bank.CorruptedTreeBossBar; }
+        return null;
+    }
+
     public static bool ApplyBarkBarFrame(UnityEngine.UI.Image targetImage)
     {
         UiSkinBank bank = GetBank();

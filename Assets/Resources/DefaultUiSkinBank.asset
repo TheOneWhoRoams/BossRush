@@ -23,6 +23,28 @@ MonoBehaviour:
   barkPrimaryPressed: {fileID: 21300000, guid: 63d2ed5271560234da79365d5af56255, type: 3}
   smokedBarkPanelFrame: {fileID: 21300000, guid: 1b4d7c9716ad33b44b2bf17f2a6e1c22, type: 3}
   barkBarFrame: {fileID: 21300000, guid: 6b09985b3e018504994686a24e0f4440, type: 3}
+  lifeFlaskCavitySprite: {fileID: 21300000, guid: a650514f526ea9443a48a25d22c291d3, type: 3}
+  lifeFlaskFillSprite: {fileID: 21300000, guid: 288338898ebad024a8334e3edb09a68b, type: 3}
+  lifeFlaskGlassSprite: {fileID: 21300000, guid: 5e4f731d3d174c44c9b39d1a4843cc89, type: 3}
+  staminaTubeSkin:
+    cavitySprite: {fileID: 21300000, guid: 46712f283008e214f892f75b0aa339e5, type: 3}
+    fillSprite: {fileID: 21300000, guid: 9ab02cc6a67b56441bfef259b3b94b1e, type: 3}
+    glassSprite: {fileID: 21300000, guid: 07ef19b679877de4ea37c00894c3ef5d, type: 3}
+    fillMinNormalized: 0.025
+    fillMaxNormalized: 0.974
+  playerAxeDividerSprite: {fileID: 21300000, guid: 80e77b9c35f71604b9511da89c8e8bb3, type: 3}
+  flaskFullSprite: {fileID: 21300000, guid: 5da363f0a0e486d45a77ec1fa05b6abe, type: 3}
+  flaskEmptySprite: {fileID: 21300000, guid: 4b4b6724ed25b804b8a9567a3f883512, type: 3}
+  corruptedTreeBossBar:
+    bossId: CorruptedTree
+    cavitySprite: {fileID: 21300000, guid: 248e4a1c8a9da6b41a560af1bab2286e, type: 3}
+    fillSprite: {fileID: 21300000, guid: 8fcf5fc5e8ed6d948b87737a0f173a32, type: 3}
+    overlayPhase1Sprite: {fileID: 21300000, guid: 9eceae6600896bb4ca42a3ffde477f02, type: 3}
+    overlayPhase2Sprite: {fileID: 21300000, guid: e8be0023f1f22bc4683306018e792d81, type: 3}
+    fillMinNormalized: 0.047
+    fillMaxNormalized: 0.953
+    phase1FillColor: {r: 0.2, g: 0.88, b: 1, a: 1}
+    phase2FillColor: {r: 0.94, g: 0.12, b: 0.16, a: 1}
   warmBoneText: {r: 0.96, g: 0.93, b: 0.86, a: 1}
   mutedAshText: {r: 0.78, g: 0.72, b: 0.66, a: 1}
   crimsonAccent: {r: 0.86, g: 0.12, b: 0.15, a: 1}

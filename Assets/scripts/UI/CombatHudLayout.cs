@@ -107,14 +107,31 @@ public class CombatHudLayout
     public void SetPlayerHealthRatiosOnly(float fillRatio, float trailRatio)
     {
         if (_bars == null) { return; }
-        SetHorizontalBarRatio(_bars.PlayerHealthFillRect, fillRatio, ref _cachedPlayerHealthRatio);
-        SetHorizontalBarRatio(_bars.PlayerHealthTrailRect, trailRatio, ref _cachedPlayerTrailRatio);
+
+        if (_bars.PlayerUsesLifeFlask == true)
+        {
+            CombatHudBossBarBuilder.SetFilledRatio(_bars.PlayerHealthFillImage, fillRatio, _bars.PlayerFillMinNormalized, _bars.PlayerFillMaxNormalized, RatioEpsilon, ref _cachedPlayerHealthRatio);
+            CombatHudBossBarBuilder.SetFilledRatio(_bars.PlayerHealthTrailImage, trailRatio, _bars.PlayerFillMinNormalized, _bars.PlayerFillMaxNormalized, RatioEpsilon, ref _cachedPlayerTrailRatio);
+        }
+        else
+        {
+            SetHorizontalBarRatio(_bars.PlayerHealthFillRect, fillRatio, ref _cachedPlayerHealthRatio);
+            SetHorizontalBarRatio(_bars.PlayerHealthTrailRect, trailRatio, ref _cachedPlayerTrailRatio);
+        }
     }
 
     public void SetPlayerStamina(float fillRatio, bool isDepletedOrLow)
     {
         if (_bars == null) { return; }
-        SetHorizontalBarRatio(_bars.PlayerStaminaFillRect, fillRatio, ref _cachedPlayerStaminaRatio);
+
+        if (_bars.PlayerUsesStaminaTube == true)
+        {
+            CombatHudBossBarBuilder.SetFilledRatio(_bars.PlayerStaminaFillImage, fillRatio, _bars.PlayerStaminaFillMinNormalized, _bars.PlayerStaminaFillMaxNormalized, RatioEpsilon, ref _cachedPlayerStaminaRatio);
+        }
+        else
+        {
+            SetHorizontalBarRatio(_bars.PlayerStaminaFillRect, fillRatio, ref _cachedPlayerStaminaRatio);
+        }
 
         if (_bars.PlayerStaminaFillImage != null)
         {
@@ -181,24 +198,23 @@ public class CombatHudLayout
 
         _hasBossPhase2Cache = true;
         _cachedBossPhase2 = isPhase2;
-
-        if (_bars.EnragedBadgeObject != null && _bars.EnragedBadgeObject.activeSelf != isPhase2)
-        {
-            _bars.EnragedBadgeObject.SetActive(isPhase2);
-        }
-
-        if (_bars.BossHealthFillImage != null)
-        {
-            if (isPhase2 == true) { _bars.BossHealthFillImage.color = CombatHudTheme.BossHealthPhase2; }
-            else { _bars.BossHealthFillImage.color = CombatHudTheme.BossHealthPhase1; }
-        }
+        CombatHudBossBarBuilder.ApplyPhase2Visuals(_bars, isPhase2);
     }
 
     public void SetBossHealth(float fillRatio, float trailRatio)
     {
         if (_bars == null) { return; }
-        SetHorizontalBarRatio(_bars.BossHealthFillRect, fillRatio, ref _cachedBossHealthRatio);
-        SetHorizontalBarRatio(_bars.BossHealthTrailRect, trailRatio, ref _cachedBossTrailRatio);
+
+        if (_bars.BossUsesFilledOrganicBar == true)
+        {
+            CombatHudBossBarBuilder.SetFilledRatio(_bars.BossHealthFillImage, fillRatio, _bars.BossFillMinNormalized, _bars.BossFillMaxNormalized, RatioEpsilon, ref _cachedBossHealthRatio);
+            CombatHudBossBarBuilder.SetFilledRatio(_bars.BossHealthTrailImage, trailRatio, _bars.BossFillMinNormalized, _bars.BossFillMaxNormalized, RatioEpsilon, ref _cachedBossTrailRatio);
+        }
+        else
+        {
+            SetHorizontalBarRatio(_bars.BossHealthFillRect, fillRatio, ref _cachedBossHealthRatio);
+            SetHorizontalBarRatio(_bars.BossHealthTrailRect, trailRatio, ref _cachedBossTrailRatio);
+        }
     }
 
     public void SetBossPoise(float fillRatio)
@@ -281,6 +297,35 @@ public class CombatHudLayout
 
     private void ApplyFlaskPipColors(int index, bool isFull)
     {
+        if (_bars.FlaskIconImages != null && index < _bars.FlaskIconImages.Length && _bars.FlaskIconImages[index] != null)
+        {
+            Sprite targetSprite = null;
+            if (isFull == true)
+            {
+                targetSprite = UiSkinService.GetFlaskFullSprite();
+                _bars.FlaskIconImages[index].color = Color.white;
+            }
+            else
+            {
+                targetSprite = UiSkinService.GetFlaskEmptySprite();
+                if (targetSprite == null)
+                {
+                    targetSprite = UiSkinService.GetFlaskFullSprite();
+                    _bars.FlaskIconImages[index].color = new Color(0.35f, 0.35f, 0.38f, 0.70f);
+                }
+                else
+                {
+                    _bars.FlaskIconImages[index].color = Color.white;
+                }
+            }
+
+            if (targetSprite != null)
+            {
+                _bars.FlaskIconImages[index].sprite = targetSprite;
+            }
+            return;
+        }
+
         if (_bars.FlaskBodyImages[index] != null)
         {
             if (isFull == true) { _bars.FlaskBodyImages[index].color = CombatHudTheme.FlaskFullFill; }

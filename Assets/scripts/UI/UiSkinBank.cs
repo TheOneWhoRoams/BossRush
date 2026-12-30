@@ -1,5 +1,58 @@
 using UnityEngine;
 
+[System.Serializable]
+public class BossHealthBarSkin
+{
+    [SerializeField] private string bossId = "CorruptedTree";
+    [SerializeField] private Sprite cavitySprite;
+    [SerializeField] private Sprite fillSprite;
+    [SerializeField] private Sprite overlayPhase1Sprite;
+    [SerializeField] private Sprite overlayPhase2Sprite;
+    [SerializeField] private float fillMinNormalized = 0.047f;
+    [SerializeField] private float fillMaxNormalized = 0.953f;
+    [SerializeField] private Color phase1FillColor = new Color(0.20f, 0.88f, 1.00f, 1f);
+    [SerializeField] private Color phase2FillColor = new Color(0.94f, 0.12f, 0.16f, 1f);
+
+    public string BossId { get { return bossId; } }
+    public Sprite CavitySprite { get { return cavitySprite; } }
+    public Sprite FillSprite { get { return fillSprite; } }
+    public Sprite OverlayPhase1Sprite { get { return overlayPhase1Sprite; } }
+    public Sprite OverlayPhase2Sprite { get { return overlayPhase2Sprite; } }
+    public float FillMinNormalized { get { return fillMinNormalized; } }
+    public float FillMaxNormalized { get { return fillMaxNormalized; } }
+    public Color Phase1FillColor { get { return phase1FillColor; } }
+    public Color Phase2FillColor { get { return phase2FillColor; } }
+
+    public bool IsValid
+    {
+        get
+        {
+            return cavitySprite != null && fillSprite != null && overlayPhase1Sprite != null;
+        }
+    }
+}
+
+[System.Serializable]
+public class HudGlassTubeSkin
+{
+    [SerializeField] private Sprite cavitySprite;
+    [SerializeField] private Sprite fillSprite;
+    [SerializeField] private Sprite glassSprite;
+    [SerializeField] private float fillMinNormalized = 0.025f;
+    [SerializeField] private float fillMaxNormalized = 0.974f;
+
+    public Sprite CavitySprite { get { return cavitySprite; } }
+    public Sprite FillSprite { get { return fillSprite; } }
+    public Sprite GlassSprite { get { return glassSprite; } }
+    public float FillMinNormalized { get { return fillMinNormalized; } }
+    public float FillMaxNormalized { get { return fillMaxNormalized; } }
+
+    public bool IsValid
+    {
+        get { return cavitySprite != null && fillSprite != null && glassSprite != null; }
+    }
+}
+
 [CreateAssetMenu(fileName = "DefaultUiSkinBank", menuName = "BossRush/UI Skin Bank")]
 public class UiSkinBank : ScriptableObject
 {
@@ -21,6 +74,16 @@ public class UiSkinBank : ScriptableObject
     [Header("Panels & Bar Frames (9-Sliced)")]
     [SerializeField] private Sprite smokedBarkPanelFrame;
     [SerializeField] private Sprite barkBarFrame;
+
+    [Header("Combat HUD Flair")]
+    [SerializeField] private Sprite lifeFlaskCavitySprite;
+    [SerializeField] private Sprite lifeFlaskFillSprite;
+    [SerializeField] private Sprite lifeFlaskGlassSprite;
+    [SerializeField] private HudGlassTubeSkin staminaTubeSkin = new HudGlassTubeSkin();
+    [SerializeField] private Sprite playerAxeDividerSprite;
+    [SerializeField] private Sprite flaskFullSprite;
+    [SerializeField] private Sprite flaskEmptySprite;
+    [SerializeField] private BossHealthBarSkin corruptedTreeBossBar = new BossHealthBarSkin();
 
     [Header("Palette & Opacity Controls")]
     [SerializeField] private Color warmBoneText = new Color(0.96f, 0.93f, 0.86f, 1f);
@@ -46,6 +109,15 @@ public class UiSkinBank : ScriptableObject
 
     public Sprite SmokedBarkPanelFrame { get { return smokedBarkPanelFrame; } }
     public Sprite BarkBarFrame { get { return barkBarFrame; } }
+
+    public Sprite LifeFlaskCavitySprite { get { return lifeFlaskCavitySprite; } }
+    public Sprite LifeFlaskFillSprite { get { return lifeFlaskFillSprite; } }
+    public Sprite LifeFlaskGlassSprite { get { return lifeFlaskGlassSprite; } }
+    public HudGlassTubeSkin StaminaTubeSkin { get { return staminaTubeSkin; } }
+    public Sprite PlayerAxeDividerSprite { get { return playerAxeDividerSprite; } }
+    public Sprite FlaskFullSprite { get { return flaskFullSprite; } }
+    public Sprite FlaskEmptySprite { get { return flaskEmptySprite; } }
+    public BossHealthBarSkin CorruptedTreeBossBar { get { return corruptedTreeBossBar; } }
 
     public Color WarmBoneText { get { return warmBoneText; } }
     public Color MutedAshText { get { return mutedAshText; } }

@@ -10,26 +10,43 @@ public static class CombatHudTheme
     public const float TopMarginY = 30f;
     public const float BottomMarginY = 34f;
 
-    // Top-left player cluster dimensions
+    // Top-left player cluster dimensions (Life Flask orb + narrow nozzle, Stamina offset flush under nozzle)
     public const float PlayerHealthWidth = 376f;
     public const float PlayerHealthHeight = 24f;
-    public const float PlayerStaminaWidth = 312f;
+    public const float PlayerLifeFlaskHeight = 56f;
+    public const float PlayerLifeFlaskNozzleTopOffset = 6f;
+    public const float PlayerLifeFlaskNozzleHeight = 20f;
+    public const float PlayerLifeFlaskFillMin = 0.016f;
+    public const float PlayerLifeFlaskFillMax = 0.974f;
+    public const float PlayerStaminaOffsetX = 60f;
+    public const float PlayerStaminaOffsetY = 32f;
+    public const float PlayerStaminaWidth = 316f;
     public const float PlayerStaminaHeight = 14f;
+    public const float PlayerStaminaTubeHeight = 18f;
     public const float PlayerBarGap = 8f;
     public const float BarBorderThickness = 2f;
 
-    // Flask pip cluster directly under Stamina
-    public const float FlaskTopGap = 10f;
-    public const float FlaskPanelHeight = 40f;
-    public const float FlaskPipWidth = 18f;
-    public const float FlaskPipHeight = 24f;
-    public const float FlaskPipSpacing = 6f;
+    // Battleaxe framing HUD: slim wooden haft separates Stamina/Orb & Flasks, regular double blades sit cleanly on the right
+    public const float AxeDividerOffsetX = -4f;
+    public const float AxeDividerOffsetY = 4f;
+    public const float AxeDividerWidth = 512f;
+    public const float AxeDividerHeight = 136f;
+
+    // Tilted round potion flask cluster directly under the Axe wooden shaft
+    public const float FlaskTopGap = 24f;
+    public const float FlaskPanelHeight = 44f;
+    public const float FlaskPipWidth = 32f;
+    public const float FlaskPipHeight = 38f;
+    public const float FlaskPipSpacing = 16f;
+    public const float FlaskTiltDegrees = -14f;
 
     // Bottom-center Boss bar (exact 3/4 of 1920px reference width)
     public const float BossBarWidth = 1440f;
     public const float BossHealthHeight = 24f;
+    public const float BossOrganicBarHeight = 88f;
+    public const float BossPoiseWidth = 1260f;
     public const float BossPoiseHeight = 5f;
-    public const float BossNameGap = 7f;
+    public const float BossNameGap = -8f;
 
     // Center ranged reticle & charge bar
     public const float ReticleTickLength = 10f;
@@ -63,8 +80,8 @@ public static class CombatHudTheme
     public static readonly Color FlaskCorkFull = new Color(0.90f, 0.72f, 0.30f, 1f);
     public static readonly Color FlaskCorkEmpty = new Color(0.28f, 0.22f, 0.19f, 0.76f);
 
-    public static readonly Color BossHealthPhase1 = new Color(0.74f, 0.13f, 0.15f, 1f);
-    public static readonly Color BossHealthPhase2 = new Color(0.94f, 0.10f, 0.14f, 1f);
+    public static readonly Color BossHealthPhase1 = new Color(0.20f, 0.88f, 1.00f, 1f);
+    public static readonly Color BossHealthPhase2 = new Color(0.94f, 0.12f, 0.16f, 1f);
     public static readonly Color BossPoiseFill = new Color(0.86f, 0.74f, 0.48f, 0.94f);
     public static readonly Color BossNameText = new Color(0.97f, 0.93f, 0.84f, 1f);
 
