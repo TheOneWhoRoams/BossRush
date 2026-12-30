@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 public class TutorialGauntletController : MonoBehaviour
 {
-    private const int TotalSteps = 8;
+    private const int TotalSteps = 9;
 
     private static readonly Color CyanAccent = new Color(0.32f, 0.84f, 0.98f, 1f);
     private static readonly Color GoldAccent = new Color(0.98f, 0.78f, 0.28f, 1f);
@@ -17,6 +17,7 @@ public class TutorialGauntletController : MonoBehaviour
     private PlayerMotor _playerMotor;
     private PlayerCombat _playerCombat;
     private PlayerHealing _playerHealing;
+    private PlayerLockOn _playerLockOn;
     private Resources _playerResources;
     private CameraHandler _cameraHandler;
     private CombatAudioController _audioController;
@@ -55,6 +56,7 @@ public class TutorialGauntletController : MonoBehaviour
             _playerTransform,
             _playerStateMachine,
             _playerCombat,
+            _playerLockOn,
             KeepPlayerHealthyForPractice,
             TotalSteps,
             CyanAccent,
@@ -121,6 +123,7 @@ public class TutorialGauntletController : MonoBehaviour
         yield return StartCoroutine(RunHealStep());
         yield return StartCoroutine(_combatSteps.RunJumpOverWaveStep());
         yield return StartCoroutine(_combatSteps.RunRollThroughHighWaveStep());
+        yield return StartCoroutine(_combatSteps.RunLockOnStep());
         yield return StartCoroutine(_combatSteps.RunCombatCrystalStep());
         yield return StartCoroutine(_combatSteps.RunSprintToFinishStep());
 
@@ -287,6 +290,14 @@ public class TutorialGauntletController : MonoBehaviour
         {
             _playerHealing.enabled = enabled;
         }
+        if (_playerLockOn != null)
+        {
+            if (enabled == false)
+            {
+                _playerLockOn.ClearLockOn(false);
+            }
+            _playerLockOn.enabled = enabled;
+        }
         if (enabled == false && _playerStateMachine != null)
         {
             _playerStateMachine.SetState(PlayerState.Idle);
@@ -303,6 +314,7 @@ public class TutorialGauntletController : MonoBehaviour
             _playerMotor = _playerStateMachine.GetComponent<PlayerMotor>();
             _playerCombat = _playerStateMachine.GetComponent<PlayerCombat>();
             _playerHealing = _playerStateMachine.GetComponent<PlayerHealing>();
+            _playerLockOn = _playerStateMachine.GetComponent<PlayerLockOn>();
             _playerResources = _playerStateMachine.GetComponent<Resources>();
         }
 

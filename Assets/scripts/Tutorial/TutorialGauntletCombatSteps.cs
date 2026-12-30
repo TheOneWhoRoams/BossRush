@@ -10,6 +10,7 @@ public class TutorialGauntletCombatSteps
     private readonly Transform _playerTransform;
     private readonly PlayerStateMachine _playerStateMachine;
     private readonly PlayerCombat _playerCombat;
+    private readonly PlayerLockOn _playerLockOn;
     private readonly Action _keepPlayerHealthyAction;
     private readonly int _totalSteps;
 
@@ -19,6 +20,8 @@ public class TutorialGauntletCombatSteps
     private readonly Color _emeraldAccent;
 
     private TutorialTargetCrystal _activeCrystal;
+    private Vector3 _crystalFrontDir;
+    private Vector3 _crystalMeleePos;
     private bool _crystalLightHit;
     private bool _crystalChargedHeavyHit;
     private bool _crystalRangedHit;
@@ -30,6 +33,7 @@ public class TutorialGauntletCombatSteps
         Transform playerTransform,
         PlayerStateMachine playerStateMachine,
         PlayerCombat playerCombat,
+        PlayerLockOn playerLockOn,
         Action keepPlayerHealthyAction,
         int totalSteps,
         Color cyanAccent,
@@ -43,6 +47,7 @@ public class TutorialGauntletCombatSteps
         _playerTransform = playerTransform;
         _playerStateMachine = playerStateMachine;
         _playerCombat = playerCombat;
+        _playerLockOn = playerLockOn;
         _keepPlayerHealthyAction = keepPlayerHealthyAction;
         _totalSteps = totalSteps;
         _cyanAccent = cyanAccent;
@@ -115,24 +120,84 @@ public class TutorialGauntletCombatSteps
         }
     }
 
+    public IEnumerator RunLockOnStep()
+    {
+        KeepPlayerHealthy();
+        EnsurePracticeCrystalSpawned();
+
+        _ui.SetStep(
+            7,
+            _totalSteps,
+            "Target Lock-On",
+            "A practice crystal has appeared! Press Q or the Middle Mouse Button to lock your camera onto it.",
+            _cyanAccent
+        );
+
+        if (_playerLockOn == null)
+        {
+            yield return _coroutineHost.StartCoroutine(TutorialGauntletHazards.WaitSeconds(1.5f));
+            yield break;
+        }
+
+        while (_playerLockOn.IsLockedOn == false)
+        {
+            KeepPlayerHealthy();
+            yield return null;
+        }
+
+        _hazards.PlayCue(CombatAudioCueId.PlayerRangedChargeReady);
+        _ui.SetStep(
+            7,
+            _totalSteps,
+            "Target Lock-On — Strafe and Dodge",
+            "Locked on! Move with A, D, or S to strafe around the crystal, or tap Shift to backflip. Press Q or Middle Mouse anytime to unlock.",
+            _goldAccent
+        );
+
+        float lockedMoveTime = 0f;
+        bool didLockedDodge = false;
+        while (lockedMoveTime < 0.65f && didLockedDodge == false)
+        {
+            KeepPlayerHealthy();
+
+            if (_playerLockOn.IsLockedOn == true)
+            {
+                _ui.ClearFeedback();
+                if (_playerStateMachine != null)
+                {
+                    if (_playerStateMachine.CurrentState == PlayerState.Rolling)
+                    {
+                        didLockedDodge = true;
+                    }
+                    else if (_playerStateMachine.CurrentState == PlayerState.Moving)
+                    {
+                        lockedMoveTime = lockedMoveTime + Time.deltaTime;
+                    }
+                }
+            }
+            else
+            {
+                _ui.SetFeedback("Press Q or the Middle Mouse Button to lock back onto the crystal.", _cyanAccent);
+            }
+
+            yield return null;
+        }
+
+        _hazards.PlayCue(CombatAudioCueId.PlayerRangedChargeReady);
+        _ui.SetFeedback("Great! Lock-on keeps your character facing and dodging around your target.", _emeraldAccent);
+        yield return _coroutineHost.StartCoroutine(TutorialGauntletHazards.WaitSeconds(1.05f));
+    }
+
     public IEnumerator RunCombatCrystalStep()
     {
         KeepPlayerHealthy();
+        EnsurePracticeCrystalSpawned();
         _crystalLightHit = false;
         _crystalChargedHeavyHit = false;
         _crystalRangedHit = false;
 
-        Vector3 frontDir = _hazards.GetFlatDirectionFromPlayerToOpenSpace();
-        Vector3 meleePos = _hazards.ClampToArena(_playerTransform.position + (frontDir * 5.2f));
-        meleePos.y = _hazards.FloorY + 1.35f;
-
-        GameObject crystalObj = new GameObject("TutorialPracticeCrystal");
-        _activeCrystal = crystalObj.AddComponent<TutorialTargetCrystal>();
-        _activeCrystal.Initialize(_playerCombat, _playerTransform, meleePos, _cyanAccent);
-        _activeCrystal.OnCrystalHit += HandleCrystalHit;
-
         _ui.SetStep(
-            7,
+            8,
             _totalSteps,
             "Combat — Light, Charged Heavy, and Ranged",
             "Step up to the glowing crystal and strike it with a Light Attack (Left Click).",
@@ -146,13 +211,13 @@ public class TutorialGauntletCombatSteps
 
         _hazards.PlayCue(CombatAudioCueId.PlayerMeleeHit);
         _ui.SetStep(
-            7,
+            8,
             _totalSteps,
             "Combat — Charged Heavy Slam",
             "Now hold Right Click until your axe glows gold, then release to land a Charged Heavy slam on the crystal!",
             _goldAccent
         );
-        _activeCrystal.SetTargetPosition(meleePos, _goldAccent);
+        _activeCrystal.SetTargetPosition(_crystalMeleePos, _goldAccent);
 
         while (_crystalChargedHeavyHit == false)
         {
@@ -163,7 +228,7 @@ public class TutorialGauntletCombatSteps
         _ui.SetFeedback("Massive hit! Charged Heavy attacks break boss poise.", _goldAccent);
         yield return _coroutineHost.StartCoroutine(TutorialGauntletHazards.WaitSeconds(0.95f));
 
-        Vector3 rangedPos = _hazards.ClampToArena(_playerTransform.position + (frontDir * 12.5f));
+        Vector3 rangedPos = _hazards.ClampToArena(_playerTransform.position + (_crystalFrontDir * 12.5f));
         if (_hazards.GetHorizontalDistance(_playerTransform.position, rangedPos) < 8.5f)
         {
             rangedPos = _hazards.ClampToArena(_hazards.ArenaCenter + (Vector3.back * 6f));
@@ -172,10 +237,10 @@ public class TutorialGauntletCombatSteps
         _activeCrystal.SetTargetPosition(rangedPos, new Color(0.56f, 0.88f, 1.0f, 1f));
 
         _ui.SetStep(
-            7,
+            8,
             _totalSteps,
             "Combat — Ranged Shot",
-            "The crystal floated out of reach! Hold R to charge a Ranged Shot, aim at the crystal, and release to shatter it.",
+            "The crystal floated out of reach! Hold R to aim manually at the crystal while charging, then release to shatter it.",
             _cyanAccent
         );
 
@@ -206,7 +271,7 @@ public class TutorialGauntletCombatSteps
         _hazards.SpawnBeaconMarker(exitPos, 2.0f, 4.5f, _goldAccent, false);
 
         _ui.SetStep(
-            8,
+            9,
             _totalSteps,
             "Sprint to the Finish!",
             "Hold Shift while moving to Sprint! Race into the golden exit pillar to complete the tutorial and return to the Main Menu.",
@@ -244,6 +309,23 @@ public class TutorialGauntletCombatSteps
             UnityEngine.Object.Destroy(_activeCrystal.gameObject);
             _activeCrystal = null;
         }
+    }
+
+    private void EnsurePracticeCrystalSpawned()
+    {
+        if (_activeCrystal != null)
+        {
+            return;
+        }
+
+        _crystalFrontDir = _hazards.GetFlatDirectionFromPlayerToOpenSpace();
+        _crystalMeleePos = _hazards.ClampToArena(_playerTransform.position + (_crystalFrontDir * 5.2f));
+        _crystalMeleePos.y = _hazards.FloorY + 1.35f;
+
+        GameObject crystalObj = new GameObject("TutorialPracticeCrystal");
+        _activeCrystal = crystalObj.AddComponent<TutorialTargetCrystal>();
+        _activeCrystal.Initialize(_playerCombat, _playerTransform, _crystalMeleePos, _cyanAccent);
+        _activeCrystal.OnCrystalHit += HandleCrystalHit;
     }
 
     private void KeepPlayerHealthy()
