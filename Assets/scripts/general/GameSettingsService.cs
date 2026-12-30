@@ -13,6 +13,7 @@ public static class GameSettingsService
     public const float DefaultMouseSensitivity = 0.15f;
     public const int DefaultDisplayModeIndex = 0;
     public const bool DefaultVSyncEnabled = true;
+    public const bool DefaultCreateStartsWithDefaultMoveset = true;
 
     private const string KeyMasterVolume = "BossRush_MasterVolume";
     private const string KeySfxVolume = "BossRush_SfxVolume";
@@ -20,6 +21,7 @@ public static class GameSettingsService
     private const string KeyAmbienceVolume = "BossRush_AmbienceVolume";
     private const string KeyMouseSensitivity = "BossRush_MouseSensitivity";
     private const string KeyVSync = "BossRush_VSync";
+    private const string KeyCreateStartsWithDefault = "BossRush_CreateStartsWithDefault";
     private const string KeyDisplayMode = "BossRush_DisplayMode";
     private const string KeyResolutionWidth = "BossRush_ResWidth";
     private const string KeyResolutionHeight = "BossRush_ResHeight";
@@ -142,6 +144,28 @@ public static class GameSettingsService
         PlayerPrefs.SetInt(KeyVSync, flag);
         PlayerPrefs.Save();
         QualitySettings.vSyncCount = flag;
+    }
+
+    public static bool GetCreateStartsWithDefaultMoveset()
+    {
+        int defaultFlag = 0;
+        if (DefaultCreateStartsWithDefaultMoveset == true)
+        {
+            defaultFlag = 1;
+        }
+        int saved = PlayerPrefs.GetInt(KeyCreateStartsWithDefault, defaultFlag);
+        return saved != 0;
+    }
+
+    public static void SetCreateStartsWithDefaultMoveset(bool enabled)
+    {
+        int flag = 0;
+        if (enabled == true)
+        {
+            flag = 1;
+        }
+        PlayerPrefs.SetInt(KeyCreateStartsWithDefault, flag);
+        PlayerPrefs.Save();
     }
 
     public static int GetDisplayModeIndex()
@@ -312,6 +336,7 @@ public static class GameSettingsService
         SetAmbienceVolume(DefaultAmbienceVolume);
         SetMouseSensitivity(DefaultMouseSensitivity, activeCamera);
         SetVSyncEnabled(DefaultVSyncEnabled);
+        SetCreateStartsWithDefaultMoveset(DefaultCreateStartsWithDefaultMoveset);
 
         PlayerPrefs.DeleteKey(KeyHasCustomDisplay);
         PlayerPrefs.DeleteKey(KeyResolutionWidth);

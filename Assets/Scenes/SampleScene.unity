@@ -168690,6 +168690,8 @@ MonoBehaviour:
     glyphRuptureWeight: 0.85
     bloomWeight: 0.45
     radialShockwaveWeight: 0.9
+    roundRobinBeamsWeight: 0.95
+    buzzsawCoreWeight: 0.95
     priorityRankFalloff: 0.78
     consecutiveRepeatMultiplier: 0.2
     bloomActiveHazardMultiplier: 0.15
@@ -168709,7 +168711,7 @@ MonoBehaviour:
     - nodeId: node_1
       nextNodeId: 
       uiPosX: -235
-      uiPosY: 290
+      uiPosY: 310
       conditionType: 0
       conditionThreshold: 12
       rulePhase: 0
@@ -168720,17 +168722,17 @@ MonoBehaviour:
       - 1.18
       windupDuration: 1.2
       recoveryDuration: 1.5
-      cooldownDuration: 4.5
+      cooldownDuration: 8
       damage: 25
       radius: 10
       poiseDamage: 90
       knockbackForce: 14
       knockbackUpwardForce: 4
-      threatCost: 23
+      threatCost: 20
     - nodeId: node_2
       nextNodeId: 
       uiPosX: 235
-      uiPosY: 230
+      uiPosY: 250
       conditionType: 0
       conditionThreshold: 18
       rulePhase: 0
@@ -168741,17 +168743,59 @@ MonoBehaviour:
       - 1.18
       windupDuration: 1.2
       recoveryDuration: 1
-      cooldownDuration: 4.5
+      cooldownDuration: 8
       damage: 15
       radius: 10
       poiseDamage: 70
       knockbackForce: 12
       knockbackUpwardForce: 4
-      threatCost: 19
+      threatCost: 16
     - nodeId: node_3
       nextNodeId: 
       uiPosX: -235
-      uiPosY: -30
+      uiPosY: 40
+      conditionType: 0
+      conditionThreshold: 18
+      rulePhase: 0
+      commandType: 7
+      attackModifier: 0
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.2
+      recoveryDuration: 1.15
+      cooldownDuration: 8
+      damage: 25
+      radius: 6
+      poiseDamage: 85
+      knockbackForce: 16
+      knockbackUpwardForce: 5
+      threatCost: 17
+    - nodeId: node_4
+      nextNodeId: 
+      uiPosX: 235
+      uiPosY: -20
+      conditionType: 1
+      conditionThreshold: 6
+      rulePhase: 0
+      commandType: 6
+      attackModifier: 0
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.9
+      recoveryDuration: 1.45
+      cooldownDuration: 8
+      damage: 25
+      radius: 6
+      poiseDamage: 90
+      knockbackForce: 14
+      knockbackUpwardForce: 4
+      threatCost: 13
+    - nodeId: node_5
+      nextNodeId: 
+      uiPosX: -235
+      uiPosY: -230
       conditionType: 1
       conditionThreshold: 12
       rulePhase: 0
@@ -168760,7 +168804,7 @@ MonoBehaviour:
       customBurstDelays:
       - 0.58
       - 1.18
-      windupDuration: 1.2
+      windupDuration: 1.9
       recoveryDuration: 2.15
       cooldownDuration: 8
       damage: 25
@@ -168768,11 +168812,11 @@ MonoBehaviour:
       poiseDamage: 100
       knockbackForce: 14
       knockbackUpwardForce: 4
-      threatCost: 20
-    - nodeId: node_4
+      threatCost: 16
+    - nodeId: node_6
       nextNodeId: 
       uiPosX: 235
-      uiPosY: -90
+      uiPosY: -290
       conditionType: 1
       conditionThreshold: 12
       rulePhase: 0
@@ -168790,28 +168834,7 @@ MonoBehaviour:
       knockbackForce: 10
       knockbackUpwardForce: 3
       threatCost: 9
-    - nodeId: node_5
-      nextNodeId: 
-      uiPosX: -235
-      uiPosY: -260
-      conditionType: 0
-      conditionThreshold: 6
-      rulePhase: 0
-      commandType: 0
-      attackModifier: 0
-      customBurstDelays:
-      - 0.58
-      - 1.18
-      windupDuration: 1.2
-      recoveryDuration: 1
-      cooldownDuration: 4.5
-      damage: 25
-      radius: 6
-      poiseDamage: 90
-      knockbackForce: 18
-      knockbackUpwardForce: 6
-      threatCost: 20
-    - nodeId: node_6
+    - nodeId: node_7
       nextNodeId: 
       uiPosX: -235
       uiPosY: 360
@@ -168831,32 +168854,11 @@ MonoBehaviour:
       poiseDamage: 110
       knockbackForce: 28
       knockbackUpwardForce: 7
-      threatCost: 15
-    - nodeId: node_7
-      nextNodeId: 
-      uiPosX: -235
-      uiPosY: 315
-      conditionType: 0
-      conditionThreshold: 6
-      rulePhase: 1
-      commandType: 5
-      attackModifier: 0
-      customBurstDelays:
-      - 0.58
-      - 1.18
-      windupDuration: 1.9
-      recoveryDuration: 1.3
-      cooldownDuration: 8
-      damage: 25
-      radius: 10
-      poiseDamage: 100
-      knockbackForce: 26
-      knockbackUpwardForce: 7
-      threatCost: 16
+      threatCost: 14
     - nodeId: node_8
       nextNodeId: 
       uiPosX: 235
-      uiPosY: 275
+      uiPosY: 300
       conditionType: 0
       conditionThreshold: 12
       rulePhase: 1
@@ -168867,17 +168869,17 @@ MonoBehaviour:
       - 1.18
       windupDuration: 1.2
       recoveryDuration: 1.5
-      cooldownDuration: 4.5
+      cooldownDuration: 8
       damage: 25
       radius: 10
       poiseDamage: 90
       knockbackForce: 14
       knockbackUpwardForce: 4
-      threatCost: 29
+      threatCost: 26
     - nodeId: node_9
       nextNodeId: 
       uiPosX: -235
-      uiPosY: 25
+      uiPosY: 90
       conditionType: 0
       conditionThreshold: 18
       rulePhase: 1
@@ -168888,22 +168890,64 @@ MonoBehaviour:
       - 1.18
       windupDuration: 1.2
       recoveryDuration: 1
-      cooldownDuration: 4.5
-      damage: 25
+      cooldownDuration: 8
+      damage: 15
       radius: 10
       poiseDamage: 70
       knockbackForce: 12
       knockbackUpwardForce: 4
-      threatCost: 29
+      threatCost: 22
     - nodeId: node_10
       nextNodeId: 
       uiPosX: 235
-      uiPosY: -35
+      uiPosY: 30
+      conditionType: 0
+      conditionThreshold: 18
+      rulePhase: 1
+      commandType: 7
+      attackModifier: 701
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.2
+      recoveryDuration: 1.15
+      cooldownDuration: 8
+      damage: 25
+      radius: 10
+      poiseDamage: 85
+      knockbackForce: 16
+      knockbackUpwardForce: 5
+      threatCost: 28
+    - nodeId: node_11
+      nextNodeId: 
+      uiPosX: -235
+      uiPosY: -180
+      conditionType: 1
+      conditionThreshold: 6
+      rulePhase: 1
+      commandType: 6
+      attackModifier: 602
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.9
+      recoveryDuration: 1.45
+      cooldownDuration: 8
+      damage: 25
+      radius: 10
+      poiseDamage: 90
+      knockbackForce: 14
+      knockbackUpwardForce: 4
+      threatCost: 23
+    - nodeId: node_12
+      nextNodeId: 
+      uiPosX: 235
+      uiPosY: -240
       conditionType: 1
       conditionThreshold: 12
       rulePhase: 1
       commandType: 3
-      attackModifier: 302
+      attackModifier: 301
       customBurstDelays:
       - 0.58
       - 1.18
@@ -168915,28 +168959,7 @@ MonoBehaviour:
       poiseDamage: 100
       knockbackForce: 14
       knockbackUpwardForce: 4
-      threatCost: 26
-    - nodeId: node_11
-      nextNodeId: 
-      uiPosX: -235
-      uiPosY: -265
-      conditionType: 1
-      conditionThreshold: 12
-      rulePhase: 1
-      commandType: 4
-      attackModifier: 403
-      customBurstDelays:
-      - 0.58
-      - 1.18
-      windupDuration: 1.9
-      recoveryDuration: 0.45
-      cooldownDuration: 8
-      damage: 15
-      radius: 10
-      poiseDamage: 40
-      knockbackForce: 10
-      knockbackUpwardForce: 3
-      threatCost: 17
+      threatCost: 21
     graphBlocks: []
     graphLinks: []
 --- !u!114 &1089499632

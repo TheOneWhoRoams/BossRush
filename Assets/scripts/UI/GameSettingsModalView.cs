@@ -11,6 +11,7 @@ public class GameSettingsModalView
     private GameSettingsModalRefs _refs;
     private List<Vector2Int> _resolutions = new List<Vector2Int>();
     private bool _vSyncEnabled = true;
+    private bool _createStartsWithDefault = true;
     private bool _isSuppressingCallbacks;
 
     public bool IsOpen
@@ -61,6 +62,11 @@ public class GameSettingsModalView
     public UnityEngine.UI.Button VSyncButton
     {
         get { if (_refs == null) { return null; } return _refs.VSyncButton; }
+    }
+
+    public UnityEngine.UI.Button CreateTemplateButton
+    {
+        get { if (_refs == null) { return null; } return _refs.CreateTemplateButton; }
     }
 
     public event Action OnClosed;
@@ -175,6 +181,9 @@ public class GameSettingsModalView
         _vSyncEnabled = GameSettingsService.GetVSyncEnabled();
         RefreshVSyncButtonVisual();
 
+        _createStartsWithDefault = GameSettingsService.GetCreateStartsWithDefaultMoveset();
+        RefreshCreateTemplateButtonVisual();
+
         _isSuppressingCallbacks = false;
     }
 
@@ -190,6 +199,7 @@ public class GameSettingsModalView
         if (_refs.ResolutionDropdown != null) { _refs.ResolutionDropdown.onValueChanged.AddListener(HandleResolutionChanged); }
         if (_refs.DisplayModeDropdown != null) { _refs.DisplayModeDropdown.onValueChanged.AddListener(HandleDisplayModeChanged); }
         if (_refs.VSyncButton != null) { _refs.VSyncButton.onClick.AddListener(HandleVSyncClicked); }
+        if (_refs.CreateTemplateButton != null) { _refs.CreateTemplateButton.onClick.AddListener(HandleCreateTemplateClicked); }
         if (_refs.ResetButton != null) { _refs.ResetButton.onClick.AddListener(HandleResetClicked); }
         if (_refs.CloseButton != null) { _refs.CloseButton.onClick.AddListener(HandleCloseClicked); }
     }
@@ -269,6 +279,16 @@ public class GameSettingsModalView
         else { SetStatus("VSync disabled."); }
     }
 
+    private void HandleCreateTemplateClicked()
+    {
+        _createStartsWithDefault = _createStartsWithDefault == false;
+        GameSettingsService.SetCreateStartsWithDefaultMoveset(_createStartsWithDefault);
+        RefreshCreateTemplateButtonVisual();
+        UiAudioService.PlayClick();
+        if (_createStartsWithDefault == true) { SetStatus("New bosses in Create start with the default moveset."); }
+        else { SetStatus("New bosses in Create start with a blank workspace."); }
+    }
+
     private void HandleResetClicked()
     {
         GameSettingsService.ResetToDefaults(_cameraHandler);
@@ -322,6 +342,33 @@ public class GameSettingsModalView
             if (_refs.VSyncButton.targetGraphic != null)
             {
                 _refs.VSyncButton.targetGraphic.color = new Color(0.76f, 0.72f, 0.70f, 1f);
+            }
+        }
+    }
+
+    private void RefreshCreateTemplateButtonVisual()
+    {
+        if (_refs == null || _refs.CreateTemplateButton == null || _refs.CreateTemplateButtonLabel == null)
+        {
+            return;
+        }
+
+        if (_createStartsWithDefault == true)
+        {
+            _refs.CreateTemplateButtonLabel.text = "Default Moveset";
+            _refs.CreateTemplateButtonLabel.color = new Color(0.56f, 0.94f, 0.62f, 1f);
+            if (_refs.CreateTemplateButton.targetGraphic != null)
+            {
+                _refs.CreateTemplateButton.targetGraphic.color = Color.white;
+            }
+        }
+        else
+        {
+            _refs.CreateTemplateButtonLabel.text = "Blank Canvas";
+            _refs.CreateTemplateButtonLabel.color = UiSkinService.MutedAshText;
+            if (_refs.CreateTemplateButton.targetGraphic != null)
+            {
+                _refs.CreateTemplateButton.targetGraphic.color = new Color(0.76f, 0.72f, 0.70f, 1f);
             }
         }
     }

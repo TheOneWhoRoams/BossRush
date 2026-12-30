@@ -19,6 +19,8 @@ public class GameSettingsModalRefs
     public UnityEngine.UI.Dropdown DisplayModeDropdown;
     public UnityEngine.UI.Button VSyncButton;
     public UnityEngine.UI.Text VSyncButtonLabel;
+    public UnityEngine.UI.Button CreateTemplateButton;
+    public UnityEngine.UI.Text CreateTemplateButtonLabel;
     public UnityEngine.UI.Button ResetButton;
     public UnityEngine.UI.Button CloseButton;
     public UnityEngine.UI.Text StatusText;
@@ -128,6 +130,7 @@ public static class GameSettingsModalBuilder
         refs.ResolutionDropdown = BuildDropdownRow(refs.CardRect, ui, dropdownBuilder, "ResolutionRow", "Resolution", new List<string> { "1920 x 1080" }, dropdownStyle);
         refs.DisplayModeDropdown = BuildDropdownRow(refs.CardRect, ui, dropdownBuilder, "DisplayModeRow", "Display Mode", GameSettingsService.BuildDisplayModeLabels(), dropdownStyle);
         BuildVSyncRow(refs.CardRect, ui, refs);
+        BuildCreateTemplateRow(refs.CardRect, ui, refs);
 
         refs.StatusText = ui.CreateHeightLabel(
             "SettingsStatusText",
@@ -271,6 +274,36 @@ public static class GameSettingsModalBuilder
         if (labelTf != null)
         {
             refs.VSyncButtonLabel = labelTf.GetComponent<UnityEngine.UI.Text>();
+        }
+    }
+
+    private static void BuildCreateTemplateRow(Transform parent, ProceduralUiFactory ui, GameSettingsModalRefs refs)
+    {
+        GameObject row = ui.CreateHorizontalRow("CreateTemplateRow", parent, 44f, 12f, new Color(0.11f, 0.08f, 0.075f, 0.62f));
+        UnityEngine.UI.HorizontalLayoutGroup hLayout = row.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+        hLayout.padding = new RectOffset(14, 14, 6, 6);
+
+        ui.CreateWidthLabel("Label", "New Boss Template", row.transform, 182f, 16, FontStyle.Bold, UiSkinService.WarmBoneText, TextAnchor.MiddleLeft);
+        ui.CreateFlexibleHorizontalSpacer("Spacer", row.transform);
+
+        refs.CreateTemplateButton = ui.CreateButton(
+            "CreateTemplateToggleButton",
+            "Default Moveset",
+            row.transform,
+            190f,
+            32f,
+            15,
+            Color.white,
+            new Color(0.16f, 0.44f, 0.34f, 1f),
+            new Color(0.22f, 0.56f, 0.44f, 1f),
+            new Color(0.12f, 0.33f, 0.25f, 1f),
+            false
+        );
+
+        Transform labelTf = refs.CreateTemplateButton.transform.Find("Label");
+        if (labelTf != null)
+        {
+            refs.CreateTemplateButtonLabel = labelTf.GetComponent<UnityEngine.UI.Text>();
         }
     }
 

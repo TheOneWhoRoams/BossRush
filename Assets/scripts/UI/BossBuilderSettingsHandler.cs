@@ -75,6 +75,26 @@ public class BossBuilderSettingsHandler
 
         if (pending == null)
         {
+            if (GameSettingsService.GetCreateStartsWithDefaultMoveset() == true)
+            {
+                string starterName = "My Boss";
+                if (_session.WorkingBlueprint != null && string.IsNullOrWhiteSpace(_session.WorkingBlueprint.blueprintName) == false)
+                {
+                    starterName = _session.WorkingBlueprint.blueprintName;
+                }
+
+                BossBlueprintData starter = BossDefaultBlueprintFactory.CreateDefaultVerticalSlice();
+                starter.blueprintName = starterName;
+                _session.WorkingBlueprint = starter;
+                if (_layout.NameInputField != null) { _layout.NameInputField.text = starter.blueprintName; }
+
+                SyncToolbarDropdownsFromBlueprint();
+                _session.NextBlockNumber = BossGraphCompiler.EnsureGraphPopulated(starter, _presets);
+                _session.RebuildAllBlockViewsFromBlueprint();
+                SetStatus("Loaded default moveset as a starting template (change in Settings).");
+                return;
+            }
+
             SyncToolbarDropdownsFromBlueprint();
             SetStatus("Right-click anywhere on the workspace (or click '+ Insert Block') to insert Condition, Action, and Modifier blocks.");
             return;

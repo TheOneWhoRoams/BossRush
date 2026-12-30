@@ -23,11 +23,11 @@ public static class BossDefaultBlueprintFactory
 
     private static void AddPhase1DefaultRules(List<BossRuleData> rules)
     {
-        // Phase 1 (Base) — 8 (HealPunish) + 23 + 19 + 20 + 9 + 20 = 99 / 100
+        // Phase 1 (Base) — 8 (HealPunish) + 20 + 16 + 17 + 13 + 16 + 9 = 99 / 100
         rules.Add(CreateRule(
             "node_1",
             -235f,
-            290f,
+            310f,
             BossRulePhase.Always,
             BossConditionType.PlayerDistanceLessThan,
             12f,
@@ -35,19 +35,19 @@ public static class BossDefaultBlueprintFactory
             BossAttackModifier.None,
             1.2f,
             1.50f,
-            4.5f,
+            8.0f,
             25f,
             10f,
             90f,
             14f,
             4f,
-            23
+            20
         ));
 
         rules.Add(CreateRule(
             "node_2",
             235f,
-            230f,
+            250f,
             BossRulePhase.Always,
             BossConditionType.PlayerDistanceLessThan,
             18f,
@@ -55,25 +55,65 @@ public static class BossDefaultBlueprintFactory
             BossAttackModifier.None,
             1.2f,
             1.0f,
-            4.5f,
+            8.0f,
             15f,
             10f,
             70f,
             12f,
             4f,
-            19
+            16
         ));
 
         rules.Add(CreateRule(
             "node_3",
             -235f,
-            -30f,
+            40f,
+            BossRulePhase.Always,
+            BossConditionType.PlayerDistanceLessThan,
+            18f,
+            BossCommandType.BuzzsawCore,
+            BossAttackModifier.None,
+            1.2f,
+            1.15f,
+            8.0f,
+            25f,
+            6f,
+            85f,
+            16f,
+            5f,
+            17
+        ));
+
+        rules.Add(CreateRule(
+            "node_4",
+            235f,
+            -20f,
+            BossRulePhase.Always,
+            BossConditionType.PlayerDistanceGreaterThan,
+            6f,
+            BossCommandType.RoundRobinBeams,
+            BossAttackModifier.None,
+            1.9f,
+            1.45f,
+            8.0f,
+            25f,
+            6f,
+            90f,
+            14f,
+            4f,
+            13
+        ));
+
+        rules.Add(CreateRule(
+            "node_5",
+            -235f,
+            -230f,
             BossRulePhase.Always,
             BossConditionType.PlayerDistanceGreaterThan,
             12f,
             BossCommandType.FocusLens,
             BossAttackModifier.None,
-            1.2f,
+            1.9f,
             2.15f,
             8.0f,
             25f,
@@ -81,13 +121,13 @@ public static class BossDefaultBlueprintFactory
             100f,
             14f,
             4f,
-            20
+            16
         ));
 
         rules.Add(CreateRule(
-            "node_4",
+            "node_6",
             235f,
-            -90f,
+            -290f,
             BossRulePhase.Always,
             BossConditionType.PlayerDistanceGreaterThan,
             12f,
@@ -103,33 +143,13 @@ public static class BossDefaultBlueprintFactory
             3f,
             9
         ));
-
-        rules.Add(CreateRule(
-            "node_5",
-            -235f,
-            -260f,
-            BossRulePhase.Always,
-            BossConditionType.PlayerDistanceLessThan,
-            6f,
-            BossCommandType.RadialShockwave,
-            BossAttackModifier.None,
-            1.2f,
-            1.0f,
-            4.5f,
-            25f,
-            6f,
-            90f,
-            18f,
-            6f,
-            20
-        ));
     }
 
     private static void AddPhase2DefaultRules(List<BossRuleData> rules)
     {
-        // Phase 2 (Enraged at 50% Health) — 14 (FasterCooldowns) + 15 (OnEnrage) + 16 + 29 + 29 + 26 + 17 = 146 / 150
+        // Phase 2 (Enraged at 50% Health) — 14 (FasterCooldowns) + 14 (OnEnrage) + 26 + 22 + 28 + 23 + 21 = 148 / 150
         rules.Add(CreateRule(
-            "node_6",
+            "node_7",
             -235f,
             360f,
             BossRulePhase.EnragedOnly,
@@ -145,33 +165,13 @@ public static class BossDefaultBlueprintFactory
             110f,
             28f,
             7f,
-            15
-        ));
-
-        rules.Add(CreateRule(
-            "node_7",
-            -235f,
-            315f,
-            BossRulePhase.EnragedOnly,
-            BossConditionType.PlayerDistanceLessThan,
-            6f,
-            BossCommandType.GlyphRupture,
-            BossAttackModifier.None,
-            1.9f,
-            1.3f,
-            8.0f,
-            25f,
-            10f,
-            100f,
-            26f,
-            7f,
-            16
+            14
         ));
 
         rules.Add(CreateRule(
             "node_8",
             235f,
-            275f,
+            300f,
             BossRulePhase.EnragedOnly,
             BossConditionType.PlayerDistanceLessThan,
             12f,
@@ -179,19 +179,19 @@ public static class BossDefaultBlueprintFactory
             BossAttackModifier.VineLash_TrunkSpin90,
             1.2f,
             1.50f,
-            4.5f,
+            8.0f,
             25f,
             10f,
             90f,
             14f,
             4f,
-            29
+            26
         ));
 
         rules.Add(CreateRule(
             "node_9",
             -235f,
-            25f,
+            90f,
             BossRulePhase.EnragedOnly,
             BossConditionType.PlayerDistanceLessThan,
             18f,
@@ -199,24 +199,64 @@ public static class BossDefaultBlueprintFactory
             BossAttackModifier.RootSweep_HighSweep,
             1.2f,
             1.0f,
-            4.5f,
-            25f,
+            8.0f,
+            15f,
             10f,
             70f,
             12f,
             4f,
-            29
+            22
         ));
 
         rules.Add(CreateRule(
             "node_10",
             235f,
-            -35f,
+            30f,
+            BossRulePhase.EnragedOnly,
+            BossConditionType.PlayerDistanceLessThan,
+            18f,
+            BossCommandType.BuzzsawCore,
+            BossAttackModifier.BuzzsawCore_OrbitSweep,
+            1.2f,
+            1.15f,
+            8.0f,
+            25f,
+            10f,
+            85f,
+            16f,
+            5f,
+            28
+        ));
+
+        rules.Add(CreateRule(
+            "node_11",
+            -235f,
+            -180f,
+            BossRulePhase.EnragedOnly,
+            BossConditionType.PlayerDistanceGreaterThan,
+            6f,
+            BossCommandType.RoundRobinBeams,
+            BossAttackModifier.RoundRobin_ReverseSweep,
+            1.9f,
+            1.45f,
+            8.0f,
+            25f,
+            10f,
+            90f,
+            14f,
+            4f,
+            23
+        ));
+
+        rules.Add(CreateRule(
+            "node_12",
+            235f,
+            -240f,
             BossRulePhase.EnragedOnly,
             BossConditionType.PlayerDistanceGreaterThan,
             12f,
             BossCommandType.FocusLens,
-            BossAttackModifier.FocusLens_BurstFire,
+            BossAttackModifier.FocusLens_ChargeMixUp,
             1.9f,
             2.15f,
             8.0f,
@@ -225,27 +265,7 @@ public static class BossDefaultBlueprintFactory
             100f,
             14f,
             4f,
-            26
-        ));
-
-        rules.Add(CreateRule(
-            "node_11",
-            -235f,
-            -265f,
-            BossRulePhase.EnragedOnly,
-            BossConditionType.PlayerDistanceGreaterThan,
-            12f,
-            BossCommandType.Bloom,
-            BossAttackModifier.Bloom_Minefield,
-            1.9f,
-            0.45f,
-            8.0f,
-            15f,
-            10f,
-            40f,
-            10f,
-            3f,
-            17
+            21
         ));
     }
 
