@@ -41,8 +41,8 @@ MonoBehaviour:
     fillSprite: {fileID: 21300000, guid: 8fcf5fc5e8ed6d948b87737a0f173a32, type: 3}
     overlayPhase1Sprite: {fileID: 21300000, guid: 9eceae6600896bb4ca42a3ffde477f02, type: 3}
     overlayPhase2Sprite: {fileID: 21300000, guid: e8be0023f1f22bc4683306018e792d81, type: 3}
-    fillMinNormalized: 0.047
-    fillMaxNormalized: 0.953
+    fillMinNormalized: 0
+    fillMaxNormalized: 1
     phase1FillColor: {r: 0.2, g: 0.88, b: 1, a: 1}
     phase2FillColor: {r: 0.94, g: 0.12, b: 0.16, a: 1}
   warmBoneText: {r: 0.96, g: 0.93, b: 0.86, a: 1}

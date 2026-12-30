@@ -206,6 +206,14 @@ public class BossAttackModifierCatalog
         Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_Aftershock, "Aftershock (+8)", 8, "Triggers a second inner pulse before the outer blast.");
         Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_InvertedSequence, "Reversed Order (+6)", 6, "Triggers the outer blast first, followed by the inner blast.");
         Register(BossCommandType.GlyphRupture, BossAttackModifier.GlyphRupture_CompactRepel, "Close Pushback (-3)", -3, "Creates a smaller, faster pushback and removes the outer blast.");
+
+        // Round-Robin Beams
+        Register(BossCommandType.RoundRobinBeams, BossAttackModifier.RoundRobin_TwinSpokes, "Twin Spokes (+9)", 9, "Fires two beams at once from opposite sides of the trunk.");
+        Register(BossCommandType.RoundRobinBeams, BossAttackModifier.RoundRobin_ReverseSweep, "Reverse Sweep (+7)", 7, "Reverses spin direction halfway through the beam circle.");
+
+        // Buzzsaw Core
+        Register(BossCommandType.BuzzsawCore, BossAttackModifier.BuzzsawCore_OrbitSweep, "Low Orbit Saw (+8)", 8, "Curves the spinning core in a wide low arc around the arena before returning.");
+        Register(BossCommandType.BuzzsawCore, BossAttackModifier.BuzzsawCore_DoublePass, "Double Pass (+9)", 9, "Retargets the player and launches a second fast buzzsaw pass before lifting back up.");
     }
 
     private void Register(

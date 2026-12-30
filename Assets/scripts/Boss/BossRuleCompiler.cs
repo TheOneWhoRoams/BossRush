@@ -182,6 +182,8 @@ public class BossRuleCompiler
         RegisterCommand(BossCommandType.FocusLens, CreateFocusLensCommand);
         RegisterCommand(BossCommandType.Bloom, CreateBloomCommand);
         RegisterCommand(BossCommandType.GlyphRupture, CreateGlyphRuptureCommand);
+        RegisterCommand(BossCommandType.RoundRobinBeams, CreateRoundRobinBeamsCommand);
+        RegisterCommand(BossCommandType.BuzzsawCore, CreateBuzzsawCoreCommand);
     }
 
     private ICondition CreatePlayerDistanceLessThanCondition(BossRuleData ruleData)
@@ -267,6 +269,34 @@ public class BossRuleCompiler
     private IBossCommand CreateGlyphRuptureCommand(BossRuleData ruleData)
     {
         return new GlyphRuptureCommand(
+            ruleData.windupDuration,
+            ruleData.recoveryDuration,
+            ruleData.damage,
+            ruleData.radius,
+            ruleData.poiseDamage,
+            ruleData.knockbackForce,
+            ruleData.knockbackUpwardForce,
+            ruleData.attackModifier
+        );
+    }
+
+    private IBossCommand CreateRoundRobinBeamsCommand(BossRuleData ruleData)
+    {
+        return new RoundRobinBeamsCommand(
+            ruleData.windupDuration,
+            ruleData.recoveryDuration,
+            ruleData.damage,
+            ruleData.radius,
+            ruleData.poiseDamage,
+            ruleData.knockbackForce,
+            ruleData.knockbackUpwardForce,
+            ruleData.attackModifier
+        );
+    }
+
+    private IBossCommand CreateBuzzsawCoreCommand(BossRuleData ruleData)
+    {
+        return new BuzzsawCoreCommand(
             ruleData.windupDuration,
             ruleData.recoveryDuration,
             ruleData.damage,

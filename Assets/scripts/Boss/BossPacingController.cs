@@ -189,6 +189,36 @@ public class BossPacingController
             return 2.00f;
         }
 
+        if (commandType == BossCommandType.RoundRobinBeams)
+        {
+            if (attackModifier == BossAttackModifier.RoundRobin_TwinSpokes)
+            {
+                return 1.70f;
+            }
+
+            if (attackModifier == BossAttackModifier.RoundRobin_ReverseSweep)
+            {
+                return 1.65f;
+            }
+
+            return 1.55f;
+        }
+
+        if (commandType == BossCommandType.BuzzsawCore)
+        {
+            if (attackModifier == BossAttackModifier.BuzzsawCore_DoublePass)
+            {
+                return 1.75f;
+            }
+
+            if (attackModifier == BossAttackModifier.BuzzsawCore_OrbitSweep)
+            {
+                return 1.60f;
+            }
+
+            return 1.45f;
+        }
+
         return 1.35f;
     }
 

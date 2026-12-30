@@ -110,7 +110,7 @@ public class BossRulePresets
     {
         _conditionLabels = BuildList("Player is Within", "Player is Beyond", "Fight Starts (Once)");
         _phase2ConditionLabels = BuildList("Player is Within", "Player is Beyond", "Boss Enrages (Once)");
-        _commandLabels = BuildList("Shockwave", "Root Sweep", "Vine Lash Combo", "Focus Lens", "Bloom", "Glyph Rupture");
+        _commandLabels = BuildList("Shockwave", "Root Sweep", "Vine Lash Combo", "Focus Lens", "Bloom", "Glyph Rupture", "Round-Robin Beams", "Buzzsaw Core");
 
         _rangeLabels = BuildList("Close Range", "Medium Range", "Far Range");
         _rangeValues = new float[] { 6f, 12f, 18f };

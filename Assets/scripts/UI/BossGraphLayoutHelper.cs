@@ -272,13 +272,17 @@ public static class BossGraphLayoutHelper
         {
             int sizeIdx = presets.GetRadiusIndex(rule.radius);
             string sizePhrase = BossAttackTuningSpec.GetSizePhraseForSentence(spec, sizeIdx);
-            if (rule.commandType == BossCommandType.Bloom)
+            if (rule.commandType == BossCommandType.Bloom || rule.commandType == BossCommandType.RoundRobinBeams)
             {
                 parts.Add(sizePhrase);
             }
             else if (rule.commandType == BossCommandType.VineLashCombo)
             {
                 parts.Add(sizePhrase + " reach");
+            }
+            else if (rule.commandType == BossCommandType.BuzzsawCore)
+            {
+                parts.Add(sizePhrase + " saw");
             }
             else
             {

@@ -11,6 +11,7 @@ public static class BossTreeStateMotionHelper
         float pulseArc,
         bool isCoreExposed,
         bool isUpperExternallyControlled,
+        bool isCoreAndBarkExternallyControlled,
         BossTreeRigConfig cfg,
         BossTreeStaggerRig staggerRig,
         BossTreeBarkOrbitRig barkOrbitRig,
@@ -24,8 +25,20 @@ public static class BossTreeStateMotionHelper
 
         if (state == BossTreeVisualState.Idle)
         {
-            UpdateIdleMotion(dt, elapsedIdleTime, phase2Blend, pulseArc, isUpperExternallyControlled, cfg, barkBlastController);
-            UpdateIdleBark(dt, elapsedIdleTime, phase2Blend, pulseArc, isCoreExposed, cfg, barkOrbitRig, barkBlastController);
+            UpdateIdleMotion(
+                dt,
+                elapsedIdleTime,
+                phase2Blend,
+                pulseArc,
+                isUpperExternallyControlled,
+                isCoreAndBarkExternallyControlled,
+                cfg,
+                barkBlastController
+            );
+            if (isCoreAndBarkExternallyControlled == false)
+            {
+                UpdateIdleBark(dt, elapsedIdleTime, phase2Blend, pulseArc, isCoreExposed, cfg, barkOrbitRig, barkBlastController);
+            }
             return false;
         }
 
@@ -203,6 +216,7 @@ public static class BossTreeStateMotionHelper
         float phase2Blend,
         float pulseArc,
         bool isUpperExternallyControlled,
+        bool isCoreAndBarkExternallyControlled,
         BossTreeRigConfig cfg,
         BossBarkBlastController barkBlastController)
     {
@@ -220,7 +234,7 @@ public static class BossTreeStateMotionHelper
             cfg.UpperTrunkPivot.rotation = cfg.UpperRestWorldRot * Quaternion.Euler(swayX, 0f, swayZ);
         }
 
-        if (cfg.CorePivot != null)
+        if (cfg.CorePivot != null && isCoreAndBarkExternallyControlled == false)
         {
             float coreHoverY = Mathf.Sin((elapsedIdleTime * cfg.UpperHoverFrequency * freqMult * TwoPi) + 1.1f) * cfg.CoreHoverAmplitude;
             float spinMult = Mathf.Lerp(1f, 3.2f, phase2Blend);

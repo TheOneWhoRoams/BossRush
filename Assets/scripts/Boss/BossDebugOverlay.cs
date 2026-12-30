@@ -269,6 +269,11 @@ public class BossDebugOverlay
             return "Vine Lash";
         }
 
+        if (rawLabel == "Round-Robin Beams")
+        {
+            return "Round-Robin";
+        }
+
         return rawLabel;
     }
 }

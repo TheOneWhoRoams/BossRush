@@ -125,6 +125,15 @@ public class BossTreeRigCoordinator
         }
     }
 
+    public void ResetBarkRingToRest(BossTreeRigConfig cfg)
+    {
+        CancelBarkBlastImmediate();
+        if (_barkOrbitRig != null && cfg != null)
+        {
+            _barkOrbitRig.ResetToRestImmediate(cfg.BarkShieldedRadius);
+        }
+    }
+
     public void RecallBlastedBark(Transform[] orbitingBarkSlabs)
     {
         if (_barkBlastController != null)
@@ -236,6 +245,7 @@ public class BossTreeRigCoordinator
         bool isPhase2,
         bool isCoreExposed,
         bool isUpperExternallyControlled,
+        bool isCoreAndBarkExternallyControlled,
         BossTreeRigConfig cfg)
     {
         _elapsedIdleTime = _elapsedIdleTime + dt;
@@ -256,7 +266,7 @@ public class BossTreeRigCoordinator
         }
 
         bool staggerJustRecovered = BossTreeStateMotionHelper.UpdateVisualState(
-            dt, _elapsedIdleTime, _phase2Blend, pulseArc, isCoreExposed, isUpperExternallyControlled,
+            dt, _elapsedIdleTime, _phase2Blend, pulseArc, isCoreExposed, isUpperExternallyControlled, isCoreAndBarkExternallyControlled,
             cfg, _staggerRig, _barkOrbitRig, _barkBlastController
         );
 

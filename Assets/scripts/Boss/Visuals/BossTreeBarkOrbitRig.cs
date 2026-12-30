@@ -230,4 +230,44 @@ public class BossTreeBarkOrbitRig
         _currentBarkRadius = targetRadius;
         _currentBarkTilt = targetTilt;
     }
+
+    public void ResetToRestImmediate(float shieldedRadius)
+    {
+        if (_orbitingBarkRing == null || _orbitingBarkSlabs == null)
+        {
+            return;
+        }
+
+        _scatter.InvalidateGroundedCache();
+        _currentBarkRadius = shieldedRadius;
+        _currentBarkTilt = -14f;
+        _orbitingBarkRing.position = _barkRingRestWorldPos;
+        _orbitingBarkRing.rotation = Quaternion.Euler(0f, _barkOrbitAngle, 0f);
+
+        for (int i = 0; i < _orbitingBarkSlabs.Length; i++)
+        {
+            Transform slab = _orbitingBarkSlabs[i];
+            if (slab == null)
+            {
+                continue;
+            }
+
+            int idx = i % BarkOrbitRadiusOffsets.Length;
+            Vector3 dir = _barkSlabBaseDirs[i];
+            float slabRadius = _currentBarkRadius + BarkOrbitRadiusOffsets[idx];
+            slab.localPosition = new Vector3(
+                dir.x * slabRadius,
+                _barkSlabBaseHeights[i],
+                dir.z * slabRadius
+            );
+
+            Quaternion outwardFacing = Quaternion.LookRotation(dir, Vector3.up);
+            Quaternion organicAttitude = Quaternion.Euler(
+                _currentBarkTilt + BarkOrbitPitchOffsets[idx],
+                BarkOrbitYawOffsets[idx],
+                BarkOrbitRollOffsets[idx]
+            );
+            slab.localRotation = outwardFacing * organicAttitude;
+        }
+    }
 }

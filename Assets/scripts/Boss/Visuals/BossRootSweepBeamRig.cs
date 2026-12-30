@@ -3,12 +3,23 @@ using UnityEngine.Rendering;
 
 public class BossRootSweepBeamRig
 {
-    private const float PrismBaseScale = 0.36f;
+    private const int FallbackSigilTextureResolution = 512;
+    private const float BaseSigilRadius = 1.18f;
+
+    private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+    private static readonly int RevealProgressId = Shader.PropertyToID("_RevealProgress");
+    private static readonly int FadeAlphaId = Shader.PropertyToID("_FadeAlpha");
+    private static readonly int FlashAmountId = Shader.PropertyToID("_FlashAmount");
+    private static readonly int EmissionBoostId = Shader.PropertyToID("_EmissionBoost");
+    private static readonly int UseSlabMaskId = Shader.PropertyToID("_UseSlabMask");
 
     private GameObject _rootObj;
     private Material _outerBeamMat;
     private Material _coreBeamMat;
-    private Material _prismMat;
+    private Material _sigilMat;
+    private Mesh _sigilMesh;
+    private Texture2D _ownedSigilTexture;
+    private MaterialPropertyBlock _mpb;
 
     private bool _outerHasBaseColor;
     private bool _outerHasColor;
@@ -20,42 +31,44 @@ public class BossRootSweepBeamRig
     private bool _hasLastCoreColor;
     private Color _lastCoreColor;
 
-    private bool _prismHasBaseColor;
-    private bool _prismHasColor;
-    private bool _prismHasEmission;
-    private bool _hasLastPrismColor;
-    private Color _lastPrismBaseColor;
-    private Color _lastPrismEmission;
-
-    private Transform _prismPos;
-    private Transform _prismNeg;
-    private LineRenderer _feederPos;
-    private LineRenderer _feederNeg;
+    private Transform _sigilPos;
+    private Transform _sigilNeg;
+    private MeshRenderer _sigilPosRenderer;
+    private MeshRenderer _sigilNegRenderer;
     private LineRenderer _beamOuterPos;
     private LineRenderer _beamOuterNeg;
     private LineRenderer _beamCorePos;
     private LineRenderer _beamCoreNeg;
 
-    private float _prismSpinDegrees;
+    private float _sigilSpinDegrees;
 
     public void Build(Transform parent)
     {
+        Build(parent, null);
+    }
+
+    public void Build(Transform parent, Texture sharedRuneTexture)
+    {
+        Dispose();
+
         _rootObj = new GameObject("RootSweepCoreBeams");
-        _rootObj.transform.SetParent(parent, false);
+        if (parent != null)
+        {
+            _rootObj.transform.SetParent(parent, false);
+        }
 
-        CreateMaterials();
+        _mpb = new MaterialPropertyBlock();
+        _sigilMesh = BossAttackVisuals.CreateUnitXZQuadMesh("RootSweepSigilQuad");
+        CreateMaterials(sharedRuneTexture);
 
-        _prismPos = BossVfxMaterialUtility.CreateVfxPrimitive("HighSweepPrism_Pos", PrimitiveType.Cube, _rootObj.transform, _prismMat);
-        _prismNeg = BossVfxMaterialUtility.CreateVfxPrimitive("HighSweepPrism_Neg", PrimitiveType.Cube, _rootObj.transform, _prismMat);
+        CreateSigilQuad("HighSweepSigil_Pos", out _sigilPos, out _sigilPosRenderer);
+        CreateSigilQuad("HighSweepSigil_Neg", out _sigilNeg, out _sigilNegRenderer);
 
-        _feederPos = CreateLine("HighSweepFeeder_Pos", _outerBeamMat, 0.14f);
-        _feederNeg = CreateLine("HighSweepFeeder_Neg", _outerBeamMat, 0.14f);
+        _beamOuterPos = CreateLine("HighSweepBeamOuter_Pos", _outerBeamMat, 0.95f);
+        _beamOuterNeg = CreateLine("HighSweepBeamOuter_Neg", _outerBeamMat, 0.95f);
 
-        _beamOuterPos = CreateLine("HighSweepBeamOuter_Pos", _outerBeamMat, 0.48f);
-        _beamOuterNeg = CreateLine("HighSweepBeamOuter_Neg", _outerBeamMat, 0.48f);
-
-        _beamCorePos = CreateLine("HighSweepBeamCore_Pos", _coreBeamMat, 0.20f);
-        _beamCoreNeg = CreateLine("HighSweepBeamCore_Neg", _coreBeamMat, 0.20f);
+        _beamCorePos = CreateLine("HighSweepBeamCore_Pos", _coreBeamMat, 0.42f);
+        _beamCoreNeg = CreateLine("HighSweepBeamCore_Neg", _coreBeamMat, 0.42f);
 
         SetVisible(false);
     }
@@ -67,8 +80,16 @@ public class BossRootSweepBeamRig
             _rootObj.SetActive(isVisible);
         }
 
-        SetLineEnabled(_feederPos, isVisible);
-        SetLineEnabled(_feederNeg, isVisible);
+        if (_sigilPosRenderer != null && _sigilPosRenderer.enabled != isVisible)
+        {
+            _sigilPosRenderer.enabled = isVisible;
+        }
+
+        if (_sigilNegRenderer != null && _sigilNegRenderer.enabled != isVisible)
+        {
+            _sigilNegRenderer.enabled = isVisible;
+        }
+
         SetLineEnabled(_beamOuterPos, isVisible);
         SetLineEnabled(_beamOuterNeg, isVisible);
         SetLineEnabled(_beamCorePos, isVisible);
@@ -83,7 +104,7 @@ public class BossRootSweepBeamRig
         float innerRadius,
         float outerRadius,
         float beamOuterWidth,
-        float prismScaleFactor,
+        float sigilIntensityFactor,
         Color outerColor,
         Color coreColor)
     {
@@ -101,49 +122,59 @@ public class BossRootSweepBeamRig
         Vector3 forwardPos = sweepRot * Vector3.forward;
         Vector3 forwardNeg = -forwardPos;
 
-        Vector3 prismPosWorld = new Vector3(
+        Vector3 emitterPos = new Vector3(
             trunkCenterXZ.x + (forwardPos.x * innerRadius),
             beamWorldY,
             trunkCenterXZ.z + (forwardPos.z * innerRadius)
         );
-        Vector3 prismNegWorld = new Vector3(
+        Vector3 emitterNeg = new Vector3(
             trunkCenterXZ.x + (forwardNeg.x * innerRadius),
             beamWorldY,
             trunkCenterXZ.z + (forwardNeg.z * innerRadius)
         );
 
-        Vector3 tipPosWorld = new Vector3(
+        Vector3 tipPos = new Vector3(
             trunkCenterXZ.x + (forwardPos.x * outerRadius),
             beamWorldY,
             trunkCenterXZ.z + (forwardPos.z * outerRadius)
         );
-        Vector3 tipNegWorld = new Vector3(
+        Vector3 tipNeg = new Vector3(
             trunkCenterXZ.x + (forwardNeg.x * outerRadius),
             beamWorldY,
             trunkCenterXZ.z + (forwardNeg.z * outerRadius)
         );
 
-        _prismSpinDegrees = (_prismSpinDegrees + (Time.deltaTime * 260f)) % 360f;
-        float prismSize = PrismBaseScale * Mathf.Clamp(prismScaleFactor, 0.1f, 1.35f);
-        UpdatePrismTransform(_prismPos, prismPosWorld, forwardPos, prismSize);
-        UpdatePrismTransform(_prismNeg, prismNegWorld, forwardNeg, prismSize);
+        _sigilSpinDegrees = _sigilSpinDegrees + (Time.deltaTime * 190f);
+        if (_sigilSpinDegrees >= 360f)
+        {
+            _sigilSpinDegrees = _sigilSpinDegrees - 360f;
+        }
 
-        float safeOuterWidth = Mathf.Max(0.01f, beamOuterWidth);
-        float coreWidth = safeOuterWidth * 0.42f;
-        float feederWidth = Mathf.Max(0.03f, safeOuterWidth * 0.36f);
+        float clampedIntensity = Mathf.Clamp(sigilIntensityFactor, 0.05f, 1.35f);
+        float revealProgress = Mathf.Clamp(clampedIntensity * 1.15f, 0.15f, 1.22f);
+        float fadeAlpha = Mathf.Clamp01(clampedIntensity * 1.35f);
+        float flashAmount = 0.20f;
+        if (clampedIntensity > 1.0f)
+        {
+            flashAmount = 0.85f;
+        }
 
-        UpdateLine(_feederPos, coreWorldPosition, prismPosWorld, feederWidth * 1.15f, feederWidth * 0.85f, outerColor);
-        UpdateLine(_feederNeg, coreWorldPosition, prismNegWorld, feederWidth * 1.15f, feederWidth * 0.85f, outerColor);
+        float radiusScale = Mathf.Lerp(0.72f, 1.12f, Mathf.Clamp01(clampedIntensity));
+        UpdateSigilTransform(_sigilPos, _sigilPosRenderer, emitterPos, forwardPos, radiusScale, _sigilSpinDegrees, revealProgress, fadeAlpha, flashAmount);
+        UpdateSigilTransform(_sigilNeg, _sigilNegRenderer, emitterNeg, forwardNeg, radiusScale, -_sigilSpinDegrees + 45f, revealProgress, fadeAlpha, flashAmount);
 
-        UpdateLine(_beamOuterPos, prismPosWorld, tipPosWorld, safeOuterWidth, safeOuterWidth * 1.08f, outerColor);
-        UpdateLine(_beamOuterNeg, prismNegWorld, tipNegWorld, safeOuterWidth, safeOuterWidth * 1.08f, outerColor);
+        float safeOuterWidth = Mathf.Max(0.02f, beamOuterWidth);
+        float coreWidth = safeOuterWidth * 0.44f;
+        Vector3 coreLift = new Vector3(0f, 0.04f, 0f);
 
-        UpdateLine(_beamCorePos, prismPosWorld, tipPosWorld, coreWidth, coreWidth, coreColor);
-        UpdateLine(_beamCoreNeg, prismNegWorld, tipNegWorld, coreWidth, coreWidth, coreColor);
+        UpdateLine(_beamOuterPos, emitterPos, tipPos, safeOuterWidth * 0.92f, safeOuterWidth * 1.12f, outerColor);
+        UpdateLine(_beamOuterNeg, emitterNeg, tipNeg, safeOuterWidth * 0.92f, safeOuterWidth * 1.12f, outerColor);
+
+        UpdateLine(_beamCorePos, emitterPos + coreLift, tipPos + coreLift, coreWidth, coreWidth * 1.04f, coreColor);
+        UpdateLine(_beamCoreNeg, emitterNeg + coreLift, tipNeg + coreLift, coreWidth, coreWidth * 1.04f, coreColor);
 
         ApplyCachedUnlitColor(_outerBeamMat, _outerHasBaseColor, _outerHasColor, outerColor, ref _hasLastOuterColor, ref _lastOuterColor);
         ApplyCachedUnlitColor(_coreBeamMat, _coreHasBaseColor, _coreHasColor, coreColor, ref _hasLastCoreColor, ref _lastCoreColor);
-        SetPrismEmission(outerColor, coreColor, prismScaleFactor);
     }
 
     public void Dispose()
@@ -156,22 +187,34 @@ public class BossRootSweepBeamRig
 
         BossVfxMaterialUtility.DestroyMaterial(ref _outerBeamMat);
         BossVfxMaterialUtility.DestroyMaterial(ref _coreBeamMat);
-        BossVfxMaterialUtility.DestroyMaterial(ref _prismMat);
+        BossVfxMaterialUtility.DestroyMaterial(ref _sigilMat);
 
-        _prismPos = null;
-        _prismNeg = null;
-        _feederPos = null;
-        _feederNeg = null;
+        if (_sigilMesh != null)
+        {
+            Object.Destroy(_sigilMesh);
+            _sigilMesh = null;
+        }
+
+        if (_ownedSigilTexture != null)
+        {
+            Object.Destroy(_ownedSigilTexture);
+            _ownedSigilTexture = null;
+        }
+
+        _sigilPos = null;
+        _sigilNeg = null;
+        _sigilPosRenderer = null;
+        _sigilNegRenderer = null;
         _beamOuterPos = null;
         _beamOuterNeg = null;
         _beamCorePos = null;
         _beamCoreNeg = null;
+        _mpb = null;
         _hasLastOuterColor = false;
         _hasLastCoreColor = false;
-        _hasLastPrismColor = false;
     }
 
-    private void CreateMaterials()
+    private void CreateMaterials(Texture sharedRuneTexture)
     {
         Shader unlitShader = BossVfxMaterialUtility.FindUnlitShader(false);
 
@@ -187,22 +230,49 @@ public class BossRootSweepBeamRig
         _coreHasBaseColor = _coreBeamMat.HasProperty(BossVfxMaterialUtility.PropBaseColor);
         _coreHasColor = _coreBeamMat.HasProperty(BossVfxMaterialUtility.PropColor);
         _hasLastCoreColor = false;
-        ApplyCachedUnlitColor(_coreBeamMat, _coreHasBaseColor, _coreHasColor, new Color(0.85f, 0.97f, 1.0f, 1f), ref _hasLastCoreColor, ref _lastCoreColor);
+        ApplyCachedUnlitColor(_coreBeamMat, _coreHasBaseColor, _coreHasColor, new Color(0.88f, 0.98f, 1.0f, 1f), ref _hasLastCoreColor, ref _lastCoreColor);
 
-        Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
-        if (litShader == null)
+        Texture sigilTexture = sharedRuneTexture;
+        if (sigilTexture == null)
         {
-            litShader = unlitShader;
+            _ownedSigilTexture = BossFloorRuneTextureGenerator.Generate(FallbackSigilTextureResolution);
+            sigilTexture = _ownedSigilTexture;
         }
 
-        _prismMat = new Material(litShader);
-        _prismMat.name = "RootSweepHigh_PrismMat";
-        _prismMat.EnableKeyword("_EMISSION");
-        _prismHasBaseColor = _prismMat.HasProperty(BossVfxMaterialUtility.PropBaseColor);
-        _prismHasColor = _prismMat.HasProperty(BossVfxMaterialUtility.PropColor);
-        _prismHasEmission = _prismMat.HasProperty(BossVfxMaterialUtility.PropEmissionColor);
-        _hasLastPrismColor = false;
-        BossVfxMaterialUtility.SetPrimaryColor(_prismMat, new Color(0.32f, 0.85f, 1.0f, 1f));
+        Shader sigilShader = Shader.Find("BossRush/BossFloorRuneShockwave");
+        if (sigilShader != null)
+        {
+            _sigilMat = new Material(sigilShader);
+            _sigilMat.name = "RootSweepHigh_ArcaneSigilMat";
+            _sigilMat.SetTexture(MainTexId, sigilTexture);
+            _sigilMat.SetFloat(RevealProgressId, 1.0f);
+            _sigilMat.SetFloat(FadeAlphaId, 1.0f);
+            _sigilMat.SetFloat(FlashAmountId, 0.0f);
+            _sigilMat.SetFloat(EmissionBoostId, 2.70f);
+            _sigilMat.SetFloat(UseSlabMaskId, 0.0f);
+        }
+        else
+        {
+            _sigilMat = new Material(unlitShader);
+            _sigilMat.name = "RootSweepHigh_ArcaneSigilFallbackMat";
+        }
+    }
+
+    private void CreateSigilQuad(string objectName, out Transform quadTransform, out MeshRenderer quadRenderer)
+    {
+        GameObject sigilObj = new GameObject(objectName);
+        sigilObj.transform.SetParent(_rootObj.transform, false);
+
+        MeshFilter filter = sigilObj.AddComponent<MeshFilter>();
+        MeshRenderer renderer = sigilObj.AddComponent<MeshRenderer>();
+        filter.sharedMesh = _sigilMesh;
+        renderer.sharedMaterial = _sigilMat;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        renderer.enabled = false;
+
+        quadTransform = sigilObj.transform;
+        quadRenderer = renderer;
     }
 
     private LineRenderer CreateLine(string objectName, Material mat, float defaultWidth)
@@ -215,7 +285,7 @@ public class BossRootSweepBeamRig
         lr.useWorldSpace = true;
         lr.startWidth = defaultWidth;
         lr.endWidth = defaultWidth;
-        lr.numCapVertices = 4;
+        lr.numCapVertices = 6;
         lr.shadowCastingMode = ShadowCastingMode.Off;
         lr.receiveShadows = false;
         lr.sharedMaterial = mat;
@@ -223,17 +293,43 @@ public class BossRootSweepBeamRig
         return lr;
     }
 
-    private void UpdatePrismTransform(Transform prism, Vector3 worldPos, Vector3 forward, float size)
+    private void UpdateSigilTransform(
+        Transform sigil,
+        MeshRenderer renderer,
+        Vector3 worldPos,
+        Vector3 forward,
+        float radiusScale,
+        float spinAngle,
+        float revealProgress,
+        float fadeAlpha,
+        float flashAmount)
     {
-        if (prism == null)
+        if (sigil == null || renderer == null)
         {
             return;
         }
 
-        prism.position = worldPos;
-        Quaternion baseRot = Quaternion.LookRotation(forward, Vector3.up);
-        prism.rotation = baseRot * Quaternion.Euler(45f, 0f, _prismSpinDegrees);
-        prism.localScale = new Vector3(size, size, size * 1.45f);
+        if (renderer.enabled == false)
+        {
+            renderer.enabled = true;
+        }
+
+        float worldRadius = (BaseSigilRadius * radiusScale) / BossFloorRuneTextureGenerator.OuterSealNormalizedRadius;
+        Quaternion baseFacing = Quaternion.FromToRotation(Vector3.up, forward);
+        Quaternion spinRot = Quaternion.AngleAxis(spinAngle, forward);
+
+        sigil.position = worldPos;
+        sigil.rotation = spinRot * baseFacing;
+        sigil.localScale = new Vector3(worldRadius, 1f, worldRadius);
+
+        if (_mpb != null)
+        {
+            _mpb.Clear();
+            _mpb.SetFloat(RevealProgressId, revealProgress);
+            _mpb.SetFloat(FadeAlphaId, fadeAlpha);
+            _mpb.SetFloat(FlashAmountId, flashAmount);
+            renderer.SetPropertyBlock(_mpb);
+        }
     }
 
     private void UpdateLine(
@@ -294,39 +390,5 @@ public class BossRootSweepBeamRig
         {
             mat.SetColor(BossVfxMaterialUtility.PropColor, color);
         }
-    }
-
-    private void SetPrismEmission(Color outerColor, Color coreColor, float intensityScale)
-    {
-        if (_prismMat == null)
-        {
-            return;
-        }
-
-        Color blended = Color.Lerp(outerColor, coreColor, 0.35f);
-        Color emission = blended * (1.8f + (intensityScale * 1.4f));
-        float eps = BossVfxMaterialUtility.ChangeEpsilon;
-
-        if (_hasLastPrismColor == false || BossVfxMaterialUtility.ColorsAreClose(_lastPrismBaseColor, blended, eps) == false)
-        {
-            if (_prismHasBaseColor == true)
-            {
-                _prismMat.SetColor(BossVfxMaterialUtility.PropBaseColor, blended);
-            }
-            if (_prismHasColor == true)
-            {
-                _prismMat.SetColor(BossVfxMaterialUtility.PropColor, blended);
-            }
-            _lastPrismBaseColor = blended;
-        }
-
-        if (_prismHasEmission == true
-            && (_hasLastPrismColor == false || BossVfxMaterialUtility.ColorsAreClose(_lastPrismEmission, emission, eps) == false))
-        {
-            _prismMat.SetColor(BossVfxMaterialUtility.PropEmissionColor, emission);
-            _lastPrismEmission = emission;
-        }
-
-        _hasLastPrismColor = true;
     }
 }

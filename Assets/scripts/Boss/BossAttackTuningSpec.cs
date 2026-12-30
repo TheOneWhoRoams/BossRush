@@ -122,6 +122,28 @@ public static class BossAttackTuningSpec
             return spec;
         }
 
+        if (commandType == BossCommandType.RoundRobinBeams)
+        {
+            spec.SizeFieldHeader = "BEAMS";
+            spec.SizeTooltipTitle = "Beam Count";
+            spec.SizeTooltipBody = "How many sequential beams fire around the tree during one circle.";
+            spec.SmallOptionLabel = "6 Beams";
+            spec.MediumOptionLabel = "8 Beams";
+            spec.LargeOptionLabel = "10 Beams";
+            return spec;
+        }
+
+        if (commandType == BossCommandType.BuzzsawCore)
+        {
+            spec.SizeFieldHeader = "SAW SIZE";
+            spec.SizeTooltipTitle = "Buzzsaw Blade Width";
+            spec.SizeTooltipBody = "How wide the spinning bark blades extend around the core as it sweeps low across the floor.";
+            spec.SmallOptionLabel = "Compact";
+            spec.MediumOptionLabel = "Medium";
+            spec.LargeOptionLabel = "Wide";
+            return spec;
+        }
+
         // RadialShockwave
         spec.SizeFieldHeader = "BLAST SIZE";
         spec.SizeTooltipTitle = "Blast Size";

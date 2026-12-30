@@ -14,6 +14,8 @@ public class BossSelectionWeights
     [Min(0f)] public float glyphRuptureWeight = 0.85f;
     [Min(0f)] public float bloomWeight = 0.45f;
     [Min(0f)] public float radialShockwaveWeight = 0.90f;
+    [Min(0f)] public float roundRobinBeamsWeight = 0.95f;
+    [Min(0f)] public float buzzsawCoreWeight = 0.95f;
 
     [Header("Priority & Anti-Spam")]
     [Range(0.1f, 1.0f)] public float priorityRankFalloff = 0.78f;
@@ -47,6 +49,16 @@ public class BossSelectionWeights
         if (commandType == BossCommandType.Bloom)
         {
             return ClampNonNegative(bloomWeight);
+        }
+
+        if (commandType == BossCommandType.RoundRobinBeams)
+        {
+            return ClampNonNegative(roundRobinBeamsWeight);
+        }
+
+        if (commandType == BossCommandType.BuzzsawCore)
+        {
+            return ClampNonNegative(buzzsawCoreWeight);
         }
 
         return ClampNonNegative(radialShockwaveWeight);

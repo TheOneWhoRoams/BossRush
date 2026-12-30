@@ -16,7 +16,9 @@ public enum BossCommandType
     VineLashCombo = 2,
     FocusLens = 3,
     Bloom = 4,
-    GlyphRupture = 5
+    GlyphRupture = 5,
+    RoundRobinBeams = 6,
+    BuzzsawCore = 7
 }
 
 public enum BossRulePhase
@@ -73,7 +75,15 @@ public enum BossAttackModifier
     // Glyph Rupture (500s)
     GlyphRupture_Aftershock = 501,
     GlyphRupture_InvertedSequence = 502,
-    GlyphRupture_CompactRepel = 503
+    GlyphRupture_CompactRepel = 503,
+
+    // Round-Robin Beams (600s)
+    RoundRobin_TwinSpokes = 601,
+    RoundRobin_ReverseSweep = 602,
+
+    // Buzzsaw Core (700s)
+    BuzzsawCore_OrbitSweep = 701,
+    BuzzsawCore_DoublePass = 702
 }
 
 [Serializable]

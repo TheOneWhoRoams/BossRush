@@ -7,6 +7,7 @@ public class BossCombatAttackRigs
     private BossRootSweepRig _rootSweepRig;
     private BossVineLashRig _vineLashRig;
     private BossFocusLensRig _focusLensRig;
+    private BossRoundRobinBeamRig _roundRobinRig;
 
     public void Initialize(Transform parentTransform, string ownerName)
     {
@@ -31,7 +32,8 @@ public class BossCombatAttackRigs
             _rigsRoot.transform,
             _materials.BarkDarkMaterial,
             _materials.BarkRidgeMaterial,
-            _materials.WarningGlowMaterial
+            _materials.WarningGlowMaterial,
+            sharedRuneTexture
         );
 
         _vineLashRig = new BossVineLashRig();
@@ -50,6 +52,9 @@ public class BossCombatAttackRigs
             sharedRuneTexture
         );
 
+        _roundRobinRig = new BossRoundRobinBeamRig();
+        _roundRobinRig.Build(_rigsRoot.transform, sharedRuneTexture);
+
         HideAll();
     }
 
@@ -60,6 +65,7 @@ public class BossCombatAttackRigs
         SetFocusTelegraphVisible(false);
         SetFocusBeamVisible(false);
         SetFocusSigilVisible(false);
+        HideAllRoundRobinBeams();
     }
 
     public void SetRootSweepVisible(bool isVisible)
@@ -241,8 +247,100 @@ public class BossCombatAttackRigs
         }
     }
 
+    public void HideAllRoundRobinBeams()
+    {
+        if (_roundRobinRig != null)
+        {
+            _roundRobinRig.HideAll();
+        }
+    }
+
+    public void HideRoundRobinSlot(int slotIndex)
+    {
+        if (_roundRobinRig != null)
+        {
+            _roundRobinRig.HideSlot(slotIndex);
+        }
+    }
+
+    public void AdvanceRoundRobinSigilSpin(float dt)
+    {
+        if (_roundRobinRig != null)
+        {
+            _roundRobinRig.AdvanceSigilSpin(dt);
+        }
+    }
+
+    public void SetRoundRobinSlotTelegraph(
+        int slotIndex,
+        Vector3 trunkCenterXZ,
+        float beamWorldY,
+        float yawDegrees,
+        float innerRadius,
+        float outerRadius,
+        float width,
+        float sigilReveal,
+        float sigilAlpha,
+        float sigilFlash,
+        Color color)
+    {
+        if (_roundRobinRig != null)
+        {
+            _roundRobinRig.SetSlotTelegraph(
+                slotIndex,
+                trunkCenterXZ,
+                beamWorldY,
+                yawDegrees,
+                innerRadius,
+                outerRadius,
+                width,
+                sigilReveal,
+                sigilAlpha,
+                sigilFlash,
+                color
+            );
+        }
+    }
+
+    public void SetRoundRobinSlotActiveBeam(
+        int slotIndex,
+        Vector3 trunkCenterXZ,
+        float beamWorldY,
+        float yawDegrees,
+        float innerRadius,
+        float outerRadius,
+        float outerWidth,
+        float sigilAlpha,
+        float sigilFlash,
+        Color outerColor,
+        Color coreColor)
+    {
+        if (_roundRobinRig != null)
+        {
+            _roundRobinRig.SetSlotActiveBeam(
+                slotIndex,
+                trunkCenterXZ,
+                beamWorldY,
+                yawDegrees,
+                innerRadius,
+                outerRadius,
+                outerWidth,
+                sigilAlpha,
+                sigilFlash,
+                outerColor,
+                coreColor
+            );
+        }
+    }
+
     public void Dispose()
     {
+        if (_roundRobinRig != null)
+        {
+            _roundRobinRig.Dispose();
+            _roundRobinRig = null;
+        }
+
         if (_rootSweepRig != null)
         {
             _rootSweepRig.Dispose();

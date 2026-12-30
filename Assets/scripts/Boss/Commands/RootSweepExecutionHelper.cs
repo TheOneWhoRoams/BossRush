@@ -12,7 +12,7 @@ public static class RootSweepExecutionHelper
     private const float HighBeamCenterHeight = 1.95f;
     public const float HighCombinedHitboxCenterHeight = 1.81f;
     public const float HighCombinedHitboxHalfHeight = 1.79f;
-    private const float HighBeamActiveWidth = 0.54f;
+    private const float HighBeamActiveWidth = 0.95f;
 
     private const float StowedArmDepth = -0.48f;
     private const float HitboxHalfWidth = 0.34f;

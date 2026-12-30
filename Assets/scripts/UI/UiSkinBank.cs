@@ -8,8 +8,8 @@ public class BossHealthBarSkin
     [SerializeField] private Sprite fillSprite;
     [SerializeField] private Sprite overlayPhase1Sprite;
     [SerializeField] private Sprite overlayPhase2Sprite;
-    [SerializeField] private float fillMinNormalized = 0.047f;
-    [SerializeField] private float fillMaxNormalized = 0.953f;
+    [SerializeField] private float fillMinNormalized = 0.0f;
+    [SerializeField] private float fillMaxNormalized = 1.0f;
     [SerializeField] private Color phase1FillColor = new Color(0.20f, 0.88f, 1.00f, 1f);
     [SerializeField] private Color phase2FillColor = new Color(0.94f, 0.12f, 0.16f, 1f);
 

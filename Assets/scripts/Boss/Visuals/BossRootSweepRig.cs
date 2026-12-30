@@ -24,7 +24,8 @@ public class BossRootSweepRig
         Transform parent,
         Material barkDarkMat,
         Material barkRidgeMat,
-        Material warningGlowMat)
+        Material warningGlowMat,
+        Texture sharedRuneTexture = null)
     {
         GameObject pivotObj = new GameObject("RootSweepPivot");
         pivotObj.transform.SetParent(parent, false);
@@ -34,7 +35,7 @@ public class BossRootSweepRig
         _armNeg.Build("Neg", _pivot, barkDarkMat, barkRidgeMat, warningGlowMat);
 
         _beamRig = new BossRootSweepBeamRig();
-        _beamRig.Build(parent);
+        _beamRig.Build(parent, sharedRuneTexture);
 
         SetVisible(false);
     }

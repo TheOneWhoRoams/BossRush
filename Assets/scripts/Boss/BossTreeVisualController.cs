@@ -98,6 +98,7 @@ public class BossTreeVisualController : MonoBehaviour
     private bool _isCorePunishWindow;
     private bool _isPhase2;
     private bool _isUpperTrunkExternallyControlled;
+    private bool _isCoreAndBarkExternallyControlled;
 
     public bool IsCoreExposed { get { return _isCoreExposed; } }
     public bool IsCorePunishWindow { get { return _isCorePunishWindow; } }
@@ -105,7 +106,13 @@ public class BossTreeVisualController : MonoBehaviour
     public Transform TrunkAnchor { get { return trunkAnchor; } }
     public Transform UpperTrunkPivot { get { return upperTrunkPivot; } }
     public Transform CorePivot { get { return corePivot; } }
+    public Transform OrbitingBarkRing { get { return orbitingBarkRing; } }
+    public Transform[] OrbitingBarkSlabs { get { return orbitingBarkSlabs; } }
     public float FloorY { get { return floorY; } }
+    public float UpperFallOutwardOffset { get { return upperFallOutwardOffset; } }
+    public float UpperFallGroundedY { get { return upperFallGroundedY; } }
+    public float CoreVisualRadius { get { return coreVisualRadius; } }
+    public float BarkShieldedRadius { get { return barkShieldedRadius; } }
     public bool IsPreviewControlsVisible { get { return showPreviewControls; } }
     public bool IsStaggered { get { if (_rigCoordinator == null) { return false; } return _rigCoordinator.IsStaggered; } }
     public bool IsBarkBlasted { get { if (_rigCoordinator == null) { return false; } return _rigCoordinator.IsBarkBlasted; } }
@@ -113,6 +120,7 @@ public class BossTreeVisualController : MonoBehaviour
     public Vector3 UpperRestWorldPos { get { _rigConfig.CacheRestTransforms(upperTrunkPivot, corePivot); return _rigConfig.UpperRestWorldPos; } }
     public Quaternion UpperRestWorldRot { get { _rigConfig.CacheRestTransforms(upperTrunkPivot, corePivot); return _rigConfig.UpperRestWorldRot; } }
     public Vector3 CoreRestWorldPos { get { _rigConfig.CacheRestTransforms(upperTrunkPivot, corePivot); return _rigConfig.CoreRestWorldPos; } }
+    public Vector3 CoreRestScale { get { _rigConfig.CacheRestTransforms(upperTrunkPivot, corePivot); return _rigConfig.CoreRestScale; } }
 
     public event Action<bool> OnCoreExposureChanged;
     public event Action<bool> OnPhase2StateChanged;
@@ -157,7 +165,7 @@ public class BossTreeVisualController : MonoBehaviour
 
         SyncRigConfig();
         bool staggerJustRecovered = _rigCoordinator.UpdateFrame(
-            Time.deltaTime, _isPhase2, _isCoreExposed, _isUpperTrunkExternallyControlled, _rigConfig
+            Time.deltaTime, _isPhase2, _isCoreExposed, _isUpperTrunkExternallyControlled, _isCoreAndBarkExternallyControlled, _rigConfig
         );
 
         if (staggerJustRecovered == true)
@@ -180,6 +188,7 @@ public class BossTreeVisualController : MonoBehaviour
 
     public void SetPreviewControlsVisible(bool visible) { showPreviewControls = visible; }
     public void SetUpperTrunkExternallyControlled(bool isControlled) { _isUpperTrunkExternallyControlled = isControlled; }
+    public void SetCoreAndBarkExternallyControlled(bool isControlled) { _isCoreAndBarkExternallyControlled = isControlled; }
     public void SetCorePunishWindow(bool isPunishWindow) { _isCorePunishWindow = isPunishWindow; }
 
     public void ResetUpperTrunkToRest()
@@ -190,6 +199,18 @@ public class BossTreeVisualController : MonoBehaviour
         {
             upperTrunkPivot.position = _rigConfig.UpperRestWorldPos;
             upperTrunkPivot.rotation = _rigConfig.UpperRestWorldRot;
+        }
+    }
+
+    public void ResetCoreAndBarkToRest()
+    {
+        _isCoreAndBarkExternallyControlled = false;
+        if (_rigCoordinator != null) { _rigCoordinator.ResetBarkRingToRest(_rigConfig); }
+        if (_rigConfig.HasCachedRestTransforms == true && corePivot != null)
+        {
+            corePivot.position = _rigConfig.CoreRestWorldPos;
+            corePivot.rotation = Quaternion.identity;
+            corePivot.localScale = _rigConfig.CoreRestScale;
         }
     }
 
@@ -285,6 +306,7 @@ public class BossTreeVisualController : MonoBehaviour
         _rigConfig.CacheRestTransforms(upperTrunkPivot, corePivot);
         SyncRigConfig();
         _isUpperTrunkExternallyControlled = false;
+        _isCoreAndBarkExternallyControlled = false;
         _rigCoordinator.BeginStagger(transform, instigator, _rigConfig);
         SetCoreExposed(true);
     }

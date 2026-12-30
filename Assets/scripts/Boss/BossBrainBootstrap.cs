@@ -191,6 +191,7 @@ public class BossBrainBootstrap
             treeVisuals.SetPhase2(false);
             treeVisuals.SetCoreExposed(false);
             treeVisuals.ResetUpperTrunkToRest();
+            treeVisuals.ResetCoreAndBarkToRest();
         }
 
         ClearHazards();
