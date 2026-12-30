@@ -62,7 +62,7 @@ public static class CombatHudTheme
     public const int BossNameFontSize = 23;
     public const int ButtonFontSize = 18;
     public const int OutcomeSubtitleFontSize = 20;
-    public const int OutcomeTitleFontSize = 48;
+    public const int OutcomeTitleFontSize = 76;
 
     // Palette tokens — Corrupted Bark & Crimson Ash
     public static readonly Color FrameOuter = new Color(0.06f, 0.04f, 0.038f, 0.94f);

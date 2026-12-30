@@ -21,6 +21,40 @@ MonoBehaviour:
   barkPrimaryNormal: {fileID: 21300000, guid: 9d6b807b7170db641a3f265dee71ceda, type: 3}
   barkPrimaryHover: {fileID: 21300000, guid: c41bf65a9f5e2984999601c22115bb71, type: 3}
   barkPrimaryPressed: {fileID: 21300000, guid: 63d2ed5271560234da79365d5af56255, type: 3}
+  menuTitleSlashSprite: {fileID: 21300000, guid: 127edf031dc0dcd488b07a316baf3150, type: 3}
+  menuLoadedRibbonSprite: {fileID: 21300000, guid: e0a2c069c7e94a949acbc1e780e20deb, type: 3}
+  menuPlayButtonSkin:
+    normalSprite: {fileID: 21300000, guid: ebfb123cac7dba148be2241a2305910e, type: 3}
+    hoverSprite: {fileID: 21300000, guid: a4703269d51870f45b00e6aeb23b8792, type: 3}
+    pressedSprite: {fileID: 21300000, guid: 16b8a6e7f19696d4aadde5b019d35376, type: 3}
+  menuCreateButtonSkin:
+    normalSprite: {fileID: 21300000, guid: b8091e4a2b6fba84cbace03d70bdc9ec, type: 3}
+    hoverSprite: {fileID: 21300000, guid: 6f33a215bb1eadc4892e8e404c87b0c6, type: 3}
+    pressedSprite: {fileID: 21300000, guid: 672744e27619ff3439c1237bcbc811d4, type: 3}
+  menuLoadButtonSkin:
+    normalSprite: {fileID: 21300000, guid: 2f65edd0b80c74941a9d603981cb423f, type: 3}
+    hoverSprite: {fileID: 21300000, guid: d0865d435754f3446ad425b9ff9f3010, type: 3}
+    pressedSprite: {fileID: 21300000, guid: 2c9eeedb40fb33147af4c99ad5c24c85, type: 3}
+  menuFolderButtonSkin:
+    normalSprite: {fileID: 21300000, guid: 1cd95707840a0424cb6245b82fda9a38, type: 3}
+    hoverSprite: {fileID: 21300000, guid: f9e69c45c2b04774482ffae8189d8ff1, type: 3}
+    pressedSprite: {fileID: 21300000, guid: 6f69243241ff18f4aa1a20e13afec66b, type: 3}
+  menuTutorialButtonSkin:
+    normalSprite: {fileID: 21300000, guid: e59fcc4c05fc1ab40a98e089c94a895c, type: 3}
+    hoverSprite: {fileID: 21300000, guid: b7fe9d2d7f386a04a8979d231ad59903, type: 3}
+    pressedSprite: {fileID: 21300000, guid: e537fa01bf936ef4697cbad6d2ba54a4, type: 3}
+  menuSettingsButtonSkin:
+    normalSprite: {fileID: 21300000, guid: b2e387952716fa9459bd0785d52984fb, type: 3}
+    hoverSprite: {fileID: 21300000, guid: 576a5b78fec7f344aaed9e8ea061be65, type: 3}
+    pressedSprite: {fileID: 21300000, guid: bfa9ff562e61c98419fb9dc24c8705f1, type: 3}
+  menuCreditsButtonSkin:
+    normalSprite: {fileID: 21300000, guid: b464cb8cf623afe4dabf253ad79f0539, type: 3}
+    hoverSprite: {fileID: 21300000, guid: 1dd26ef7396c281419abd559e30ee9cd, type: 3}
+    pressedSprite: {fileID: 21300000, guid: d58b260c8a37ba14e9a4c20d42928767, type: 3}
+  menuExitButtonSkin:
+    normalSprite: {fileID: 21300000, guid: 113a40e08585ff94982aa6dd010c6bed, type: 3}
+    hoverSprite: {fileID: 21300000, guid: 9297408f6e7116046be198526ca73ec1, type: 3}
+    pressedSprite: {fileID: 21300000, guid: 4a9056ad0b22b0040b71a2f38c47ce37, type: 3}
   smokedBarkPanelFrame: {fileID: 21300000, guid: 1b4d7c9716ad33b44b2bf17f2a6e1c22, type: 3}
   barkBarFrame: {fileID: 21300000, guid: 6b09985b3e018504994686a24e0f4440, type: 3}
   lifeFlaskCavitySprite: {fileID: 21300000, guid: a650514f526ea9443a48a25d22c291d3, type: 3}

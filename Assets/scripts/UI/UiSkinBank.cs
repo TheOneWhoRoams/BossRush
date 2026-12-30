@@ -53,6 +53,23 @@ public class HudGlassTubeSkin
     }
 }
 
+[System.Serializable]
+public class MenuIrregularButtonSkin
+{
+    [SerializeField] private Sprite normalSprite;
+    [SerializeField] private Sprite hoverSprite;
+    [SerializeField] private Sprite pressedSprite;
+
+    public Sprite NormalSprite { get { return normalSprite; } }
+    public Sprite HoverSprite { get { return hoverSprite; } }
+    public Sprite PressedSprite { get { return pressedSprite; } }
+
+    public bool IsValid
+    {
+        get { return normalSprite != null; }
+    }
+}
+
 [CreateAssetMenu(fileName = "DefaultUiSkinBank", menuName = "BossRush/UI Skin Bank")]
 public class UiSkinBank : ScriptableObject
 {
@@ -70,6 +87,18 @@ public class UiSkinBank : ScriptableObject
     [SerializeField] private Sprite barkPrimaryNormal;
     [SerializeField] private Sprite barkPrimaryHover;
     [SerializeField] private Sprite barkPrimaryPressed;
+
+    [Header("Main Menu Irregular Bark Shards")]
+    [SerializeField] private Sprite menuTitleSlashSprite;
+    [SerializeField] private Sprite menuLoadedRibbonSprite;
+    [SerializeField] private MenuIrregularButtonSkin menuPlayButtonSkin = new MenuIrregularButtonSkin();
+    [SerializeField] private MenuIrregularButtonSkin menuCreateButtonSkin = new MenuIrregularButtonSkin();
+    [SerializeField] private MenuIrregularButtonSkin menuLoadButtonSkin = new MenuIrregularButtonSkin();
+    [SerializeField] private MenuIrregularButtonSkin menuFolderButtonSkin = new MenuIrregularButtonSkin();
+    [SerializeField] private MenuIrregularButtonSkin menuTutorialButtonSkin = new MenuIrregularButtonSkin();
+    [SerializeField] private MenuIrregularButtonSkin menuSettingsButtonSkin = new MenuIrregularButtonSkin();
+    [SerializeField] private MenuIrregularButtonSkin menuCreditsButtonSkin = new MenuIrregularButtonSkin();
+    [SerializeField] private MenuIrregularButtonSkin menuExitButtonSkin = new MenuIrregularButtonSkin();
 
     [Header("Panels & Bar Frames (9-Sliced)")]
     [SerializeField] private Sprite smokedBarkPanelFrame;
@@ -106,6 +135,17 @@ public class UiSkinBank : ScriptableObject
     public Sprite BarkPrimaryNormal { get { return barkPrimaryNormal; } }
     public Sprite BarkPrimaryHover { get { return barkPrimaryHover; } }
     public Sprite BarkPrimaryPressed { get { return barkPrimaryPressed; } }
+
+    public Sprite MenuTitleSlashSprite { get { return menuTitleSlashSprite; } }
+    public Sprite MenuLoadedRibbonSprite { get { return menuLoadedRibbonSprite; } }
+    public MenuIrregularButtonSkin MenuPlayButtonSkin { get { return menuPlayButtonSkin; } }
+    public MenuIrregularButtonSkin MenuCreateButtonSkin { get { return menuCreateButtonSkin; } }
+    public MenuIrregularButtonSkin MenuLoadButtonSkin { get { return menuLoadButtonSkin; } }
+    public MenuIrregularButtonSkin MenuFolderButtonSkin { get { return menuFolderButtonSkin; } }
+    public MenuIrregularButtonSkin MenuTutorialButtonSkin { get { return menuTutorialButtonSkin; } }
+    public MenuIrregularButtonSkin MenuSettingsButtonSkin { get { return menuSettingsButtonSkin; } }
+    public MenuIrregularButtonSkin MenuCreditsButtonSkin { get { return menuCreditsButtonSkin; } }
+    public MenuIrregularButtonSkin MenuExitButtonSkin { get { return menuExitButtonSkin; } }
 
     public Sprite SmokedBarkPanelFrame { get { return smokedBarkPanelFrame; } }
     public Sprite BarkBarFrame { get { return barkBarFrame; } }
