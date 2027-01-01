@@ -39,6 +39,7 @@ public class MainMenuDioramaController : MonoBehaviour
     public bool IsDioramaLoaded { get { return _hasLoadedScene; } }
     public int CurrentShotIndex { get { return _currentShotIndex; } }
     public string CurrentSceneName { get { return _currentSceneName; } }
+    public Vector3 ArenaOrigin { get { return _arenaOrigin; } }
     public MainMenuDioramaEffects Effects { get { return _effects; } }
 
     public void Initialize(UnityEngine.UI.Image fadeVeilImage, UnityEngine.UI.RawImage dissolveOverlay)

@@ -43,6 +43,8 @@ public class BossBuilderLayout
     public BlueprintSurfaceTarget EnrageSurfaceTarget { get { return _enrageSurfaceTarget; } }
 
     public UnityEngine.UI.Button BackButton { get { if (_toolbar == null) { return null; } return _toolbar.BackButton; } }
+    public UnityEngine.UI.Image ArchetypeBadgeImage { get { if (_toolbar == null) { return null; } return _toolbar.ArchetypeBadgeImage; } }
+    public UnityEngine.UI.Text ArchetypeBadgeText { get { if (_toolbar == null) { return null; } return _toolbar.ArchetypeBadgeText; } }
     public UnityEngine.UI.InputField NameInputField { get { if (_toolbar == null) { return null; } return _toolbar.NameInputField; } }
     public UnityEngine.UI.Button AddNodeButton { get { if (_toolbar == null) { return null; } return _toolbar.AddNodeButton; } }
     public UnityEngine.UI.Text AddNodeButtonLabel { get { if (_toolbar == null) { return null; } return _toolbar.AddNodeButtonLabel; } }

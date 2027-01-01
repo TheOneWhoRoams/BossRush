@@ -99,6 +99,11 @@ public class BossBrainCommandRunner
 
     public void LoadBlueprint(BossBlueprintData blueprint, float fallbackPhase2Ratio)
     {
+        if (blueprint != null)
+        {
+            BossBlueprintSanitizer.SanitizeInPlace(blueprint, true);
+        }
+
         _activeBlueprint = blueprint;
 
         if (_pacingController != null)

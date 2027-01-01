@@ -133,6 +133,13 @@ public class BossBuilderSettingsHandler
 
         _layout.PaceDropdown.SetValueWithoutNotify(_presets.GetPaceIndex(blueprint.paceMode));
         _layout.PaceDropdown.RefreshShownValue();
+
+        BossArchetypeDefinition archDef = BossArchetypeCatalog.Get(blueprint.bossArchetype);
+        if (_layout.ArchetypeBadgeText != null) { _layout.ArchetypeBadgeText.text = archDef.ShortTag; }
+        if (_layout.ArchetypeBadgeImage != null)
+        {
+            _layout.ArchetypeBadgeImage.color = new Color(archDef.AccentColor.r * 0.36f, archDef.AccentColor.g * 0.36f, archDef.AccentColor.b * 0.36f, 0.95f);
+        }
     }
 
     public void SyncBlueprintNameFromInput()

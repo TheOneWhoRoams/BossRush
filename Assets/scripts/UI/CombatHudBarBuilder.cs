@@ -80,6 +80,7 @@ public static class CombatHudBarBuilder
         UiSkinService.ApplyBodyFontForStyle(text, style);
         text.color = color;
         text.alignment = alignment;
+        text.supportRichText = false;
         text.raycastTarget = false;
 
         AddTextShadow(textObj);

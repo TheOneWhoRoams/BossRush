@@ -43,6 +43,13 @@ public class BossBlueprintStorage
             return false;
         }
 
+        int byteCount = Encoding.UTF8.GetByteCount(json);
+        if (byteCount > BossBlueprintSanitizer.MaxBlueprintBytes)
+        {
+            errorMessage = "Boss code is too large (max 128 KB).";
+            return false;
+        }
+
         try
         {
             BossBlueprintData parsed = JsonUtility.FromJson<BossBlueprintData>(json);
@@ -52,11 +59,7 @@ public class BossBlueprintStorage
                 return false;
             }
 
-            if (parsed.rules == null)
-            {
-                parsed.rules = new List<BossRuleData>();
-            }
-
+            BossBlueprintSanitizer.SanitizeInPlace(parsed, false);
             blueprint = parsed;
             return true;
         }
@@ -116,18 +119,22 @@ public class BossBlueprintStorage
 
         try
         {
-            string directoryPath = GetBlueprintsDirectory();
-            string resolvedName = fileNameOrName.Trim();
-
-            if (resolvedName.EndsWith(BlueprintExtension, StringComparison.OrdinalIgnoreCase) == false)
+            string fullPath;
+            if (TryResolveSafeBlueprintPath(fileNameOrName, out fullPath, out errorMessage) == false)
             {
-                resolvedName = SanitizeFileName(resolvedName) + BlueprintExtension;
+                return false;
             }
 
-            string fullPath = Path.Combine(directoryPath, resolvedName);
             if (File.Exists(fullPath) == false)
             {
-                errorMessage = "File not found: " + fullPath;
+                errorMessage = "File not found: " + Path.GetFileName(fullPath);
+                return false;
+            }
+
+            FileInfo info = new FileInfo(fullPath);
+            if (info.Length > BossBlueprintSanitizer.MaxBlueprintBytes)
+            {
+                errorMessage = "Blueprint file exceeds the 128 KB safety limit.";
                 return false;
             }
 
@@ -201,6 +208,47 @@ public class BossBlueprintStorage
         }
 
         return sanitized;
+    }
+
+    private bool TryResolveSafeBlueprintPath(string fileNameOrName, out string fullPath, out string errorMessage)
+    {
+        fullPath = "";
+        errorMessage = "";
+
+        string trimmed = fileNameOrName.Trim();
+        if (trimmed.Contains("..") == true || trimmed.Contains("/") == true || trimmed.Contains("\\") == true || Path.IsPathRooted(trimmed) == true)
+        {
+            errorMessage = "Invalid blueprint file name.";
+            return false;
+        }
+
+        string resolvedName = trimmed;
+        if (resolvedName.EndsWith(BlueprintExtension, StringComparison.OrdinalIgnoreCase) == false)
+        {
+            resolvedName = SanitizeFileName(resolvedName) + BlueprintExtension;
+        }
+        else
+        {
+            string basePart = resolvedName.Substring(0, resolvedName.Length - BlueprintExtension.Length);
+            resolvedName = SanitizeFileName(basePart) + BlueprintExtension;
+        }
+
+        string directoryFull = Path.GetFullPath(GetBlueprintsDirectory());
+        string candidateFull = Path.GetFullPath(Path.Combine(directoryFull, resolvedName));
+        string requiredPrefix = directoryFull;
+        if (requiredPrefix.EndsWith(Path.DirectorySeparatorChar.ToString()) == false)
+        {
+            requiredPrefix = requiredPrefix + Path.DirectorySeparatorChar;
+        }
+
+        if (candidateFull.StartsWith(requiredPrefix, StringComparison.OrdinalIgnoreCase) == false)
+        {
+            errorMessage = "Blueprint path escapes the ruleset folder.";
+            return false;
+        }
+
+        fullPath = candidateFull;
+        return true;
     }
 
     private bool IsInvalidFileChar(char candidate, char[] invalidChars)

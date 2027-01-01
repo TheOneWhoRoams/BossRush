@@ -128,6 +128,7 @@ public class BlueprintFileRowView : MonoBehaviour
         textComponent.fontSize = 16;
         textComponent.color = UiSkinService.WarmBoneText;
         textComponent.alignment = textAlignment;
+        textComponent.supportRichText = false;
         textComponent.raycastTarget = false;
 
         bool appliedBark = UiSkinService.ApplyBarkButtonSkin(button, image, textComponent, UiButtonSkinVariant.StandardBark);

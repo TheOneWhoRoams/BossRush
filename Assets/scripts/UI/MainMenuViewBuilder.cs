@@ -14,8 +14,6 @@ public class MainMenuViewRefs
     public UnityEngine.UI.Button SettingsButton;
     public UnityEngine.UI.Button CreditsButton;
     public UnityEngine.UI.Button ExitButton;
-    public UnityEngine.UI.Text LoadedRulesetText;
-    public UnityEngine.UI.Image LoadedRulesetBackground;
     public UnityEngine.UI.Text StatusText;
 
     public void SetMenuCardVisible(bool visible)
@@ -38,12 +36,9 @@ public static class MainMenuViewBuilder
     private const float TitleSlashWidth = 680f;
     private const float TitleSlashHeight = 32f;
 
-    private const float PlayButtonWidth = 468f;
+    private const float PlayButtonWidth = 464f;
     private const float PlayButtonHeight = 64f;
     private const int PlayFontSize = 26;
-
-    private const float LoadedRibbonWidth = 420f;
-    private const float LoadedRibbonHeight = 36f;
 
     private const float CreateButtonWidth = 384f;
     private const float CreateButtonHeight = 54f;
@@ -63,7 +58,6 @@ public static class MainMenuViewBuilder
     private const float ExitButtonHeight = 46f;
 
     private const float PlayOffsetX = -4f;
-    private const float LoadedOffsetX = 0f;
     private const float CreateOffsetX = 14f;
     private const float LoadOffsetX = -14f;
     private const float FolderOffsetX = 10f;
@@ -122,8 +116,7 @@ public static class MainMenuViewBuilder
             PlayButtonWidth, PlayButtonHeight, PlayOffsetX, -2f, PlayFontSize,
             GetSkin(skinBank, 0), PlayNormalFallback, PlayHoverFallback, PlayPressedFallback);
 
-        BuildLoadedRulesetIndicator(cardRect, ui, skinBank, refs);
-        ui.CreateVerticalSpacer(cardRect, 10f);
+        ui.CreateVerticalSpacer(cardRect, 12f);
 
         refs.CreateButton = MainMenuShardButtonBuilder.CreateStandaloneShardButton(
             ui, "CreateButton", "Create", cardRect,
@@ -219,50 +212,6 @@ public static class MainMenuViewBuilder
             slashImage.color = UiSkinService.CrimsonAccent;
             slashRect.sizeDelta = new Vector2(420f, 3f);
         }
-    }
-
-    private static void BuildLoadedRulesetIndicator(
-        Transform parent,
-        ProceduralUiFactory ui,
-        UiSkinBank skinBank,
-        MainMenuViewRefs refs)
-    {
-        RectTransform slotRect = MainMenuShardButtonBuilder.CreateRowSlot("LoadedRulesetSlot", parent, LoadedRibbonHeight);
-        GameObject indicatorObject = new GameObject("LoadedRulesetIndicator");
-        indicatorObject.transform.SetParent(slotRect, false);
-        RectTransform indicatorRect = indicatorObject.AddComponent<RectTransform>();
-        MainMenuShardButtonBuilder.CenterRect(indicatorRect, LoadedRibbonWidth, LoadedRibbonHeight, LoadedOffsetX);
-
-        refs.LoadedRulesetBackground = indicatorObject.AddComponent<UnityEngine.UI.Image>();
-        if (skinBank != null && skinBank.MenuLoadedRibbonSprite != null)
-        {
-            refs.LoadedRulesetBackground.sprite = skinBank.MenuLoadedRibbonSprite;
-            refs.LoadedRulesetBackground.type = UnityEngine.UI.Image.Type.Simple;
-        }
-        else
-        {
-            refs.LoadedRulesetBackground.sprite = ui.WhiteSprite;
-        }
-        refs.LoadedRulesetBackground.color = new Color(0.04f, 0.025f, 0.025f, 0.44f);
-        refs.LoadedRulesetBackground.raycastTarget = false;
-
-        GameObject textObject = new GameObject("LoadedRulesetText");
-        textObject.transform.SetParent(indicatorObject.transform, false);
-        RectTransform textRect = textObject.AddComponent<RectTransform>();
-        textRect.anchorMin = Vector2.zero;
-        textRect.anchorMax = Vector2.one;
-        textRect.offsetMin = new Vector2(14f, 0f);
-        textRect.offsetMax = new Vector2(-14f, 0f);
-
-        refs.LoadedRulesetText = textObject.AddComponent<UnityEngine.UI.Text>();
-        refs.LoadedRulesetText.text = "Loaded: Default (Corrupted Tree)";
-        refs.LoadedRulesetText.fontSize = 17;
-        UiSkinService.ApplyBodyFontForStyle(refs.LoadedRulesetText, FontStyle.Normal);
-        refs.LoadedRulesetText.alignment = TextAnchor.MiddleCenter;
-        refs.LoadedRulesetText.color = UiSkinService.MutedAshText;
-        refs.LoadedRulesetText.raycastTarget = false;
-        UiSkinService.EnsureTextOutline(textObject, new Color(0.02f, 0.01f, 0.01f, 0.94f), 1.4f);
-        UiSkinService.EnsureTextShadow(textObject, new Color(0f, 0f, 0f, 0.98f), new Vector2(1.8f, -1.8f));
     }
 
     private static void CreateUtilitySplitPair(

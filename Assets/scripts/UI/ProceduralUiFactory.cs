@@ -191,6 +191,7 @@ public class ProceduralUiFactory
         textComponent.fontSize = fontSize;
         textComponent.alignment = TextAnchor.MiddleCenter;
         textComponent.color = textColor;
+        textComponent.supportRichText = false;
         textComponent.raycastTarget = false;
 
         UiButtonSkinVariant skinVariant = ResolveButtonSkinVariant(normalColor);
@@ -368,6 +369,7 @@ public class ProceduralUiFactory
         UiSkinService.ApplyBodyFontForStyle(textComponent, fontStyle);
         textComponent.color = textColor;
         textComponent.alignment = alignment;
+        textComponent.supportRichText = false;
         textComponent.raycastTarget = false;
         return textComponent;
     }

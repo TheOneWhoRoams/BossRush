@@ -3,6 +3,8 @@ using UnityEngine;
 public class BossBuilderToolbarRefs
 {
     public UnityEngine.UI.Button BackButton;
+    public UnityEngine.UI.Image ArchetypeBadgeImage;
+    public UnityEngine.UI.Text ArchetypeBadgeText;
     public UnityEngine.UI.InputField NameInputField;
     public UnityEngine.UI.Button AddNodeButton;
     public UnityEngine.UI.Text AddNodeButtonLabel;
@@ -65,81 +67,22 @@ public static class BossBuilderToolbarBuilder
         barLayout.childForceExpandWidth = false;
         barLayout.childForceExpandHeight = true;
 
-        refs.BackButton = CreateToolbarButton(
-            ui,
-            "BackButton",
-            "Main Menu",
-            topBarRect,
-            106f,
-            new Color(0.20f, 0.16f, 0.14f, 1f),
-            new Color(0.28f, 0.22f, 0.19f, 1f)
-        );
-
-        refs.NameInputField = ui.CreateInputField(
-            "BlueprintNameInput",
-            topBarRect,
-            defaultBlueprintName,
-            "Boss name...",
-            128f,
-            32
-        );
+        refs.BackButton = CreateToolbarButton(ui, "BackButton", "Main Menu", topBarRect, 106f, new Color(0.20f, 0.16f, 0.14f, 1f), new Color(0.28f, 0.22f, 0.19f, 1f));
+        BuildArchetypeBadge(topBarRect, ui, workingBlueprint, refs);
+        refs.NameInputField = ui.CreateInputField("BlueprintNameInput", topBarRect, defaultBlueprintName, "Boss name...", 122f, 32);
 
         GameObject enrageThresholdLabelObj;
         GameObject enrageModifierLabelObj;
         GameObject healPunishLabelObj;
         GameObject paceLabelObj;
-        BuildToolTray(
-            topBarRect,
-            ui,
-            dropdownBuilder,
-            presets,
-            workingBlueprint,
-            refs,
-            out enrageThresholdLabelObj,
-            out enrageModifierLabelObj,
-            out healPunishLabelObj,
-            out paceLabelObj
-        );
+        BuildToolTray(topBarRect, ui, dropdownBuilder, presets, workingBlueprint, refs, out enrageThresholdLabelObj, out enrageModifierLabelObj, out healPunishLabelObj, out paceLabelObj);
         BuildDualThreatMeters(topBarRect, ui, refs);
 
-        refs.CopyJsonButton = CreateToolbarButton(
-            ui,
-            "CopyJsonButton",
-            "Copy Code",
-            topBarRect,
-            108f,
-            new Color(0.20f, 0.16f, 0.14f, 1f),
-            new Color(0.28f, 0.22f, 0.19f, 1f)
-        );
+        refs.CopyJsonButton = CreateToolbarButton(ui, "CopyJsonButton", "Copy Code", topBarRect, 104f, new Color(0.20f, 0.16f, 0.14f, 1f), new Color(0.28f, 0.22f, 0.19f, 1f));
+        refs.SaveButton = CreateToolbarButton(ui, "SaveButton", "Save", topBarRect, 74f, new Color(0.18f, 0.52f, 0.34f, 1f), new Color(0.24f, 0.65f, 0.43f, 1f));
+        refs.SaveAndFightButton = CreateToolbarButton(ui, "SaveAndFightButton", "Save & Fight", topBarRect, 122f, new Color(0.76f, 0.22f, 0.20f, 1f), new Color(0.88f, 0.28f, 0.26f, 1f));
 
-        refs.SaveButton = CreateToolbarButton(
-            ui,
-            "SaveButton",
-            "Save",
-            topBarRect,
-            76f,
-            new Color(0.18f, 0.52f, 0.34f, 1f),
-            new Color(0.24f, 0.65f, 0.43f, 1f)
-        );
-
-        refs.SaveAndFightButton = CreateToolbarButton(
-            ui,
-            "SaveAndFightButton",
-            "Save & Fight",
-            topBarRect,
-            128f,
-            new Color(0.76f, 0.22f, 0.20f, 1f),
-            new Color(0.88f, 0.28f, 0.26f, 1f)
-        );
-
-        BossBuilderTooltipCatalog.AttachToolbarTooltips(
-            refs,
-            tooltipOverlay,
-            enrageThresholdLabelObj,
-            enrageModifierLabelObj,
-            healPunishLabelObj,
-            paceLabelObj
-        );
+        BossBuilderTooltipCatalog.AttachToolbarTooltips(refs, tooltipOverlay, enrageThresholdLabelObj, enrageModifierLabelObj, healPunishLabelObj, paceLabelObj);
     }
 
     private static void BuildToolTray(
@@ -357,6 +300,36 @@ public static class BossBuilderToolbarBuilder
         refs.StatusText.color = new Color(0.76f, 0.84f, 0.95f, 1f);
         refs.StatusText.alignment = TextAnchor.MiddleLeft;
         refs.StatusText.raycastTarget = false;
+    }
+
+    private static void BuildArchetypeBadge(Transform parent, ProceduralUiFactory ui, BossBlueprintData blueprint, BossBuilderToolbarRefs refs)
+    {
+        BossArchetypeId arch = BossArchetypeId.CorruptedTree;
+        if (blueprint != null) { arch = blueprint.bossArchetype; }
+        BossArchetypeDefinition def = BossArchetypeCatalog.Get(arch);
+        Color badgeBg = new Color(def.AccentColor.r * 0.36f, def.AccentColor.g * 0.36f, def.AccentColor.b * 0.36f, 0.95f);
+
+        RectTransform badgeRect = ui.CreatePanel("BossArchetypeBadge", parent, badgeBg, false);
+        UnityEngine.UI.LayoutElement elem = badgeRect.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+        elem.preferredWidth = 74f;
+        elem.minWidth = 74f;
+        refs.ArchetypeBadgeImage = badgeRect.GetComponent<UnityEngine.UI.Image>();
+
+        UnityEngine.UI.Outline outline = badgeRect.gameObject.AddComponent<UnityEngine.UI.Outline>();
+        outline.effectColor = new Color(def.AccentColor.r, def.AccentColor.g, def.AccentColor.b, 0.78f);
+        outline.effectDistance = new Vector2(1.2f, -1.2f);
+
+        GameObject txtObj = new GameObject("BadgeLabel");
+        txtObj.transform.SetParent(badgeRect, false);
+        ProceduralUiFactory.StretchFull(txtObj.AddComponent<RectTransform>());
+        refs.ArchetypeBadgeText = txtObj.AddComponent<UnityEngine.UI.Text>();
+        refs.ArchetypeBadgeText.font = ui.UiFont;
+        refs.ArchetypeBadgeText.text = def.ShortTag;
+        refs.ArchetypeBadgeText.fontSize = 12;
+        refs.ArchetypeBadgeText.fontStyle = FontStyle.Bold;
+        refs.ArchetypeBadgeText.color = UiSkinService.WarmBoneText;
+        refs.ArchetypeBadgeText.alignment = TextAnchor.MiddleCenter;
+        refs.ArchetypeBadgeText.raycastTarget = false;
     }
 
     private static UnityEngine.UI.Button CreateToolbarButton(
