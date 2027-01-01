@@ -18,6 +18,7 @@ public static class RoundRobinBeamsHelper
     public const float OuterBeamRange = 33.0f;
     public const float BeamHeightAboveFloor = 1.55f;
     public const float TelegraphLeadSeconds = 0.68f;
+    public const float PreFireLockLeadSeconds = 0.55f;
     public const float LockFlashSeconds = 0.16f;
     public const float BeamVisualDuration = 0.44f;
     public const float BeamDamageDuration = 0.34f;
@@ -276,16 +277,22 @@ public static class RoundRobinBeamsHelper
             return 0f;
         }
 
-        float telegraphStart = fireTime - TelegraphLeadSeconds;
-        if (step == 1 && telegraphStart > (initialWindup * 0.28f))
+        float lockTime = initialWindup - PreFireLockLeadSeconds;
+        if (lockTime < 0f)
         {
-            // Reveal both CW and CCW side sigils early during wind-up so player sees pincer direction immediately
-            telegraphStart = initialWindup * 0.28f;
+            lockTime = 0f;
         }
 
-        if (telegraphStart < 0f)
+        float telegraphStart = fireTime - TelegraphLeadSeconds;
+        if (step == 1 && telegraphStart > lockTime)
         {
-            return 0f;
+            // Reveal both CW and CCW side sigils right when the wheel orientation locks
+            telegraphStart = lockTime;
+        }
+
+        if (telegraphStart < lockTime)
+        {
+            return lockTime;
         }
 
         return telegraphStart;

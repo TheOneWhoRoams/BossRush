@@ -239,8 +239,8 @@ public class TutorialGauntletCombatSteps
         _ui.SetStep(
             8,
             _totalSteps,
-            "Combat — Ranged Shot",
-            "The crystal floated out of reach! Hold R to aim manually at the crystal while charging, then release to shatter it.",
+            "Combat — Throwing Axe",
+            "The crystal floated out of reach! Hold R to ready a throwing axe, aim slightly high for distance drop, and release to shatter it.",
             _cyanAccent
         );
 

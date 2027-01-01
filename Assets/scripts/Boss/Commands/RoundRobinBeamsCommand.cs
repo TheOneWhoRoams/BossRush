@@ -4,6 +4,7 @@ using UnityEngine;
 public class RoundRobinBeamsCommand : IBossCommand
 {
     private const float MinInitialWindup = 0.65f;
+    private const float PreFireLockLeadSeconds = RoundRobinBeamsHelper.PreFireLockLeadSeconds;
     private const float MinPostWaveRecovery = 1.45f;
     private const float PostRetractGraceDuration = 0.35f;
 
@@ -60,13 +61,19 @@ public class RoundRobinBeamsCommand : IBossCommand
         bool isReverseSweep = _modifier == BossAttackModifier.RoundRobin_ReverseSweep;
 
         float effectiveWindup = Mathf.Max(MinInitialWindup, _windupDuration * context.ActiveWindupMultiplier);
-        float startYaw = ComputeStartYaw(trunkCenterXZ, context.PlayerTransform);
+        float lockTime = effectiveWindup - PreFireLockLeadSeconds;
+        if (lockTime < 0f)
+        {
+            lockTime = 0f;
+        }
+
+        float trackedYaw = ComputeStartYaw(trunkCenterXZ, context.PlayerTransform);
 
         float totalWaveDuration;
         int spokeCount = RoundRobinBeamsHelper.BuildSchedule(
             _scheduleBuffer,
             beamCount,
-            startYaw,
+            trackedYaw,
             effectiveWindup,
             isTwinSpokes,
             isReverseSweep,
@@ -78,12 +85,32 @@ public class RoundRobinBeamsCommand : IBossCommand
 
         float elapsed = 0f;
         bool switchedToWaveLoop = false;
+        bool wheelOrientationLocked = false;
 
         while (elapsed < totalWaveDuration)
         {
             elapsed = elapsed + Time.deltaTime;
             Vector3 corePos = context.CoreWorldPosition;
             context.UpdateBossAudioLoopPosition(corePos);
+
+            if (wheelOrientationLocked == false)
+            {
+                if (context.PlayerTransform != null)
+                {
+                    float currentPlayerYaw = ComputeStartYaw(trunkCenterXZ, context.PlayerTransform);
+                    float yawDelta = Mathf.DeltaAngle(trackedYaw, currentPlayerYaw);
+                    if (Mathf.Abs(yawDelta) > 0.001f)
+                    {
+                        ShiftScheduleYaw(_scheduleBuffer, spokeCount, yawDelta);
+                        trackedYaw = currentPlayerYaw;
+                    }
+                }
+
+                if (elapsed >= lockTime)
+                {
+                    wheelOrientationLocked = true;
+                }
+            }
 
             if (switchedToWaveLoop == false)
             {
@@ -235,6 +262,21 @@ public class RoundRobinBeamsCommand : IBossCommand
         }
 
         return Mathf.Atan2(toPlayer.x, toPlayer.z) * Mathf.Rad2Deg;
+    }
+
+    private void ShiftScheduleYaw(RoundRobinSpokeEntry[] buffer, int spokeCount, float yawDelta)
+    {
+        if (buffer == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < spokeCount; i++)
+        {
+            RoundRobinSpokeEntry entry = buffer[i];
+            entry.YawDegrees = entry.YawDegrees + yawDelta;
+            buffer[i] = entry;
+        }
     }
 
     private float ClampNonNegative(float value)

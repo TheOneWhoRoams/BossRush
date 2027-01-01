@@ -28,9 +28,11 @@ public struct PlayerRangedAttackConfig
 
 public class PlayerRangedAttackRunner
 {
-    private const float ChargedCubeScaleMultiplier = 1.4f;
+    private const float MinAimConvergenceDistance = 3.0f;
     private const float CrosshairSize = 6f;
 
+    private readonly PlayerThrowingAxePool _axePool = new PlayerThrowingAxePool();
+    private readonly RaycastHit[] _aimRayBuffer = new RaycastHit[12];
     private float _chargeTimer;
     private float _staminaSpentDuringCharge;
     private bool _isCharged;
@@ -41,13 +43,25 @@ public class PlayerRangedAttackRunner
         get { return _isCharged; }
     }
 
-    public void Initialize(Transform chargeCube)
+    public void Initialize(Transform ownerRoot, Transform chargeCube)
     {
         if (chargeCube != null)
         {
             _cubeBaseScale = chargeCube.localScale;
             chargeCube.gameObject.SetActive(false);
         }
+
+        _axePool.Initialize(ownerRoot);
+    }
+
+    public void HideActiveProjectiles()
+    {
+        _axePool.HideAll();
+    }
+
+    public void DisposeProjectiles()
+    {
+        _axePool.Dispose();
     }
 
     public float GetChargeProgress(PlayerStateMachine stateMachine, float chargeTime)
@@ -102,6 +116,9 @@ public class PlayerRangedAttackRunner
         float rangedStaminaCost,
         float cubeSpinSpeed)
     {
+        float dt = Time.deltaTime;
+        _axePool.Tick(dt);
+
         if (stateMachine.IsShooting == false)
         {
             return;
@@ -117,26 +134,13 @@ public class PlayerRangedAttackRunner
             return;
         }
 
-        float dt = Time.deltaTime;
         _chargeTimer = _chargeTimer + dt;
         DrainChargeStamina(resources, chargeTime, rangedStaminaCost, dt);
-
-        if (chargeCube != null)
-        {
-            float spinAmount = cubeSpinSpeed * dt;
-            chargeCube.Rotate(Vector3.up * spinAmount, Space.Self);
-        }
 
         if (_chargeTimer >= chargeTime)
         {
             FlushRemainingChargeStamina(resources, rangedStaminaCost);
             _isCharged = true;
-
-            if (chargeCube != null)
-            {
-                chargeCube.localScale = _cubeBaseScale * ChargedCubeScaleMultiplier;
-            }
-
             owner.NotifyRangedChargeReady();
         }
     }
@@ -164,7 +168,7 @@ public class PlayerRangedAttackRunner
         if (_isCharged == true)
         {
             FlushRemainingChargeStamina(resources, config.StaminaCost);
-            FireRaycast(owner, chargeCube, targetLayers, config);
+            LaunchThrowingAxe(owner, chargeCube, targetLayers, config);
         }
 
         _staminaSpentDuringCharge = 0f;
@@ -237,7 +241,7 @@ public class PlayerRangedAttackRunner
         }
     }
 
-    private void FireRaycast(
+    private void LaunchThrowingAxe(
         PlayerCombat owner,
         Transform chargeCube,
         LayerMask targetLayers,
@@ -252,55 +256,72 @@ public class PlayerRangedAttackRunner
         Vector3 screenCenter = new Vector3(0.5f, 0.5f, 0f);
         Ray ray = mainCamera.ViewportPointToRay(screenCenter);
 
-        RaycastHit hit;
-        bool hitSomething = Physics.Raycast(ray, out hit, config.Range, targetLayers);
-
-        Vector3 shotStart = owner.transform.position + (Vector3.up * 0.25f);
+        Vector3 launchOrigin = owner.transform.position + (Vector3.up * 1.15f);
         if (chargeCube != null)
         {
-            shotStart = chargeCube.position;
+            launchOrigin = chargeCube.position;
         }
 
-        Vector3 shotEnd = ray.origin + (ray.direction * config.Range);
-        if (hitSomething == true)
+        Vector3 aimPoint = ResolveAimConvergencePoint(ray, owner.transform, config.Range, targetLayers);
+        Vector3 launchDir = aimPoint - launchOrigin;
+        if (launchDir.sqrMagnitude < 0.0001f)
         {
-            shotEnd = hit.point;
+            launchDir = ray.direction;
         }
+        launchDir.Normalize();
 
-        owner.NotifyRangedShotFired(shotStart, shotEnd);
-
-        if (hitSomething == false)
-        {
-            return;
-        }
-
-        ApplyRaycastHit(hit.collider, config.Damage, config.PoiseDamage);
+        owner.NotifyRangedShotFired(launchOrigin, aimPoint);
+        _axePool.Launch(owner, launchOrigin, launchDir, config.Damage, config.PoiseDamage, targetLayers);
     }
 
-    private void ApplyRaycastHit(Collider hitCollider, float rangedDamage, float rangedPoiseDamage)
+    private Vector3 ResolveAimConvergencePoint(Ray cameraRay, Transform ownerRoot, float maxRange, LayerMask targetLayers)
     {
-        BossHurtbox hurtbox = hitCollider.GetComponent<BossHurtbox>();
-        if (hurtbox == null)
-        {
-            hurtbox = hitCollider.GetComponentInParent<BossHurtbox>();
-        }
+        int queryMask = targetLayers.value | Physics.DefaultRaycastLayers;
+        int hitCount = Physics.RaycastNonAlloc(
+            cameraRay, _aimRayBuffer, maxRange, queryMask, QueryTriggerInteraction.Collide
+        );
 
-        if (hurtbox != null)
-        {
-            hurtbox.ApplyHit(rangedDamage, rangedPoiseDamage, PlayerAttackKind.Ranged);
-            return;
-        }
+        bool found = false;
+        float bestDist = float.MaxValue;
+        Vector3 bestPoint = cameraRay.origin + (cameraRay.direction * maxRange);
 
-        IDamageable target = hitCollider.GetComponentInParent<IDamageable>();
-        if (target != null)
+        for (int i = 0; i < hitCount; i++)
         {
-            target.TakeDamage(rangedDamage);
-
-            Resources targetResources = hitCollider.GetComponentInParent<Resources>();
-            if (targetResources != null && rangedPoiseDamage > 0f)
+            RaycastHit candidate = _aimRayBuffer[i];
+            Collider col = candidate.collider;
+            if (col == null || candidate.distance < MinAimConvergenceDistance)
             {
-                targetResources.TakePoiseDamage(rangedPoiseDamage);
+                continue;
+            }
+
+            if (ownerRoot != null && col.transform.IsChildOf(ownerRoot) == true)
+            {
+                continue;
+            }
+
+            if (col.isTrigger == true)
+            {
+                bool isDamageTrigger = col.GetComponentInParent<BossHurtbox>() != null
+                    || col.GetComponentInParent<IDamageable>() != null;
+                if (isDamageTrigger == false)
+                {
+                    continue;
+                }
+            }
+
+            if (candidate.distance < bestDist)
+            {
+                bestDist = candidate.distance;
+                bestPoint = candidate.point;
+                found = true;
             }
         }
+
+        if (found == true)
+        {
+            return bestPoint;
+        }
+
+        return cameraRay.origin + (cameraRay.direction * maxRange);
     }
 }

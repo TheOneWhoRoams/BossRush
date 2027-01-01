@@ -14,6 +14,12 @@ public class BossDeath : MonoBehaviour
     private const float FallbackBoundsSize = 2f;
 
     private bool _hasDied;
+    private BossDeathCutscene _deathCutscene;
+
+    public BossDeathCutscene ActiveCutscene
+    {
+        get { return _deathCutscene; }
+    }
 
     private void Awake()
     {
@@ -25,6 +31,31 @@ public class BossDeath : MonoBehaviour
         if (shatterEffect == null)
         {
             shatterEffect = GetComponent<ShatterEffect>();
+        }
+
+        EnsureDeathCutsceneComponent();
+    }
+
+    private void EnsureDeathCutsceneComponent()
+    {
+        if (_deathCutscene != null)
+        {
+            return;
+        }
+
+        BossTreeVisualController treeVisuals = GetComponent<BossTreeVisualController>();
+        if (treeVisuals == null)
+        {
+            treeVisuals = GetComponentInParent<BossTreeVisualController>();
+        }
+
+        if (treeVisuals != null)
+        {
+            _deathCutscene = treeVisuals.GetComponent<BossDeathCutscene>();
+            if (_deathCutscene == null)
+            {
+                _deathCutscene = treeVisuals.gameObject.AddComponent<BossDeathCutscene>();
+            }
         }
     }
 
@@ -52,6 +83,23 @@ public class BossDeath : MonoBehaviour
         }
 
         _hasDied = true;
+
+        BossTreeVisualController treeVisuals = GetComponent<BossTreeVisualController>();
+        if (treeVisuals == null)
+        {
+            treeVisuals = GetComponentInParent<BossTreeVisualController>();
+        }
+
+        if (treeVisuals != null)
+        {
+            _deathCutscene = treeVisuals.GetComponent<BossDeathCutscene>();
+            if (_deathCutscene == null)
+            {
+                _deathCutscene = treeVisuals.gameObject.AddComponent<BossDeathCutscene>();
+            }
+            _deathCutscene.PlayDeathCutscene();
+            return;
+        }
 
         Bounds explosionBounds = CalculateExplosionBounds();
         HideBossObjects();

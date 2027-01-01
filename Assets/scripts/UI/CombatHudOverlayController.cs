@@ -19,6 +19,8 @@ public class CombatHudOverlayController
     private bool _isTutorialMode;
     private string _resolvedBossDisplayName = "Corrupted Tree";
     private Coroutine _outcomeCoroutine;
+    private BossDeathCutscene _boundDeathCutscene;
+    private string _pendingVictoryStatsLine = "";
 
     public bool IsPaused { get { return _isPaused; } }
     public bool IsEncounterEnded { get { return _isEncounterEnded; } }
@@ -62,6 +64,7 @@ public class CombatHudOverlayController
 
     public void ResetPauseOnDisable()
     {
+        UnbindDeathCutscene();
         if (_isPaused == true)
         {
             Time.timeScale = 1f;
@@ -130,7 +133,30 @@ public class CombatHudOverlayController
         if (_layout != null) { _layout.SetOverlayVisible(false); }
     }
 
+    public void TriggerVictoryOrWaitForCutscene(bool isPreviewOverrideActive, string statsLine, BossDeathCutscene deathCutscene)
+    {
+        if (isPreviewOverrideActive == false && deathCutscene != null && deathCutscene.HasCompleted == false)
+        {
+            _pendingVictoryStatsLine = statsLine;
+            if (_boundDeathCutscene != deathCutscene)
+            {
+                UnbindDeathCutscene();
+                _boundDeathCutscene = deathCutscene;
+                _boundDeathCutscene.OnCutsceneCompleted += HandleDeathCutsceneCompleted;
+            }
+            deathCutscene.PlayDeathCutscene();
+            return;
+        }
+
+        TriggerEncounterOutcome(true, isPreviewOverrideActive, statsLine);
+    }
+
     public void TriggerEncounterOutcome(bool isVictory, bool isPreviewOverrideActive, string statsLine)
+    {
+        TriggerEncounterOutcomeWithDelay(isVictory, isPreviewOverrideActive, statsLine, _outcomeDelaySeconds);
+    }
+
+    public void TriggerEncounterOutcomeWithDelay(bool isVictory, bool isPreviewOverrideActive, string statsLine, float delaySeconds)
     {
         if (_isEncounterEnded == true) { return; }
 
@@ -142,7 +168,7 @@ public class CombatHudOverlayController
         StopOutcomeCoroutineIfActive();
         if (_coroutineHost != null)
         {
-            _outcomeCoroutine = _coroutineHost.StartCoroutine(ShowOutcomeAfterDelayRoutine(isPreviewOverrideActive, statsLine));
+            _outcomeCoroutine = _coroutineHost.StartCoroutine(ShowOutcomeAfterDelayRoutine(isPreviewOverrideActive, statsLine, delaySeconds));
         }
     }
 
@@ -215,6 +241,21 @@ public class CombatHudOverlayController
         }
     }
 
+    private void UnbindDeathCutscene()
+    {
+        if (_boundDeathCutscene != null)
+        {
+            _boundDeathCutscene.OnCutsceneCompleted -= HandleDeathCutsceneCompleted;
+            _boundDeathCutscene = null;
+        }
+    }
+
+    private void HandleDeathCutsceneCompleted()
+    {
+        UnbindDeathCutscene();
+        TriggerEncounterOutcomeWithDelay(true, false, _pendingVictoryStatsLine, 0.15f);
+    }
+
     private void StopOutcomeCoroutineIfActive()
     {
         if (_outcomeCoroutine != null && _coroutineHost != null)
@@ -224,9 +265,9 @@ public class CombatHudOverlayController
         }
     }
 
-    private IEnumerator ShowOutcomeAfterDelayRoutine(bool isPreviewOverrideActive, string statsLine)
+    private IEnumerator ShowOutcomeAfterDelayRoutine(bool isPreviewOverrideActive, string statsLine, float delaySeconds)
     {
-        float wait = _outcomeDelaySeconds;
+        float wait = delaySeconds;
         if (wait < 0f) { wait = 0f; }
 
         float waitElapsed = 0f;

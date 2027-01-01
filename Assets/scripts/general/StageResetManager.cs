@@ -47,6 +47,12 @@ public class StageResetManager : MonoBehaviour
             bossBrain.StopAndReset();
         }
 
+        // CombatHudController + BossDeathCutscene own Victory/Defeat overlays and scene reload when present
+        if (FindAnyObjectByType<CombatHudController>() != null)
+        {
+            return;
+        }
+
         if (_isResetting == true)
         {
             return;

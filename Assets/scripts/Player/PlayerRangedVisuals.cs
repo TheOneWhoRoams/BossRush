@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Rendering;
 
 public class PlayerRangedVisuals
 {
@@ -8,18 +7,10 @@ public class PlayerRangedVisuals
     private Transform _chargeOuterRing;
     private Transform _chargeReadyHalo;
 
-    private Renderer[] _chargeCoreRenderers;
-    private Renderer[] _chargeRingRenderers;
-    private MaterialPropertyBlock _chargePropertyBlock;
-    private int _baseColorPropId;
+    private PlayerThrowingAxeVisualRefs _heldAxe;
+    private Material[] _ownedFallbackMaterials;
+    private MaterialPropertyBlock _edgeGlintBlock;
     private int _emissionColorPropId;
-    private int _legacyColorPropId;
-
-    private float _chargeSpinAngle;
-
-    private Transform _shotBeamTransform;
-    private float _shotBeamTimer;
-    private float _shotBeamLength;
 
     public void Initialize(
         string ownerName,
@@ -34,13 +25,28 @@ public class PlayerRangedVisuals
         _chargeOuterRing = chargeOuterRing;
         _chargeReadyHalo = chargeReadyHalo;
 
-        InitializeChargeVisuals();
-        InitializeShotBeam(ownerName, shotBeamMaterial);
+        _edgeGlintBlock = new MaterialPropertyBlock();
+        _emissionColorPropId = Shader.PropertyToID("_EmissionColor");
+
+        HideLegacyOrbVisuals();
+
+        if (_chargeCubeRoot != null)
+        {
+            Transform playerRoot = _chargeCubeRoot.root;
+            _heldAxe = PlayerThrowingAxeBuilder.BuildHeldAxeVisual(_chargeCubeRoot, playerRoot, out _ownedFallbackMaterials);
+            if (_heldAxe.RootObject != null)
+            {
+                _heldAxe.RootObject.SetActive(false);
+            }
+        }
     }
 
     public void ResetChargeSpin()
     {
-        _chargeSpinAngle = 0f;
+        if (_heldAxe.EdgeRenderer != null)
+        {
+            _heldAxe.EdgeRenderer.SetPropertyBlock(null);
+        }
     }
 
     public void HandleRangedShotFired(
@@ -49,58 +55,17 @@ public class PlayerRangedVisuals
         float shotBeamDuration,
         float shotBeamThickness)
     {
-        if (_shotBeamTransform == null)
-        {
-            return;
-        }
-
-        Vector3 delta = endPoint - startPoint;
-        float distance = delta.magnitude;
-        if (distance < 0.05f)
-        {
-            return;
-        }
-
-        _shotBeamLength = distance;
-        _shotBeamTimer = shotBeamDuration;
-
-        _shotBeamTransform.position = startPoint + (delta * 0.5f);
-        _shotBeamTransform.rotation = Quaternion.LookRotation(delta / distance);
-        _shotBeamTransform.localScale = new Vector3(shotBeamThickness, shotBeamThickness, _shotBeamLength);
-        _shotBeamTransform.gameObject.SetActive(true);
+        HideHeldAxe();
     }
 
     public void UpdateShotBeam(float dt, float shotBeamDuration, float shotBeamThickness)
     {
-        if (_shotBeamTransform == null)
-        {
-            return;
-        }
-
-        if (_shotBeamTimer <= 0f)
-        {
-            return;
-        }
-
-        _shotBeamTimer = _shotBeamTimer - dt;
-        if (_shotBeamTimer <= 0f)
-        {
-            HideShotBeam();
-            return;
-        }
-
-        float ratio = Mathf.Clamp01(_shotBeamTimer / shotBeamDuration);
-        float currentWidth = shotBeamThickness * ratio;
-        _shotBeamTransform.localScale = new Vector3(currentWidth, currentWidth, _shotBeamLength);
+        // Projectile visuals are driven directly by PlayerThrowingAxePool during ballistic flight.
     }
 
     public void HideShotBeam()
     {
-        _shotBeamTimer = 0f;
-        if (_shotBeamTransform != null)
-        {
-            _shotBeamTransform.gameObject.SetActive(false);
-        }
+        HideHeldAxe();
     }
 
     public void UpdateChargeVisuals(
@@ -122,236 +87,130 @@ public class PlayerRangedVisuals
 
         if (isShooting == false)
         {
-            if (_chargeReadyHalo != null && _chargeReadyHalo.gameObject.activeSelf == true)
-            {
-                _chargeReadyHalo.gameObject.SetActive(false);
-            }
+            HideHeldAxe();
             return;
         }
 
-        PositionChargeCubeOnHand(leftHandPivot, chargeHandOffset);
+        HideLegacyOrbVisuals();
+        PositionHeldAxeAnchor(leftHandPivot, chargeHandOffset, progress);
 
-        float spinRate = Mathf.Lerp(160f, 620f, progress);
-        if (isCharged == true)
+        if (_heldAxe.RootObject != null && _heldAxe.RootObject.activeSelf == false)
         {
-            spinRate = 480f;
+            _heldAxe.RootObject.SetActive(true);
         }
-        _chargeSpinAngle = _chargeSpinAngle + (spinRate * dt);
 
-        Color activeColor;
-        float emissionMultiplier;
-        ComputeActiveColorAndEmission(
-            idleTime,
-            progress,
-            isCharged,
-            chargingStartColor,
-            chargingEndColor,
-            chargedReadyColor,
-            out activeColor,
-            out emissionMultiplier
-        );
+        if (_heldAxe.SpinPivot != null)
+        {
+            // Draw hatchet back into a cocked throwing pose as charge progresses
+            float cockPitch = Mathf.Lerp(-8f, -52f, progress);
+            float readyJitter = 0f;
+            if (isCharged == true)
+            {
+                readyJitter = Mathf.Sin(idleTime * 34f) * 3.2f;
+            }
+            _heldAxe.SpinPivot.localRotation = Quaternion.Euler(cockPitch + readyJitter, 0f, -8f);
+        }
 
-        UpdateChargeCore(idleTime, progress, isCharged, activeColor, emissionMultiplier);
-        UpdateChargeRing(idleTime, progress, isCharged, activeColor, emissionMultiplier);
-        UpdateChargeReadyHalo(idleTime, isCharged);
+        UpdateEdgeReadyGlint(idleTime, progress, isCharged, chargedReadyColor);
     }
 
     public void Dispose()
     {
-        if (_shotBeamTransform != null)
+        if (_heldAxe.RootObject != null)
         {
-            Object.Destroy(_shotBeamTransform.gameObject);
-            _shotBeamTransform = null;
+            Object.Destroy(_heldAxe.RootObject);
+            _heldAxe.RootObject = null;
+            _heldAxe.SpinPivot = null;
+            _heldAxe.EdgeRenderer = null;
+        }
+
+        PlayerThrowingAxeBuilder.DisposeMaterialArray(ref _ownedFallbackMaterials);
+    }
+
+    private void HideHeldAxe()
+    {
+        if (_heldAxe.RootObject != null && _heldAxe.RootObject.activeSelf == true)
+        {
+            _heldAxe.RootObject.SetActive(false);
+        }
+
+        if (_heldAxe.EdgeRenderer != null)
+        {
+            _heldAxe.EdgeRenderer.SetPropertyBlock(null);
         }
     }
 
-    private void InitializeChargeVisuals()
+    private void HideLegacyOrbVisuals()
     {
-        _chargePropertyBlock = new MaterialPropertyBlock();
-        _baseColorPropId = Shader.PropertyToID("_BaseColor");
-        _emissionColorPropId = Shader.PropertyToID("_EmissionColor");
-        _legacyColorPropId = Shader.PropertyToID("_Color");
-
-        if (_chargeCore != null)
+        if (_chargeCore != null && _chargeCore.gameObject.activeSelf == true)
         {
-            _chargeCoreRenderers = _chargeCore.GetComponentsInChildren<Renderer>(true);
-        }
-        else
-        {
-            _chargeCoreRenderers = new Renderer[0];
+            _chargeCore.gameObject.SetActive(false);
         }
 
-        if (_chargeOuterRing != null)
+        if (_chargeOuterRing != null && _chargeOuterRing.gameObject.activeSelf == true)
         {
-            _chargeRingRenderers = _chargeOuterRing.GetComponentsInChildren<Renderer>(true);
-        }
-        else
-        {
-            _chargeRingRenderers = new Renderer[0];
+            _chargeOuterRing.gameObject.SetActive(false);
         }
 
-        if (_chargeReadyHalo != null)
+        if (_chargeReadyHalo != null && _chargeReadyHalo.gameObject.activeSelf == true)
         {
             _chargeReadyHalo.gameObject.SetActive(false);
         }
-    }
 
-    private void InitializeShotBeam(string ownerName, Material shotBeamMaterial)
-    {
-        GameObject beamObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        beamObj.name = ownerName + "_RangedShotBeam";
-
-        Collider beamCol = beamObj.GetComponent<Collider>();
-        if (beamCol != null)
+        if (_chargeCubeRoot != null)
         {
-            Object.Destroy(beamCol);
-        }
-
-        Renderer beamRenderer = beamObj.GetComponent<Renderer>();
-        if (beamRenderer != null)
-        {
-            if (shotBeamMaterial != null)
+            Renderer rootRenderer = _chargeCubeRoot.GetComponent<Renderer>();
+            if (rootRenderer != null && rootRenderer.enabled == true)
             {
-                beamRenderer.sharedMaterial = shotBeamMaterial;
+                rootRenderer.enabled = false;
             }
-
-            beamRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            beamRenderer.receiveShadows = false;
         }
-
-        beamObj.SetActive(false);
-        _shotBeamTransform = beamObj.transform;
     }
 
-    private void PositionChargeCubeOnHand(Transform leftHandPivot, Vector3 chargeHandOffset)
+    private void PositionHeldAxeAnchor(Transform leftHandPivot, Vector3 chargeHandOffset, float progress)
     {
         if (leftHandPivot != null)
         {
-            Vector3 desiredWorldPos = leftHandPivot.TransformPoint(chargeHandOffset);
+            Vector3 drawOffset = chargeHandOffset + new Vector3(-0.18f, 0.36f + (0.14f * progress), -0.02f - (0.12f * progress));
+            Vector3 desiredWorldPos = leftHandPivot.TransformPoint(drawOffset);
             if (_chargeCubeRoot.parent != null)
             {
                 _chargeCubeRoot.localPosition = _chargeCubeRoot.parent.InverseTransformPoint(desiredWorldPos);
+                _chargeCubeRoot.localRotation = Quaternion.identity;
             }
             else
             {
                 _chargeCubeRoot.position = desiredWorldPos;
+                _chargeCubeRoot.rotation = leftHandPivot.rotation;
             }
         }
-
-        _chargeCubeRoot.localRotation = Quaternion.identity;
     }
 
-    private void ComputeActiveColorAndEmission(
-        float idleTime,
-        float progress,
-        bool isCharged,
-        Color chargingStartColor,
-        Color chargingEndColor,
-        Color chargedReadyColor,
-        out Color activeColor,
-        out float emissionMultiplier)
+    private void UpdateEdgeReadyGlint(float idleTime, float progress, bool isCharged, Color chargedReadyColor)
     {
-        if (isCharged == true)
-        {
-            float pulse = 0.5f + (0.5f * Mathf.Sin(idleTime * 22f));
-            activeColor = Color.Lerp(chargedReadyColor, Color.white, pulse * 0.35f);
-            emissionMultiplier = Mathf.Lerp(2.4f, 4.0f, pulse);
-        }
-        else
-        {
-            activeColor = Color.Lerp(chargingStartColor, chargingEndColor, progress);
-            emissionMultiplier = Mathf.Lerp(0.8f, 2.0f, progress);
-        }
-    }
-
-    private void UpdateChargeCore(float idleTime, float progress, bool isCharged, Color activeColor, float emissionMultiplier)
-    {
-        if (_chargeCore == null)
+        if (_heldAxe.EdgeRenderer == null || _edgeGlintBlock == null)
         {
             return;
         }
 
-        float coreScale;
-        if (isCharged == true)
-        {
-            float pulse = 0.5f + (0.5f * Mathf.Sin(idleTime * 22f));
-            coreScale = Mathf.Lerp(1.15f, 1.38f, pulse);
-        }
-        else
-        {
-            coreScale = Mathf.Lerp(0.45f, 1.05f, progress);
-        }
-
-        _chargeCore.localScale = new Vector3(coreScale, coreScale, coreScale);
-        _chargeCore.localRotation = Quaternion.Euler(_chargeSpinAngle * 0.6f, _chargeSpinAngle, _chargeSpinAngle * 0.35f);
-        ApplyChargeColor(_chargeCoreRenderers, activeColor, emissionMultiplier);
-    }
-
-    private void UpdateChargeRing(float idleTime, float progress, bool isCharged, Color activeColor, float emissionMultiplier)
-    {
-        if (_chargeOuterRing == null)
-        {
-            return;
-        }
-
-        float ringScale;
         if (isCharged == true)
         {
             float pulse = 0.5f + (0.5f * Mathf.Sin(idleTime * 18f));
-            ringScale = Mathf.Lerp(1.15f, 1.32f, pulse);
+            Color glint = Color.Lerp(new Color(0.85f, 0.92f, 1.0f, 1f), chargedReadyColor, 0.45f) * Mathf.Lerp(1.1f, 2.4f, pulse);
+            _edgeGlintBlock.Clear();
+            _edgeGlintBlock.SetColor(_emissionColorPropId, glint);
+            _heldAxe.EdgeRenderer.SetPropertyBlock(_edgeGlintBlock);
+        }
+        else if (progress > 0.05f)
+        {
+            Color faintSheen = new Color(0.75f, 0.85f, 0.95f, 1f) * (progress * 0.45f);
+            _edgeGlintBlock.Clear();
+            _edgeGlintBlock.SetColor(_emissionColorPropId, faintSheen);
+            _heldAxe.EdgeRenderer.SetPropertyBlock(_edgeGlintBlock);
         }
         else
         {
-            ringScale = Mathf.Lerp(2.15f, 0.92f, progress);
-        }
-
-        _chargeOuterRing.localScale = new Vector3(ringScale, ringScale, ringScale);
-        _chargeOuterRing.localRotation = Quaternion.Euler(0f, 0f, -_chargeSpinAngle * 0.85f);
-        ApplyChargeColor(_chargeRingRenderers, activeColor, emissionMultiplier * 0.9f);
-    }
-
-    private void UpdateChargeReadyHalo(float idleTime, bool isCharged)
-    {
-        if (_chargeReadyHalo == null)
-        {
-            return;
-        }
-
-        if (_chargeReadyHalo.gameObject.activeSelf != isCharged)
-        {
-            _chargeReadyHalo.gameObject.SetActive(isCharged);
-        }
-
-        if (isCharged == true)
-        {
-            float pulse = 0.5f + (0.5f * Mathf.Sin((idleTime * 18f) + 1.2f));
-            float haloScale = Mathf.Lerp(1.25f, 1.50f, pulse);
-            _chargeReadyHalo.localScale = new Vector3(haloScale, haloScale, haloScale);
-            _chargeReadyHalo.localRotation = Quaternion.Euler(0f, 0f, (_chargeSpinAngle * 0.6f) + 45f);
-        }
-    }
-
-    private void ApplyChargeColor(Renderer[] renderers, Color color, float emissionIntensity)
-    {
-        if (renderers == null || _chargePropertyBlock == null)
-        {
-            return;
-        }
-
-        Color emissive = color * emissionIntensity;
-
-        _chargePropertyBlock.Clear();
-        _chargePropertyBlock.SetColor(_baseColorPropId, color);
-        _chargePropertyBlock.SetColor(_legacyColorPropId, color);
-        _chargePropertyBlock.SetColor(_emissionColorPropId, emissive);
-
-        for (int i = 0; i < renderers.Length; i++)
-        {
-            Renderer r = renderers[i];
-            if (r != null)
-            {
-                r.SetPropertyBlock(_chargePropertyBlock);
-            }
+            _heldAxe.EdgeRenderer.SetPropertyBlock(null);
         }
     }
 }

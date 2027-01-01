@@ -104,7 +104,7 @@ public class PlayerCombat : MonoBehaviour
             blade.gameObject.SetActive(false);
         }
 
-        _rangedAttackRunner.Initialize(chargeCube);
+        _rangedAttackRunner.Initialize(transform, chargeCube);
     }
 
     private void OnEnable()
@@ -129,8 +129,14 @@ public class PlayerCombat : MonoBehaviour
         _stateMachine.OnStateChanged -= HandleStateChanged;
 
         _heavyChargeRunner.StopChargeIfActive(this);
+        _rangedAttackRunner.HideActiveProjectiles();
         _lightAttackBufferTimer = 0f;
         ResetMeleeTelemetry();
+    }
+
+    private void OnDestroy()
+    {
+        _rangedAttackRunner.DisposeProjectiles();
     }
 
     private void Update()
@@ -278,37 +284,10 @@ public class PlayerCombat : MonoBehaviour
         OnHeavySlamGroundImpact.Invoke(impactPos, _heavyChargeRunner.HeavyChargeProgress);
     }
 
-    internal void NotifyRangedChargeStarted()
-    {
-        if (OnRangedChargeStarted != null)
-        {
-            OnRangedChargeStarted.Invoke();
-        }
-    }
-
-    internal void NotifyRangedChargeReady()
-    {
-        if (OnRangedChargeReady != null)
-        {
-            OnRangedChargeReady.Invoke();
-        }
-    }
-
-    internal void NotifyRangedChargeStopped()
-    {
-        if (OnRangedChargeStopped != null)
-        {
-            OnRangedChargeStopped.Invoke();
-        }
-    }
-
-    internal void NotifyRangedShotFired(Vector3 shotStart, Vector3 shotEnd)
-    {
-        if (OnRangedShotFired != null)
-        {
-            OnRangedShotFired.Invoke(shotStart, shotEnd);
-        }
-    }
+    internal void NotifyRangedChargeStarted() { if (OnRangedChargeStarted != null) { OnRangedChargeStarted.Invoke(); } }
+    internal void NotifyRangedChargeReady() { if (OnRangedChargeReady != null) { OnRangedChargeReady.Invoke(); } }
+    internal void NotifyRangedChargeStopped() { if (OnRangedChargeStopped != null) { OnRangedChargeStopped.Invoke(); } }
+    internal void NotifyRangedShotFired(Vector3 shotStart, Vector3 shotEnd) { if (OnRangedShotFired != null) { OnRangedShotFired.Invoke(shotStart, shotEnd); } }
 
     private void HandleStateChanged(PlayerState previousState, PlayerState newState)
     {

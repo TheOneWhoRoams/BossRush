@@ -297,7 +297,10 @@ public class CombatAudioEventBridge : MonoBehaviour
         if (audioController != null)
         {
             audioController.StopBossLoop();
-            audioController.PlayCue(CombatAudioCueId.BossDeath);
+            if (bossTreeVisuals == null)
+            {
+                audioController.PlayCue(CombatAudioCueId.BossDeath);
+            }
         }
     }
 

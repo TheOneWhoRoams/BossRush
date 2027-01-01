@@ -218,32 +218,14 @@ public class CombatHudController : MonoBehaviour
     }
 
     public void ForceVisualPreviewState(
-        float playerHpRatio,
-        float playerTrailRatio,
-        float playerStaminaRatio,
-        int currentFlasks,
-        int maxFlasks,
-        float bossHpRatio,
-        float bossTrailRatio,
-        float bossPoiseRatio,
-        bool isPhase2,
-        bool isAiming,
-        float aimChargeProgress)
+        float playerHpRatio, float playerTrailRatio, float playerStaminaRatio, int currentFlasks, int maxFlasks,
+        float bossHpRatio, float bossTrailRatio, float bossPoiseRatio, bool isPhase2, bool isAiming, float aimChargeProgress)
     {
         if (_resourceSync != null)
         {
             _resourceSync.ForceVisualPreviewState(
-                playerHpRatio,
-                playerTrailRatio,
-                playerStaminaRatio,
-                currentFlasks,
-                maxFlasks,
-                bossHpRatio,
-                bossTrailRatio,
-                bossPoiseRatio,
-                isPhase2,
-                isAiming,
-                aimChargeProgress
+                playerHpRatio, playerTrailRatio, playerStaminaRatio, currentFlasks, maxFlasks,
+                bossHpRatio, bossTrailRatio, bossPoiseRatio, isPhase2, isAiming, aimChargeProgress
             );
         }
     }
@@ -322,11 +304,14 @@ public class CombatHudController : MonoBehaviour
 
     private void HandleBossDied()
     {
-        if (_overlayController != null)
-        {
-            bool preview = _resourceSync != null && _resourceSync.IsPreviewOverrideActive == true;
-            _overlayController.TriggerEncounterOutcome(true, preview, BuildCurrentStatsLine());
-        }
+        if (_overlayController == null) { return; }
+
+        bool preview = _resourceSync != null && _resourceSync.IsPreviewOverrideActive == true;
+        BossDeathCutscene deathCutscene = null;
+        if (bossTreeVisuals != null) { deathCutscene = bossTreeVisuals.GetComponent<BossDeathCutscene>(); }
+        if (deathCutscene == null) { deathCutscene = FindAnyObjectByType<BossDeathCutscene>(); }
+
+        _overlayController.TriggerVictoryOrWaitForCutscene(preview, BuildCurrentStatsLine(), deathCutscene);
     }
 
     private void UpdateLockOnIndicator(float unscaledDt, bool isPaused, bool isEncounterEnded)
