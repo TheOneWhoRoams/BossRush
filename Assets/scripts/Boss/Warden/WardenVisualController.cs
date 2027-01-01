@@ -17,6 +17,8 @@ public class WardenVisualController : MonoBehaviour
     [SerializeField] private bool showDebugOverlay = true;
     [SerializeField] private bool autoFacePlayer = false;
     [SerializeField] private float faceTurnSpeed = 220f;
+    [SerializeField] private float walkTestSpeed = 2.1f;
+    [SerializeField] private float walkTestRadius = 6.5f;
     [SerializeField] private Transform playerTransform;
 
     private WardenCrystalMeshBuilder _meshBuilder;
@@ -28,33 +30,24 @@ public class WardenVisualController : MonoBehaviour
     private Light _coreLight;
     private WardenPlateRuntime[] _plates;
     private bool _isEnrageGlowPreview;
+    private bool _isWalkTestActive;
+    private float _walkTestAngle;
+    private Vector3 _homePosition;
+    private Quaternion _homeRotation;
+    private Vector3 _prevWorldPos;
     private bool _isBuilt;
 
     public WardenFormId CurrentForm
     {
-        get
-        {
-            if (_motionController == null) { return WardenFormId.Sentinel; }
-            return _motionController.CurrentForm;
-        }
+        get { if (_motionController == null) { return WardenFormId.Sentinel; } return _motionController.CurrentForm; }
     }
-
     public bool IsMorphing
     {
-        get
-        {
-            if (_motionController == null) { return false; }
-            return _motionController.IsMorphing;
-        }
+        get { if (_motionController == null) { return false; } return _motionController.IsMorphing; }
     }
-
     public int DetachedPlateCount
     {
-        get
-        {
-            if (_motionController == null) { return 0; }
-            return _motionController.DetachedPlateCount;
-        }
+        get { if (_motionController == null) { return 0; } return _motionController.DetachedPlateCount; }
     }
 
     public float MorphDuration { get { return morphDuration; } }
@@ -62,11 +55,15 @@ public class WardenVisualController : MonoBehaviour
     public bool AutoFacePlayer { get { return autoFacePlayer; } }
     public bool EnableFlightTrails { get { return enableFlightTrails; } }
     public bool IsEnrageGlowPreview { get { return _isEnrageGlowPreview; } }
+    public bool IsWalkTestActive { get { return _isWalkTestActive; } }
     public WardenModelArchetype CurrentModelArchetype { get { return modelArchetype; } }
     public WardenMaterialPresetId CurrentMaterialPreset { get { return materialPreset; } }
 
     private void Awake()
     {
+        _homePosition = transform.position;
+        _homeRotation = transform.rotation;
+        _prevWorldPos = transform.position;
         EnsureBuilt();
         ResolvePlayerReference();
     }
@@ -74,16 +71,23 @@ public class WardenVisualController : MonoBehaviour
     private void Update()
     {
         EnsureBuilt();
-        if (_debugOverlay != null)
-        {
-            _debugOverlay.HandleHotkeys(this, showDebugOverlay);
-        }
+        if (_debugOverlay != null) { _debugOverlay.HandleHotkeys(this, showDebugOverlay); }
 
-        UpdateFacing(Time.deltaTime);
+        if (_isWalkTestActive == true)
+        {
+            WardenLocomotionHelper.TickWalkTestOrbit(transform, _homePosition, CurrentForm, walkTestSpeed, walkTestRadius, Time.deltaTime, ref _walkTestAngle);
+        }
+        else { UpdateFacing(Time.deltaTime); }
+
+        Vector3 horizDelta = transform.position - _prevWorldPos;
+        horizDelta.y = 0f;
+        float horizSpeed = 0f;
+        if (Time.deltaTime > 0.0001f) { horizSpeed = horizDelta.magnitude / Time.deltaTime; }
+        _prevWorldPos = transform.position;
 
         if (_motionController != null)
         {
-            _motionController.Tick(Time.deltaTime, velocityStretchAmount, enableFlightTrails);
+            _motionController.Tick(Time.deltaTime, velocityStretchAmount, enableFlightTrails, horizSpeed);
         }
 
         if (_meshBuilder != null)
@@ -234,6 +238,17 @@ public class WardenVisualController : MonoBehaviour
     {
         int next = ((int)materialPreset + 1) % WardenMaterialPresets.PresetCount;
         SetMaterialPreset((WardenMaterialPresetId)next);
+    }
+
+    public void SetWalkTestActive(bool enabled)
+    {
+        _isWalkTestActive = enabled;
+        if (enabled == false)
+        {
+            transform.position = _homePosition;
+            transform.rotation = _homeRotation;
+            _prevWorldPos = _homePosition;
+        }
     }
 
     public void SetEnrageGlowPreview(bool enabled)

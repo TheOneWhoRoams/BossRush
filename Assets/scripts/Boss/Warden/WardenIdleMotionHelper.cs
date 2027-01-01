@@ -3,7 +3,9 @@ using UnityEngine;
 public static class WardenIdleMotionHelper
 {
     public static void TickIdle(
+        WardenModelArchetype archetype,
         WardenFormId currentForm,
+        WardenLocomotionState locomotion,
         float idleTime,
         WardenPlateRuntime[] plates,
         Transform coreTransform,
@@ -14,6 +16,11 @@ public static class WardenIdleMotionHelper
         UpdateCoreIdle(currentForm, idleTime, coreTransform, coreLight, coreTargetPos, coreTargetScale);
 
         if (plates == null)
+        {
+            return;
+        }
+
+        if (WardenLocomotionHelper.TryApplyLocomotion(archetype, currentForm, locomotion, idleTime, plates, coreTransform, coreTargetPos) == true)
         {
             return;
         }

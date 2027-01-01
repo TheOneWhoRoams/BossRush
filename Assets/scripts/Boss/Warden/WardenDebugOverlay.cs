@@ -5,7 +5,7 @@ public class WardenDebugOverlay
 {
     private const float PanelWidth = 286f;
     private const float PanelMargin = 12f;
-    private const float PanelHeight = 478f;
+    private const float PanelHeight = 504f;
 
     private readonly string[] _formLabels;
     private readonly WardenFormId[] _formIds;
@@ -69,6 +69,7 @@ public class WardenDebugOverlay
         else if (kb.rKey.wasPressedThisFrame == true) { controller.ReplayCurrentFromSentinel(); }
         else if (kb.mKey.wasPressedThisFrame == true) { controller.CycleMaterialPreset(); }
         else if (kb.gKey.wasPressedThisFrame == true) { controller.ToggleModelArchetype(); }
+        else if (kb.wKey.wasPressedThisFrame == true) { controller.SetWalkTestActive(controller.IsWalkTestActive == false); }
     }
 
     public static TrailRenderer ConfigureTrail(GameObject host, Material trailMaterial, float width)
@@ -120,7 +121,7 @@ public class WardenDebugOverlay
 
         Rect panelRect = new Rect(Screen.width - PanelWidth - PanelMargin, PanelMargin, PanelWidth, PanelHeight);
         GUILayout.BeginArea(panelRect, GUI.skin.box);
-        GUILayout.Label("Warden Debug (Keys 1-7, R, M, G)");
+        GUILayout.Label("Warden Debug (1-7, R, M, G, W)");
 
         DrawStatus(controller);
         DrawModelArchetypeToggle(controller);
@@ -280,6 +281,17 @@ public class WardenDebugOverlay
         }
 
         GUILayout.EndHorizontal();
+
+        string walkLabel = "[W] Walk Test: OFF";
+        if (controller.IsWalkTestActive == true)
+        {
+            walkLabel = "[W] Walk Test: ON (Orbiting Plaza)";
+        }
+
+        if (GUILayout.Button(walkLabel) == true)
+        {
+            controller.SetWalkTestActive(controller.IsWalkTestActive == false);
+        }
 
         string enrageLabel = "Enrage Crystal Glow: OFF";
         if (controller.IsEnrageGlowPreview == true)

@@ -11,6 +11,7 @@ public class WardenPlateMotionController
     private Transform _coreTransform;
     private Light _coreLight;
 
+    private readonly WardenLocomotionState _locomotion = new WardenLocomotionState();
     private WardenFormId _currentForm = WardenFormId.Sentinel;
     private WardenPlatePose[] _targetPoseBuffer;
 
@@ -220,14 +221,12 @@ public class WardenPlateMotionController
         _morphTotalWindow = maxWindow;
     }
 
-    public void Tick(float deltaTime, float velocityStretchAmount, bool enableFlightTrails)
+    public void Tick(float deltaTime, float velocityStretchAmount, bool enableFlightTrails, float horizontalSpeed)
     {
-        if (_plates == null)
-        {
-            return;
-        }
+        if (_plates == null) { return; }
 
         _idleTime = _idleTime + deltaTime;
+        _locomotion.Advance(_currentForm, horizontalSpeed, deltaTime);
 
         if (_isMorphing == true)
         {
@@ -235,15 +234,9 @@ public class WardenPlateMotionController
         }
         else
         {
-            WardenIdleMotionHelper.TickIdle(
-                _currentForm,
-                _idleTime,
-                _plates,
-                _coreTransform,
-                _coreLight,
-                _coreTargetPos,
-                _coreTargetScale
-            );
+            WardenModelArchetype arch = WardenModelArchetype.JadeGolem;
+            if (_meshBuilder != null) { arch = _meshBuilder.ActiveArchetype; }
+            WardenIdleMotionHelper.TickIdle(arch, _currentForm, _locomotion, _idleTime, _plates, _coreTransform, _coreLight, _coreTargetPos, _coreTargetScale);
         }
 
         if (_meshBuilder != null && _coreTransform != null)
