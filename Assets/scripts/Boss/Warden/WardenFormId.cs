@@ -1,5 +1,11 @@
 using UnityEngine;
 
+public enum WardenModelArchetype
+{
+    JadeGolem = 0,
+    LegacySpire = 1
+}
+
 public enum WardenFormId
 {
     Sentinel = 0,
@@ -23,33 +29,69 @@ public enum WardenPlateGroup
     Mote = 7
 }
 
-public enum WardenMeshShape
+public enum WardenMeshId
 {
-    KitePlate = 0,
-    BladeShard = 1,
-    SpireNeedle = 2,
-    FacetWedge = 3,
-    PrismCore = 4
+    // Connected Sentinel anatomy meshes
+    CrownHelm = 0,
+    CrownSpire = 1,
+    CrownCrest = 2,
+    TorsoRightHalf = 3,
+    TorsoLeftHalf = 4,
+    PelvisBlock = 5,
+    BackCrystalSpike = 6,
+    PauldronCap = 7,
+    UpperArmBlock = 8,
+    ForearmBlade = 9,
+    HandClaw = 10,
+    ThighBlock = 11,
+    ShinGreave = 12,
+    FootPoint = 13,
+    AccentSplinter = 14,
+    PrismCore = 15,
+    LeftPauldronCap = 33,
+    LeftForearmBlade = 34,
+    GlaiveHandBlade = 35,
+    LeftUpperArmCrystal = 36,
+    LeftCrystalClaw = 37,
+
+    // Sculpted transformation meshes (swapped invisibly mid-smear!)
+    HorseHead = 16,
+    HorseNeckMane = 17,
+    HorseChest = 18,
+    HorseBarrel = 19,
+    HorseCroup = 20,
+    HorseTail = 21,
+    HorseForelegReached = 22,
+    HorseForelegTucked = 23,
+    HorseHindlegDrive = 24,
+    WeaponShaft = 25,
+    SpearHeadGuard = 26,
+    GlaiveCurvedBlade = 27,
+    JavelinTipWings = 28,
+    OrbShellFacet = 29,
+    OrbLongSpike = 30,
+    MirrorSlab = 31,
+    HaloChevron = 32
 }
 
 public struct WardenPlateDefinition
 {
     public string PlateName;
     public WardenPlateGroup Group;
-    public WardenMeshShape MeshShape;
+    public WardenMeshId BaseMeshId;
     public bool UseAccentMaterial;
     public float TrailWidth;
 
     public WardenPlateDefinition(
         string plateName,
         WardenPlateGroup group,
-        WardenMeshShape meshShape,
+        WardenMeshId baseMeshId,
         bool useAccentMaterial,
         float trailWidth)
     {
         PlateName = plateName;
         Group = group;
-        MeshShape = meshShape;
+        BaseMeshId = baseMeshId;
         UseAccentMaterial = useAccentMaterial;
         TrailWidth = trailWidth;
     }
@@ -63,6 +105,7 @@ public struct WardenPlatePose
     public bool IsDetached;
     public float ArcBias;
     public float PeelOrder;
+    public WardenMeshId MeshId;
 
     public WardenPlatePose(
         Vector3 localPosition,
@@ -70,7 +113,8 @@ public struct WardenPlatePose
         Vector3 localScale,
         bool isDetached,
         float arcBias,
-        float peelOrder)
+        float peelOrder,
+        WardenMeshId meshId)
     {
         LocalPosition = localPosition;
         LocalEuler = localEuler;
@@ -78,6 +122,7 @@ public struct WardenPlatePose
         IsDetached = isDetached;
         ArcBias = arcBias;
         PeelOrder = peelOrder;
+        MeshId = meshId;
     }
 }
 
@@ -87,6 +132,7 @@ public class WardenPlateRuntime
     public WardenPlateDefinition Definition;
     public Transform RootTransform;
     public Transform VisualTransform;
+    public MeshFilter MeshFilter;
     public MeshRenderer Renderer;
     public TrailRenderer Trail;
 
@@ -98,6 +144,10 @@ public class WardenPlateRuntime
     public Quaternion TargetRotation;
     public Vector3 TargetScale;
     public Vector3 ControlPoint;
+
+    public WardenMeshId CurrentMeshId;
+    public WardenMeshId TargetMeshId;
+    public bool HasSwappedMesh;
 
     public bool IsDetachedInTarget;
     public bool MovesSignificantly;

@@ -106,7 +106,7 @@ public static class WardenIdleMotionHelper
 
     private static void ApplyAscensionHaloIdle(float idleTime, ref Vector3 pos, ref Quaternion rot)
     {
-        Vector3 haloCenter = new Vector3(0.00f, 4.34f, -0.44f);
+        Vector3 haloCenter = new Vector3(0.00f, 4.86f, -0.56f);
         Quaternion haloSpin = Quaternion.Euler(0f, 0f, idleTime * 36f);
         pos = haloCenter + (haloSpin * (pos - haloCenter));
         rot = haloSpin * rot;
@@ -144,14 +144,16 @@ public static class WardenIdleMotionHelper
 
     private static void ApplyDefaultHoverIdle(WardenPlateRuntime slot, float idleTime, ref Vector3 pos)
     {
-        float hoverAmp = 0.07f;
-        if (slot.Definition.Group == WardenPlateGroup.Mote || slot.IsDetachedInTarget == true)
+        // Connected body parts hover in unison so crystal seams stay 100% flush; detached/floating splinters breathe independently
+        if (slot.IsDetachedInTarget == true || slot.Definition.BaseMeshId == WardenMeshId.AccentSplinter)
         {
-            hoverAmp = 0.11f;
+            float hoverY = Mathf.Sin((idleTime * 2.1f) + slot.IdlePhaseOffset) * 0.10f;
+            pos = pos + new Vector3(0f, hoverY, 0f);
+            return;
         }
 
-        float hoverY = Mathf.Sin((idleTime * 1.9f) + slot.IdlePhaseOffset) * hoverAmp;
-        pos = pos + new Vector3(0f, hoverY, 0f);
+        float bodyHoverY = Mathf.Sin(idleTime * 1.9f) * 0.06f;
+        pos = pos + new Vector3(0f, bodyHoverY, 0f);
     }
 
     public static Vector3 ComputeCurvedControlPoint(

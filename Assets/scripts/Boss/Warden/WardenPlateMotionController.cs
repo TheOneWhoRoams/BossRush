@@ -4,8 +4,10 @@ public class WardenPlateMotionController
 {
     private const float SignificantMoveThreshold = 0.24f;
     private const float MinVelocitySqr = 0.0001f;
+    private const float MidSmearSwapThreshold = 0.46f;
 
     private WardenPlateRuntime[] _plates;
+    private WardenCrystalMeshBuilder _meshBuilder;
     private Transform _coreTransform;
     private Light _coreLight;
 
@@ -27,9 +29,14 @@ public class WardenPlateMotionController
     public bool IsMorphing { get { return _isMorphing; } }
     public int DetachedPlateCount { get { return _detachedCount; } }
 
-    public void Initialize(WardenPlateRuntime[] plates, Transform coreTransform, Light coreLight)
+    public void Initialize(
+        WardenPlateRuntime[] plates,
+        WardenCrystalMeshBuilder meshBuilder,
+        Transform coreTransform,
+        Light coreLight)
     {
         _plates = plates;
+        _meshBuilder = meshBuilder;
         _coreTransform = coreTransform;
         _coreLight = coreLight;
         _targetPoseBuffer = new WardenPlatePose[WardenPoseLibrary.PlateCount];
@@ -50,7 +57,7 @@ public class WardenPlateMotionController
 
         Vector3 corePos;
         Vector3 coreScale;
-        WardenPoseLibrary.PopulateFormPoses(formId, _targetPoseBuffer, out corePos, out coreScale);
+        WardenPoseLibrary.PopulateFormPoses(_meshBuilder.ActiveArchetype, formId, _targetPoseBuffer, out corePos, out coreScale);
 
         _coreTargetPos = corePos;
         _coreTargetScale = coreScale;
@@ -80,9 +87,13 @@ public class WardenPlateMotionController
             slot.TargetScale = pose.LocalScale;
             slot.ControlPoint = pose.LocalPosition;
             slot.IsDetachedInTarget = pose.IsDetached;
+            slot.TargetMeshId = pose.MeshId;
+            slot.HasSwappedMesh = true;
             slot.MovesSignificantly = false;
             slot.Delay = 0f;
             slot.Duration = 0.01f;
+
+            ApplySlotMesh(slot, pose.MeshId);
 
             if (pose.IsDetached == true)
             {
@@ -130,7 +141,7 @@ public class WardenPlateMotionController
 
         Vector3 corePos;
         Vector3 coreScale;
-        WardenPoseLibrary.PopulateFormPoses(targetForm, _targetPoseBuffer, out corePos, out coreScale);
+        WardenPoseLibrary.PopulateFormPoses(_meshBuilder.ActiveArchetype, targetForm, _targetPoseBuffer, out corePos, out coreScale);
 
         if (_coreTransform != null)
         {
@@ -161,6 +172,8 @@ public class WardenPlateMotionController
             slot.TargetRotation = Quaternion.Euler(pose.LocalEuler);
             slot.TargetScale = pose.LocalScale;
             slot.IsDetachedInTarget = pose.IsDetached;
+            slot.TargetMeshId = pose.MeshId;
+            slot.HasSwappedMesh = slot.CurrentMeshId == pose.MeshId;
 
             if (pose.IsDetached == true)
             {
@@ -169,7 +182,7 @@ public class WardenPlateMotionController
 
             Vector3 delta = slot.TargetPosition - slot.StartPosition;
             float dist = delta.magnitude;
-            slot.MovesSignificantly = dist >= SignificantMoveThreshold;
+            slot.MovesSignificantly = dist >= SignificantMoveThreshold || slot.HasSwappedMesh == false;
 
             slot.ControlPoint = WardenIdleMotionHelper.ComputeCurvedControlPoint(
                 slot.StartPosition,
@@ -232,6 +245,11 @@ public class WardenPlateMotionController
                 _coreTargetScale
             );
         }
+
+        if (_meshBuilder != null && _coreTransform != null)
+        {
+            _meshBuilder.UpdateCoreWorldPosition(_coreTransform.position);
+        }
     }
 
     private void TickMorph(float deltaTime, float velocityStretchAmount, bool enableFlightTrails)
@@ -266,6 +284,13 @@ public class WardenPlateMotionController
                 anyActive = true;
             }
 
+            // Invisible mid-smear mesh swap right at peak curved flight velocity!
+            if (slot.HasSwappedMesh == false && rawT >= MidSmearSwapThreshold)
+            {
+                ApplySlotMesh(slot, slot.TargetMeshId);
+                slot.HasSwappedMesh = true;
+            }
+
             float u = WardenIdleMotionHelper.SmoothWhipEase(rawT);
             Vector3 curvedPos = WardenIdleMotionHelper.EvaluateQuadraticBezier(slot.StartPosition, slot.ControlPoint, slot.TargetPosition, u);
             Vector3 tangent = WardenIdleMotionHelper.EvaluateQuadraticBezierTangent(slot.StartPosition, slot.ControlPoint, slot.TargetPosition, u);
@@ -297,6 +322,12 @@ public class WardenPlateMotionController
             _isMorphing = false;
             for (int i = 0; i < _plates.Length; i++)
             {
+                if (_plates[i].HasSwappedMesh == false)
+                {
+                    ApplySlotMesh(_plates[i], _plates[i].TargetMeshId);
+                    _plates[i].HasSwappedMesh = true;
+                }
+
                 if (_plates[i].Trail != null)
                 {
                     _plates[i].Trail.emitting = false;
@@ -314,16 +345,19 @@ public class WardenPlateMotionController
         float velocityStretchAmount)
     {
         float dist = Vector3.Distance(slot.StartPosition, slot.TargetPosition);
-        float distFactor = Mathf.Clamp01(dist * 0.42f);
+        float distFactor = Mathf.Clamp01(dist * 0.45f);
+        if (slot.HasSwappedMesh == false && distFactor < 0.55f)
+        {
+            distFactor = 0.55f;
+        }
 
-        // Strong mid-arc "smooshy" streak that snaps into a brief elastic crystal settle on arrival
         float arcBell = Mathf.Sin(rawT * Mathf.PI);
         float streakEnvelope = Mathf.Pow(Mathf.Max(0f, arcBell), 0.72f);
 
         if (tangent.sqrMagnitude > MinVelocitySqr)
         {
             Quaternion flightRot = Quaternion.FromToRotation(Vector3.up, tangent.normalized);
-            float alignWeight = Mathf.Clamp01(arcBell * 1.18f) * distFactor;
+            float alignWeight = Mathf.Clamp01(arcBell * 1.15f) * distFactor;
             slot.RootTransform.localRotation = Quaternion.Slerp(baseRot, flightRot, alignWeight);
         }
         else
@@ -334,12 +368,11 @@ public class WardenPlateMotionController
         float stretchY = 1f + (velocityStretchAmount * streakEnvelope * distFactor);
         float squashXZ = 1f / Mathf.Sqrt(Mathf.Max(1f, stretchY));
 
-        // Crisp elastic overshoot pop during final 20% snap-in
         if (rawT > 0.80f)
         {
             float settleT = (rawT - 0.80f) / 0.20f;
             float snapPulse = Mathf.Sin(settleT * Mathf.PI) * 0.14f * distFactor;
-            stretchY = Mathf.Max(0.75f, stretchY - snapPulse);
+            stretchY = Mathf.Max(0.76f, stretchY - snapPulse);
             squashXZ = squashXZ + (snapPulse * 0.85f);
         }
 
@@ -348,5 +381,16 @@ public class WardenPlateMotionController
             baseScale.y * stretchY,
             baseScale.z * squashXZ
         );
+    }
+
+    private void ApplySlotMesh(WardenPlateRuntime slot, WardenMeshId meshId)
+    {
+        if (slot == null || slot.MeshFilter == null || _meshBuilder == null)
+        {
+            return;
+        }
+
+        slot.MeshFilter.sharedMesh = _meshBuilder.GetMesh(meshId);
+        slot.CurrentMeshId = meshId;
     }
 }

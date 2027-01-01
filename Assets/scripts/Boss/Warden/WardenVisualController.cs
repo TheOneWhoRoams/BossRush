@@ -9,6 +9,9 @@ public class WardenVisualController : MonoBehaviour
     [SerializeField] private float velocityStretchAmount = 2.25f;
     [SerializeField] private float staggerSpread = 0.11f;
     [SerializeField] private bool enableFlightTrails = true;
+    [SerializeField, Range(0.20f, 1.00f)] private float crystalOpacity = 0.60f;
+    [SerializeField] private WardenModelArchetype modelArchetype = WardenModelArchetype.JadeGolem;
+    [SerializeField] private WardenMaterialPresetId materialPreset = WardenMaterialPresetId.StylizedMatCapJade;
 
     [Header("Inspection")]
     [SerializeField] private bool showDebugOverlay = true;
@@ -59,6 +62,8 @@ public class WardenVisualController : MonoBehaviour
     public bool AutoFacePlayer { get { return autoFacePlayer; } }
     public bool EnableFlightTrails { get { return enableFlightTrails; } }
     public bool IsEnrageGlowPreview { get { return _isEnrageGlowPreview; } }
+    public WardenModelArchetype CurrentModelArchetype { get { return modelArchetype; } }
+    public WardenMaterialPresetId CurrentMaterialPreset { get { return materialPreset; } }
 
     private void Awake()
     {
@@ -69,12 +74,24 @@ public class WardenVisualController : MonoBehaviour
     private void Update()
     {
         EnsureBuilt();
-        HandleHotkeys();
+        if (_debugOverlay != null)
+        {
+            _debugOverlay.HandleHotkeys(this, showDebugOverlay);
+        }
+
         UpdateFacing(Time.deltaTime);
 
         if (_motionController != null)
         {
             _motionController.Tick(Time.deltaTime, velocityStretchAmount, enableFlightTrails);
+        }
+
+        if (_meshBuilder != null)
+        {
+            _meshBuilder.UpdateBossRootPosition(transform.position);
+            if (_meshBuilder.ActiveArchetype != modelArchetype) { ApplyArchetypeSwitch(); }
+            if (_meshBuilder.ActivePreset != materialPreset) { ApplyCurrentMaterialLook(); }
+            else { _meshBuilder.SetCrystalOpacity(crystalOpacity); }
         }
     }
 
@@ -115,12 +132,14 @@ public class WardenVisualController : MonoBehaviour
         }
 
         _meshBuilder = new WardenCrystalMeshBuilder();
-        _meshBuilder.Initialize();
+        _meshBuilder.Initialize(modelArchetype);
+        _meshBuilder.UpdateBossRootPosition(transform.position);
 
         BuildRigHierarchy();
+        ApplyCurrentMaterialLook();
 
         _motionController = new WardenPlateMotionController();
-        _motionController.Initialize(_plates, _coreTransform, _coreLight);
+        _motionController.Initialize(_plates, _meshBuilder, _coreTransform, _coreLight);
         _debugOverlay = new WardenDebugOverlay();
         _isBuilt = true;
     }
@@ -190,25 +209,76 @@ public class WardenVisualController : MonoBehaviour
         enableFlightTrails = enabled;
     }
 
+    public void SetModelArchetype(WardenModelArchetype archetype)
+    {
+        modelArchetype = archetype;
+        if (archetype == WardenModelArchetype.LegacySpire) { materialPreset = WardenMaterialPresetId.LegacyCyan; }
+        else if (materialPreset == WardenMaterialPresetId.LegacyCyan) { materialPreset = WardenMaterialPresetId.StylizedMatCapJade; }
+        ApplyArchetypeSwitch();
+        ApplyCurrentMaterialLook();
+    }
+
+    public void ToggleModelArchetype()
+    {
+        if (modelArchetype == WardenModelArchetype.JadeGolem) { SetModelArchetype(WardenModelArchetype.LegacySpire); }
+        else { SetModelArchetype(WardenModelArchetype.JadeGolem); }
+    }
+
+    public void SetMaterialPreset(WardenMaterialPresetId preset)
+    {
+        materialPreset = preset;
+        ApplyCurrentMaterialLook();
+    }
+
+    public void CycleMaterialPreset()
+    {
+        int next = ((int)materialPreset + 1) % WardenMaterialPresets.PresetCount;
+        SetMaterialPreset((WardenMaterialPresetId)next);
+    }
+
     public void SetEnrageGlowPreview(bool enabled)
     {
         _isEnrageGlowPreview = enabled;
+        ApplyCurrentMaterialLook();
+    }
+
+    private void ApplyCurrentMaterialLook()
+    {
         if (_meshBuilder != null)
         {
-            _meshBuilder.ApplyEnrageTint(_isEnrageGlowPreview);
+            _meshBuilder.ApplyMaterialPreset(materialPreset, _isEnrageGlowPreview, crystalOpacity);
         }
 
         if (_coreLight != null)
         {
-            if (_isEnrageGlowPreview == true)
+            _coreLight.color = WardenMaterialPresets.GetCoreLightColor(materialPreset, _isEnrageGlowPreview);
+        }
+    }
+
+    private void ApplyArchetypeSwitch()
+    {
+        if (_meshBuilder == null) { return; }
+        _meshBuilder.SwitchArchetype(modelArchetype);
+        RefreshPlateMaterialsAndMeshes();
+    }
+
+    private void RefreshPlateMaterialsAndMeshes()
+    {
+        if (_plates == null || _meshBuilder == null) { return; }
+        for (int i = 0; i < _plates.Length; i++)
+        {
+            WardenPlateRuntime slot = _plates[i];
+            if (slot != null && slot.Renderer != null)
             {
-                _coreLight.color = new Color(0.84f, 0.42f, 1.00f, 1f);
-            }
-            else
-            {
-                _coreLight.color = new Color(0.36f, 0.68f, 1.00f, 1f);
+                slot.Renderer.sharedMaterial = _meshBuilder.ResolvePlateMaterial(i, slot.Definition);
             }
         }
+        if (_coreTransform != null)
+        {
+            MeshFilter cf = _coreTransform.GetComponent<MeshFilter>();
+            if (cf != null) { cf.sharedMesh = _meshBuilder.GetMesh(WardenMeshId.PrismCore); }
+        }
+        if (_motionController != null) { _motionController.ApplyFormImmediate(_motionController.CurrentForm); }
     }
 
     private void BuildRigHierarchy()
@@ -241,7 +311,7 @@ public class WardenVisualController : MonoBehaviour
         _coreTransform = coreObj.transform;
 
         MeshFilter filter = coreObj.AddComponent<MeshFilter>();
-        filter.sharedMesh = _meshBuilder.GetMesh(WardenMeshShape.PrismCore);
+        filter.sharedMesh = _meshBuilder.GetMesh(WardenMeshId.PrismCore);
 
         MeshRenderer renderer = coreObj.AddComponent<MeshRenderer>();
         renderer.sharedMaterial = _meshBuilder.InnerCoreMaterial;
@@ -264,109 +334,38 @@ public class WardenVisualController : MonoBehaviour
         visualObj.transform.SetParent(plateRoot.transform, false);
 
         MeshFilter filter = visualObj.AddComponent<MeshFilter>();
-        filter.sharedMesh = _meshBuilder.GetMesh(def.MeshShape);
+        filter.sharedMesh = _meshBuilder.GetMesh(def.BaseMeshId);
 
         MeshRenderer renderer = visualObj.AddComponent<MeshRenderer>();
-        if (def.UseAccentMaterial == true)
-        {
-            renderer.sharedMaterial = _meshBuilder.AccentCrystalMaterial;
-        }
-        else
-        {
-            renderer.sharedMaterial = _meshBuilder.PrimaryCrystalMaterial;
-        }
+        renderer.sharedMaterial = _meshBuilder.ResolvePlateMaterial(index, def);
 
-        TrailRenderer trail = ConfigureTrail(plateRoot, def.TrailWidth);
+        TrailRenderer trail = WardenDebugOverlay.ConfigureTrail(plateRoot, _meshBuilder.FlightTrailMaterial, def.TrailWidth);
 
         WardenPlateRuntime runtime = new WardenPlateRuntime();
         runtime.Index = index;
         runtime.Definition = def;
         runtime.RootTransform = plateRoot.transform;
         runtime.VisualTransform = visualObj.transform;
+        runtime.MeshFilter = filter;
         runtime.Renderer = renderer;
         runtime.Trail = trail;
+        runtime.CurrentMeshId = def.BaseMeshId;
+        runtime.TargetMeshId = def.BaseMeshId;
+        runtime.HasSwappedMesh = true;
         runtime.IdlePhaseOffset = index * 0.57f;
         runtime.BaseTrailWidth = def.TrailWidth;
         return runtime;
     }
 
-    private TrailRenderer ConfigureTrail(GameObject host, float width)
-    {
-        TrailRenderer trail = host.AddComponent<TrailRenderer>();
-        trail.sharedMaterial = _meshBuilder.FlightTrailMaterial;
-        trail.time = 0.12f;
-        trail.minVertexDistance = 0.08f;
-        trail.startWidth = width;
-        trail.endWidth = 0.01f;
-        trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        trail.receiveShadows = false;
-        trail.emitting = false;
-
-        Gradient grad = new Gradient();
-        grad.SetKeys(
-            new GradientColorKey[]
-            {
-                new GradientColorKey(new Color(0.84f, 0.98f, 1.00f), 0.0f),
-                new GradientColorKey(new Color(0.32f, 0.72f, 1.00f), 0.55f),
-                new GradientColorKey(new Color(0.38f, 0.28f, 0.95f), 1.0f)
-            },
-            new GradientAlphaKey[]
-            {
-                new GradientAlphaKey(0.85f, 0.0f),
-                new GradientAlphaKey(0.45f, 0.55f),
-                new GradientAlphaKey(0.0f, 1.0f)
-            }
-        );
-        trail.colorGradient = grad;
-        return trail;
-    }
-
-    private void HandleHotkeys()
-    {
-        if (showDebugOverlay == false)
-        {
-            return;
-        }
-
-        Keyboard kb = Keyboard.current;
-        if (kb == null)
-        {
-            return;
-        }
-
-        if (kb.digit1Key.wasPressedThisFrame == true) { TransitionToForm(WardenFormId.Sentinel); }
-        else if (kb.digit2Key.wasPressedThisFrame == true) { TransitionToForm(WardenFormId.SpearRush); }
-        else if (kb.digit3Key.wasPressedThisFrame == true) { TransitionToForm(WardenFormId.JavelinThrow); }
-        else if (kb.digit4Key.wasPressedThisFrame == true) { TransitionToForm(WardenFormId.Cavalry); }
-        else if (kb.digit5Key.wasPressedThisFrame == true) { TransitionToForm(WardenFormId.ShardAssault); }
-        else if (kb.digit6Key.wasPressedThisFrame == true) { TransitionToForm(WardenFormId.Ascension); }
-        else if (kb.digit7Key.wasPressedThisFrame == true) { TransitionToForm(WardenFormId.FinalMeasure); }
-        else if (kb.rKey.wasPressedThisFrame == true) { ReplayCurrentFromSentinel(); }
-    }
-
     private void UpdateFacing(float deltaTime)
     {
-        if (autoFacePlayer == false)
-        {
-            return;
-        }
-
-        if (playerTransform == null)
-        {
-            ResolvePlayerReference();
-        }
-
-        if (playerTransform == null)
-        {
-            return;
-        }
+        if (autoFacePlayer == false) { return; }
+        if (playerTransform == null) { ResolvePlayerReference(); }
+        if (playerTransform == null) { return; }
 
         Vector3 toPlayer = playerTransform.position - transform.position;
         toPlayer.y = 0f;
-        if (toPlayer.sqrMagnitude < 0.01f)
-        {
-            return;
-        }
+        if (toPlayer.sqrMagnitude < 0.01f) { return; }
 
         Quaternion targetRot = Quaternion.LookRotation(toPlayer.normalized, Vector3.up);
         transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, faceTurnSpeed * deltaTime);
@@ -374,15 +373,8 @@ public class WardenVisualController : MonoBehaviour
 
     private void ResolvePlayerReference()
     {
-        if (playerTransform != null)
-        {
-            return;
-        }
-
+        if (playerTransform != null) { return; }
         GameObject playerObj = GameObject.Find("Player");
-        if (playerObj != null)
-        {
-            playerTransform = playerObj.transform;
-        }
+        if (playerObj != null) { playerTransform = playerObj.transform; }
     }
 }

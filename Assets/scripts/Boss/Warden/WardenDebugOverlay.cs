@@ -1,13 +1,15 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class WardenDebugOverlay
 {
     private const float PanelWidth = 286f;
     private const float PanelMargin = 12f;
-    private const float PanelHeight = 336f;
+    private const float PanelHeight = 478f;
 
     private readonly string[] _formLabels;
     private readonly WardenFormId[] _formIds;
+    private readonly WardenMaterialPresetId[] _presetIds;
     private bool _isSlowMo;
 
     public WardenDebugOverlay()
@@ -33,6 +35,71 @@ public class WardenDebugOverlay
             WardenFormId.Ascension,
             WardenFormId.FinalMeasure
         };
+
+        _presetIds = new WardenMaterialPresetId[]
+        {
+            WardenMaterialPresetId.LegacyCyan,
+            WardenMaterialPresetId.ImperialJade,
+            WardenMaterialPresetId.SmokedWhiteJade,
+            WardenMaterialPresetId.StylizedMatCapJade,
+            WardenMaterialPresetId.KintsugiObsidian
+        };
+    }
+
+    public void HandleHotkeys(WardenVisualController controller, bool isEnabled)
+    {
+        if (isEnabled == false || controller == null)
+        {
+            return;
+        }
+
+        Keyboard kb = Keyboard.current;
+        if (kb == null)
+        {
+            return;
+        }
+
+        if (kb.digit1Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.Sentinel); }
+        else if (kb.digit2Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.SpearRush); }
+        else if (kb.digit3Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.JavelinThrow); }
+        else if (kb.digit4Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.Cavalry); }
+        else if (kb.digit5Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.ShardAssault); }
+        else if (kb.digit6Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.Ascension); }
+        else if (kb.digit7Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.FinalMeasure); }
+        else if (kb.rKey.wasPressedThisFrame == true) { controller.ReplayCurrentFromSentinel(); }
+        else if (kb.mKey.wasPressedThisFrame == true) { controller.CycleMaterialPreset(); }
+        else if (kb.gKey.wasPressedThisFrame == true) { controller.ToggleModelArchetype(); }
+    }
+
+    public static TrailRenderer ConfigureTrail(GameObject host, Material trailMaterial, float width)
+    {
+        TrailRenderer trail = host.AddComponent<TrailRenderer>();
+        trail.sharedMaterial = trailMaterial;
+        trail.time = 0.12f;
+        trail.minVertexDistance = 0.08f;
+        trail.startWidth = width;
+        trail.endWidth = 0.01f;
+        trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        trail.receiveShadows = false;
+        trail.emitting = false;
+
+        Gradient grad = new Gradient();
+        grad.SetKeys(
+            new GradientColorKey[]
+            {
+                new GradientColorKey(new Color(0.95f, 0.98f, 0.96f), 0.0f),
+                new GradientColorKey(new Color(0.62f, 0.92f, 0.78f), 0.55f),
+                new GradientColorKey(new Color(0.95f, 0.55f, 0.25f), 1.0f)
+            },
+            new GradientAlphaKey[]
+            {
+                new GradientAlphaKey(0.85f, 0.0f),
+                new GradientAlphaKey(0.45f, 0.55f),
+                new GradientAlphaKey(0.0f, 1.0f)
+            }
+        );
+        trail.colorGradient = grad;
+        return trail;
     }
 
     public void ResetTimeScaleIfNeeded()
@@ -53,10 +120,12 @@ public class WardenDebugOverlay
 
         Rect panelRect = new Rect(Screen.width - PanelWidth - PanelMargin, PanelMargin, PanelWidth, PanelHeight);
         GUILayout.BeginArea(panelRect, GUI.skin.box);
-        GUILayout.Label("Warden Debug (Hold Alt / Keys 1-7, R)");
+        GUILayout.Label("Warden Debug (Keys 1-7, R, M, G)");
 
         DrawStatus(controller);
+        DrawModelArchetypeToggle(controller);
         DrawFormGrid(controller);
+        DrawMaterialPresets(controller);
         DrawInspectionTools(controller);
 
         GUILayout.EndArea();
@@ -72,6 +141,20 @@ public class WardenDebugOverlay
 
         GUILayout.Label("Form: " + controller.CurrentForm.ToString() + " (" + morphState + ")");
         GUILayout.Label("Detached: " + controller.DetachedPlateCount.ToString() + "/" + WardenPoseLibrary.PlateCount.ToString() + " | Morph: " + controller.MorphDuration.ToString("0.00") + "s");
+    }
+
+    private void DrawModelArchetypeToggle(WardenVisualController controller)
+    {
+        string label = "[G] Model: Jade Golem (Switch to Legacy)";
+        if (controller.CurrentModelArchetype == WardenModelArchetype.LegacySpire)
+        {
+            label = "[G] Model: Legacy Spire (Switch to Golem)";
+        }
+
+        if (GUILayout.Button(label) == true)
+        {
+            controller.ToggleModelArchetype();
+        }
     }
 
     private void DrawFormGrid(WardenVisualController controller)
@@ -106,6 +189,41 @@ public class WardenDebugOverlay
         if (GUILayout.Button(label) == true)
         {
             controller.TransitionToForm(_formIds[index]);
+        }
+    }
+
+    private void DrawMaterialPresets(WardenVisualController controller)
+    {
+        GUILayout.Label("--- Material Concepts ([M] Cycle) ---");
+
+        int index = 0;
+        while (index < _presetIds.Length)
+        {
+            GUILayout.BeginHorizontal();
+            DrawPresetButton(controller, _presetIds[index]);
+
+            int secondIndex = index + 1;
+            if (secondIndex < _presetIds.Length)
+            {
+                DrawPresetButton(controller, _presetIds[secondIndex]);
+            }
+
+            GUILayout.EndHorizontal();
+            index = index + 2;
+        }
+    }
+
+    private void DrawPresetButton(WardenVisualController controller, WardenMaterialPresetId preset)
+    {
+        string label = WardenMaterialPresets.GetDisplayName(preset);
+        if (controller.CurrentMaterialPreset == preset)
+        {
+            label = "> " + label + " <";
+        }
+
+        if (GUILayout.Button(label) == true)
+        {
+            controller.SetMaterialPreset(preset);
         }
     }
 

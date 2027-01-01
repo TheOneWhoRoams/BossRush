@@ -4,137 +4,98 @@ public static class WardenCavalryAndOrbPoses
 {
     public static void PopulateCavalry(WardenPlatePose[] p, out Vector3 corePos, out Vector3 coreScale)
     {
-        // Inner core stays exposed right along the diagonal slash gap of the cloven rider!
-        float riderLift = 1.18f;
-        corePos = new Vector3(-0.08f, 2.58f + riderLift, 0.06f);
-        coreScale = new Vector3(0.72f, 0.96f, 0.64f);
+        // Tall, lean, diagonally-cloven Warden seated astride the razor-angular crystal warhorse!
+        float riderLift = 0.72f;
+        corePos = new Vector3(-0.12f, 3.64f + riderLift, 0.08f);
+        coreScale = new Vector3(0.72f, 1.04f, 0.64f);
 
-        // --- RIDER PARTS THAT STAY ---
-        // Crown tilted forward into the charge
-        p[0] = Pose(new Vector3(0.02f, 3.86f + riderLift, 0.24f), new Vector3(18f, 8f, -4f), new Vector3(0.60f, 0.94f, 0.60f), false, 0.2f, 0.06f);
-        p[1] = Pose(new Vector3(0.26f, 3.58f + riderLift, 0.16f), new Vector3(16f, 16f, -18f), new Vector3(0.58f, 0.70f, 0.56f), false, 0.25f, 0.10f);
-        p[2] = Pose(new Vector3(-0.16f, 3.44f + riderLift, 0.18f), new Vector3(12f, -14f, 26f), new Vector3(0.46f, 0.54f, 0.46f), false, -0.25f, 0.12f);
+        // --- CONNECTED RIDER PARTS THAT STAY ---
+        p[0] = Pose(new Vector3(0.00f, 4.50f + riderLift, 0.16f), new Vector3(10f, 0f, 0f), Vector3.one, false, 0.15f, 0.06f, WardenMeshId.CrownHelm);
+        p[1] = Pose(new Vector3(0.06f, 5.22f + riderLift, 0.24f), new Vector3(6f, 0f, -5f), Vector3.one, false, 0.2f, 0.08f, WardenMeshId.CrownSpire);
+        p[2] = Pose(new Vector3(-0.22f, 4.74f + riderLift, 0.12f), new Vector3(8f, 0f, 10f), Vector3.one, false, -0.25f, 0.10f, WardenMeshId.CrownCrest);
 
-        // Right Diagonal Torso Half stays intact (clean diagonal cleave from upper-left to lower-right!)
-        p[3] = Pose(new Vector3(0.28f, 2.98f + riderLift, 0.18f), new Vector3(16f, 14f, -26f), new Vector3(0.92f, 0.98f, 0.76f), false, 0.35f, 0.14f);
-        p[4] = Pose(new Vector3(0.48f, 3.24f + riderLift, 0.08f), new Vector3(14f, 20f, -48f), new Vector3(0.66f, 0.76f, 0.56f), false, 0.45f, 0.16f);
-        p[5] = Pose(new Vector3(0.24f, 2.46f + riderLift, 0.16f), new Vector3(12f, 14f, -34f), new Vector3(0.76f, 0.92f, 0.66f), false, 0.35f, 0.20f);
-        p[6] = Pose(new Vector3(0.18f, 1.98f + riderLift, 0.04f), new Vector3(8f, 10f, -22f), new Vector3(0.60f, 0.66f, 0.58f), false, 0.25f, 0.22f);
+        // ONLY Right Diagonal Torso Half + Towering Right Back Spire + Pinched Pelvis stay -> Razor Diagonal Cleave!
+        p[3] = Pose(new Vector3(0.00f, 3.68f + riderLift, 0.06f), new Vector3(10f, 0f, 0f), Vector3.one, false, 0.25f, 0.14f, WardenMeshId.TorsoRightHalf);
+        p[4] = Pose(new Vector3(0.62f, 4.72f + riderLift, -0.22f), new Vector3(-24f, 18f, -26f), new Vector3(1.05f, 1.24f, 1.05f), false, 0.45f, 0.18f, WardenMeshId.BackCrystalSpike);
+        p[7] = Pose(new Vector3(0.00f, 2.74f + riderLift, -0.02f), Vector3.zero, Vector3.one, false, 0.1f, 0.18f, WardenMeshId.PelvisBlock);
 
-        // Right Arm stays, swept wide/back to swing the crystal glaive!
-        p[11] = Pose(new Vector3(0.96f, 3.20f + riderLift, 0.04f), new Vector3(10f, 24f, -58f), new Vector3(1.12f, 1.04f, 0.72f), false, 0.55f, 0.24f);
-        p[12] = Pose(new Vector3(1.28f, 2.74f + riderLift, -0.10f), new Vector3(-18f, 16f, -38f), new Vector3(0.72f, 0.96f, 0.62f), false, 0.50f, 0.28f);
-        p[13] = Pose(new Vector3(1.52f, 2.46f + riderLift, 0.36f), new Vector3(64f, 14f, -20f), new Vector3(0.80f, 1.24f, 0.58f), false, 0.55f, 0.32f);
-        p[14] = Pose(new Vector3(1.74f, 2.54f + riderLift, 0.24f), new Vector3(60f, 20f, -24f), new Vector3(0.44f, 0.88f, 0.42f), false, 0.65f, 0.36f);
-        p[15] = Pose(new Vector3(1.60f, 2.38f + riderLift, 0.88f), new Vector3(82f, 10f, -12f), new Vector3(0.52f, 0.70f, 0.46f), false, 0.55f, 0.38f);
+        // Connected Right Arm swept out holding the sleek curved crystal glaive
+        p[10] = Pose(new Vector3(1.06f, 4.24f + riderLift, 0.08f), new Vector3(6f, 14f, -10f), Vector3.one, false, 0.45f, 0.22f, WardenMeshId.PauldronCap);
+        p[11] = Pose(new Vector3(1.52f, 3.68f + riderLift, 0.06f), new Vector3(-16f, 12f, 24f), Vector3.one, false, 0.45f, 0.26f, WardenMeshId.UpperArmBlock);
+        p[12] = Pose(new Vector3(1.76f, 3.30f + riderLift, 0.78f), new Vector3(74f, 6f, 12f), new Vector3(0.95f, 0.88f, 0.95f), false, 0.50f, 0.30f, WardenMeshId.ForearmBlade);
+        p[13] = Pose(new Vector3(1.82f, 3.24f + riderLift, 1.62f), new Vector3(84f, 0f, 0f), Vector3.one, false, 0.50f, 0.34f, WardenMeshId.HandClaw);
 
-        // Both Legs stay, straddling the crystal horse flanks
-        p[21] = Pose(new Vector3(0.64f, 2.48f, 0.02f), new Vector3(26f, 16f, -34f), new Vector3(0.66f, 0.98f, 0.56f), false, 0.40f, 0.26f);
-        p[22] = Pose(new Vector3(0.74f, 1.76f, -0.16f), new Vector3(-18f, 14f, -10f), new Vector3(0.54f, 0.96f, 0.48f), false, 0.45f, 0.30f);
-        p[24] = Pose(new Vector3(0.76f, 1.26f, -0.28f), new Vector3(-28f, 10f, -6f), new Vector3(0.38f, 0.54f, 0.36f), false, 0.40f, 0.34f);
+        // Long gaunt rider legs straddling the horse flanks
+        p[20] = Pose(new Vector3(0.62f, 2.94f, 0.06f), new Vector3(-20f, 10f, 32f), Vector3.one, false, 0.35f, 0.24f, WardenMeshId.ThighBlock);
+        p[21] = Pose(new Vector3(0.84f, 1.84f, -0.10f), new Vector3(14f, 8f, 6f), Vector3.one, false, 0.35f, 0.28f, WardenMeshId.ShinGreave);
+        p[23] = Pose(new Vector3(0.88f, 1.14f, -0.22f), new Vector3(156f, 0f, -6f), Vector3.one, false, 0.35f, 0.32f, WardenMeshId.FootPoint);
 
-        p[25] = Pose(new Vector3(-0.64f, 2.48f, 0.02f), new Vector3(26f, -16f, 34f), new Vector3(0.66f, 0.98f, 0.56f), false, -0.40f, 0.26f);
-        p[26] = Pose(new Vector3(-0.74f, 1.76f, -0.16f), new Vector3(-18f, -14f, 10f), new Vector3(0.54f, 0.96f, 0.48f), false, -0.45f, 0.30f);
-        p[28] = Pose(new Vector3(-0.76f, 1.26f, -0.28f), new Vector3(-28f, -10f, 6f), new Vector3(0.38f, 0.54f, 0.36f), false, -0.40f, 0.34f);
+        p[24] = Pose(new Vector3(-0.62f, 2.94f, 0.06f), new Vector3(-20f, -10f, -32f), Vector3.one, false, -0.35f, 0.24f, WardenMeshId.ThighBlock);
+        p[25] = Pose(new Vector3(-0.84f, 1.84f, -0.10f), new Vector3(14f, -8f, -6f), Vector3.one, false, -0.35f, 0.28f, WardenMeshId.ShinGreave);
+        p[27] = Pose(new Vector3(-0.88f, 1.14f, -0.22f), new Vector3(156f, 0f, 6f), Vector3.one, false, -0.35f, 0.32f, WardenMeshId.FootPoint);
 
-        // --- CANNIBALIZED INTO GLAIVE (4 plates: Left outer splinter 19, Left wrist 20, Motes 29, 30) ---
-        // Sweeping crystal polearm gripped by right hand at (1.60, 3.56, 0.88) angled forward-up
-        p[20] = Pose(new Vector3(1.62f, 3.44f, 0.72f), new Vector3(76f, 6f, 0f), new Vector3(0.38f, 2.18f, 0.38f), true, 1.35f, 0.14f);
-        p[19] = Pose(new Vector3(1.66f, 3.88f, 2.46f), new Vector3(72f, 6f, -8f), new Vector3(0.84f, 1.88f, 0.46f), true, 1.45f, 0.24f);
-        p[29] = Pose(new Vector3(1.64f, 3.72f, 1.74f), new Vector3(64f, 12f, -18f), new Vector3(0.54f, 0.82f, 0.44f), true, 1.20f, 0.32f);
-        p[30] = Pose(new Vector3(1.56f, 3.04f, -0.86f), new Vector3(-104f, 6f, 0f), new Vector3(0.42f, 1.06f, 0.38f), true, -1.25f, 0.40f);
+        // --- CANNIBALIZED INTO SLEEK CURVED CRYSTAL GLAIVE (Left Glaive Hand 18 literally flies across to become the Glaive Blade!) ---
+        p[5] = Pose(new Vector3(1.82f, 3.96f, 1.56f), new Vector3(78f, 0f, 0f), new Vector3(1.00f, 1.28f, 1.00f), true, 1.35f, 0.14f, WardenMeshId.WeaponShaft);
+        p[18] = Pose(new Vector3(1.82f, 4.46f, 4.02f), new Vector3(78f, 0f, 0f), new Vector3(1.18f, 1.22f, 1.18f), true, 1.45f, 0.24f, WardenMeshId.GlaiveCurvedBlade);
 
-        // --- CANNIBALIZED INTO FLOATING MID-GALLOP STATUE HORSE (12 plates: Left Torso 7..10, Left Shoulder/Arm 16..18, Shin Spurs 23,27, Motes 31..33) ---
-        // Note: Plate meshes are thin along local Z (0.30 thick) and wide along local X (0.68 wide),
-        // so rotating body plates around Y=90 turns their broad faceted silhouette into a bold, unmistakable side-profile horse!
-        // 7: Broad faceted horse chest / brisket (deep sculpted front chest)
-        p[7] = Pose(new Vector3(0.00f, 2.02f, 1.06f), new Vector3(14f, 90f, 0f), new Vector3(1.55f, 1.38f, 2.85f), true, -1.30f, 0.08f);
-        // 10: Mid-barrel saddle torso (solid core volume connecting chest & hindquarters)
-        p[10] = Pose(new Vector3(0.00f, 2.06f, -0.04f), new Vector3(0f, 90f, 84f), new Vector3(1.36f, 1.72f, 2.55f), true, 1.20f, 0.14f);
-        // 16: Muscular crystalline hindquarters / croup
-        p[16] = Pose(new Vector3(0.00f, 2.16f, -1.12f), new Vector3(-10f, 90f, 0f), new Vector3(1.50f, 1.42f, 2.65f), true, -1.25f, 0.20f);
-        // 8: Proud arched horse neck rising high from the chest
-        p[8] = Pose(new Vector3(0.00f, 2.90f, 1.62f), new Vector3(0f, 90f, -34f), new Vector3(1.32f, 1.42f, 1.95f), true, -1.40f, 0.24f);
-        // 9: Angular crystal horse head & pointed muzzle jutting forward-down
-        p[9] = Pose(new Vector3(0.00f, 3.24f, 2.38f), new Vector3(0f, 90f, -118f), new Vector3(1.08f, 1.38f, 1.65f), true, -1.45f, 0.30f);
-        // 17: Swept-back crystalline mane & horned crest along the arched neck
-        p[17] = Pose(new Vector3(0.00f, 3.58f, 1.82f), new Vector3(0f, 90f, 44f), new Vector3(0.84f, 1.18f, 1.10f), true, -1.35f, 0.36f);
-        // 18: Flowing swept crystalline tail plume streaming behind hindquarters
-        p[18] = Pose(new Vector3(0.00f, 2.22f, -2.28f), new Vector3(0f, 90f, 58f), new Vector3(0.92f, 1.56f, 1.05f), true, -1.30f, 0.42f);
-        // 23: Reared right foreleg bent dynamically mid-gallop
-        p[23] = Pose(new Vector3(0.46f, 1.38f, 1.68f), new Vector3(0f, 90f, -48f), new Vector3(0.76f, 1.34f, 0.96f), true, 1.25f, 0.46f);
-        // 27: Reaching left foreleg stretched forward mid-gallop
-        p[27] = Pose(new Vector3(-0.46f, 1.26f, 2.02f), new Vector3(0f, 90f, -66f), new Vector3(0.76f, 1.44f, 0.96f), true, -1.25f, 0.50f);
-        // 31: Driving right hindleg kicking far back
-        p[31] = Pose(new Vector3(0.48f, 1.28f, -1.86f), new Vector3(0f, 90f, 52f), new Vector3(0.78f, 1.46f, 0.96f), true, 1.20f, 0.54f);
-        // 32: Driving left hindleg driving back
-        p[32] = Pose(new Vector3(-0.48f, 1.42f, -1.52f), new Vector3(0f, 90f, 38f), new Vector3(0.78f, 1.36f, 0.96f), true, -1.20f, 0.58f);
-        // 33: Underbelly crystal keel tying brisket and croup into a crisp hovering warhorse statue
-        p[33] = Pose(new Vector3(0.00f, 1.66f, 0.06f), new Vector3(0f, 90f, 92f), new Vector3(0.92f, 1.88f, 1.85f), true, 1.10f, 0.62f);
+        // --- CANNIBALIZED INTO SLEEK RAZOR-ANGULAR CRYSTAL WARHORSE (10 solid lofted pieces!) ---
+        p[6] = Pose(new Vector3(0.00f, 2.66f, 1.34f), Vector3.zero, Vector3.one, true, -1.30f, 0.08f, WardenMeshId.HorseChest);
+        p[15] = Pose(new Vector3(0.00f, 2.62f, 0.00f), Vector3.zero, Vector3.one, true, -1.20f, 0.14f, WardenMeshId.HorseBarrel);
+        p[16] = Pose(new Vector3(0.00f, 2.74f, -1.32f), Vector3.zero, Vector3.one, true, -1.25f, 0.20f, WardenMeshId.HorseCroup);
+        p[8] = Pose(new Vector3(0.00f, 3.56f, 2.02f), Vector3.zero, Vector3.one, true, -1.40f, 0.24f, WardenMeshId.HorseNeckMane);
+        p[9] = Pose(new Vector3(0.00f, 4.38f, 2.86f), new Vector3(14f, 0f, 0f), Vector3.one, true, -1.45f, 0.30f, WardenMeshId.HorseHead);
+        p[17] = Pose(new Vector3(0.00f, 2.58f, -2.44f), Vector3.zero, Vector3.one, true, -1.30f, 0.36f, WardenMeshId.HorseTail);
+        p[26] = Pose(new Vector3(-0.42f, 1.62f, 1.88f), Vector3.zero, Vector3.one, true, -1.25f, 0.42f, WardenMeshId.HorseForelegReached);
+        p[22] = Pose(new Vector3(0.42f, 1.62f, 1.76f), Vector3.zero, Vector3.one, true, 1.25f, 0.46f, WardenMeshId.HorseForelegTucked);
+        p[14] = Pose(new Vector3(0.44f, 1.56f, -1.92f), Vector3.zero, Vector3.one, true, 1.20f, 0.50f, WardenMeshId.HorseHindlegDrive);
+        p[19] = Pose(new Vector3(-0.44f, 1.70f, -1.60f), new Vector3(-12f, 0f, 0f), Vector3.one, true, -1.20f, 0.54f, WardenMeshId.HorseHindlegDrive);
     }
 
     public static void PopulateShardAssault(WardenPlatePose[] p, out Vector3 corePos, out Vector3 coreScale)
     {
-        // Entire Warden unravels into a dense hovering prism orb bristling with long radial glass spikes!
-        Vector3 orbCenter = new Vector3(0.00f, 2.75f, 0.00f);
+        Vector3 orbCenter = new Vector3(0.00f, 3.10f, 0.00f);
         corePos = orbCenter;
-        coreScale = new Vector3(1.18f, 1.18f, 1.18f);
+        coreScale = new Vector3(1.24f, 1.24f, 1.24f);
 
-        // First 8 plates form a tight inner faceted crystal shell hugging the blazing core
-        int innerShellCount = 8;
+        int shellCount = 8;
         float goldenAngle = 2.39996323f;
 
         for (int i = 0; i < WardenPoseLibrary.PlateCount; i++)
         {
-            if (i < innerShellCount)
+            if (i < shellCount)
             {
-                float t = (i + 0.5f) / innerShellCount;
+                float t = (i + 0.5f) / shellCount;
                 float yDir = 1f - (2f * t);
-                float radiusAtY = Mathf.Sqrt(Mathf.Max(0.001f, 1f - (yDir * yDir)));
+                float rAtY = Mathf.Sqrt(Mathf.Max(0.001f, 1f - (yDir * yDir)));
                 float theta = goldenAngle * i;
-                Vector3 dir = new Vector3(Mathf.Cos(theta) * radiusAtY, yDir, Mathf.Sin(theta) * radiusAtY).normalized;
+                Vector3 dir = new Vector3(Mathf.Cos(theta) * rAtY, yDir, Mathf.Sin(theta) * rAtY).normalized;
 
-                Vector3 shellPos = orbCenter + (dir * 0.78f);
+                Vector3 shellPos = orbCenter + (dir * 0.72f);
                 Quaternion orient = Quaternion.FromToRotation(Vector3.up, dir);
-                Vector3 scale = new Vector3(0.82f, 0.88f, 0.68f);
                 float bias = 1.05f;
-                if ((i % 2) == 1)
-                {
-                    bias = -1.05f;
-                }
+                if ((i % 2) == 1) { bias = -1.05f; }
 
-                p[i] = Pose(shellPos, orient.eulerAngles, scale, true, bias, 0.04f + (i * 0.025f));
+                p[i] = Pose(shellPos, orient.eulerAngles, new Vector3(1.15f, 1.05f, 1.15f), true, bias, 0.04f + (i * 0.03f), WardenMeshId.OrbShellFacet);
             }
             else
             {
-                // Remaining 26 plates become razor-long radially jutting glass spikes!
-                int spikeIdx = i - innerShellCount;
-                int spikeTotal = WardenPoseLibrary.PlateCount - innerShellCount;
+                int spikeIdx = i - shellCount;
+                int spikeTotal = WardenPoseLibrary.PlateCount - shellCount;
                 float t = (spikeIdx + 0.5f) / spikeTotal;
                 float yDir = 1f - (2f * t);
-                float radiusAtY = Mathf.Sqrt(Mathf.Max(0.001f, 1f - (yDir * yDir)));
-                float theta = (goldenAngle * spikeIdx) + 0.45f;
-                Vector3 dir = new Vector3(Mathf.Cos(theta) * radiusAtY, yDir, Mathf.Sin(theta) * radiusAtY).normalized;
+                float rAtY = Mathf.Sqrt(Mathf.Max(0.001f, 1f - (yDir * yDir)));
+                float theta = (goldenAngle * spikeIdx) + 0.35f;
+                Vector3 dir = new Vector3(Mathf.Cos(theta) * rAtY, yDir, Mathf.Sin(theta) * rAtY).normalized;
 
-                float radialOffset = 1.48f;
-                float spikeLength = 1.72f;
-                if ((spikeIdx % 3) == 0)
-                {
-                    radialOffset = 1.66f;
-                    spikeLength = 2.08f;
-                }
-
-                Vector3 spikePos = orbCenter + (dir * radialOffset);
+                Vector3 spikePos = orbCenter + (dir * 1.56f);
                 Quaternion orient = Quaternion.FromToRotation(Vector3.up, dir);
-                Vector3 scale = new Vector3(0.38f, spikeLength, 0.36f);
+                float lenMult = 1.00f;
+                if ((spikeIdx % 3) == 0) { lenMult = 1.28f; }
 
                 float bias = 1.35f;
-                if ((spikeIdx % 2) == 1)
-                {
-                    bias = -1.35f;
-                }
+                if ((spikeIdx % 2) == 1) { bias = -1.35f; }
 
-                p[i] = Pose(spikePos, orient.eulerAngles, scale, true, bias, 0.14f + (spikeIdx * 0.022f));
+                p[i] = Pose(spikePos, orient.eulerAngles, new Vector3(1.00f, lenMult, 1.00f), true, bias, 0.14f + (spikeIdx * 0.025f), WardenMeshId.OrbLongSpike);
             }
         }
     }
@@ -145,8 +106,9 @@ public static class WardenCavalryAndOrbPoses
         Vector3 localScale,
         bool isDetached,
         float arcBias,
-        float peelOrder)
+        float peelOrder,
+        WardenMeshId meshId)
     {
-        return new WardenPlatePose(localPosition, localEuler, localScale, isDetached, arcBias, peelOrder);
+        return new WardenPlatePose(localPosition, localEuler, localScale, isDetached, arcBias, peelOrder, meshId);
     }
 }
