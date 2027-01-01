@@ -6,7 +6,9 @@ public static class GlyphRuptureHelpers
     public const int MaxFollowUpFlowers = 12;
     private const float InnerBorderFlowerOffset = 1.5f;
     private const float InitialRuneReveal = 0.08f;
-    private const float InnerBlastFlashDuration = 0.28f;
+    private const float InnerBlastFlashDuration = 0.48f;
+    private const int InnerBlastPulseCount = 3;
+    private const float InnerBlastPulseInterval = 0.17f;
     private const float AftershockTelegraphDuration = 0.55f;
     private const float OuterDetonationFlashDuration = 0.30f;
     private const float FlowerStowDuration = 0.38f;
@@ -151,31 +153,28 @@ public static class GlyphRuptureHelpers
         }
 
         context.StopBossAudioLoop();
-        context.PlayAudioAt(CombatAudioCueId.BossCoreShockwaveBoom, context.CoreWorldPosition);
-        context.TriggerCoreShockwaveBurst(context.CoreWorldPosition, innerRadius);
-
         BossCombatHitHelper.ClearHitTargets(context);
-        BossCombatHitHelper.ApplyOverlapSphereHit(
-            context,
-            blastCenter,
-            innerRadius,
-            origin,
-            damage,
-            poiseDamage,
-            knockbackForce,
-            knockbackUpwardForce,
-            true
-        );
+        TriggerInnerDetonationPulse(context, origin, blastCenter, innerRadius, damage, poiseDamage, knockbackForce, knockbackUpwardForce);
 
         BossBloomFlowerPool flowerPool = context.BloomFlowers;
+        int nextPulseIndex = 1;
+        float lastPulseElapsed = 0f;
         float elapsed = 0f;
         while (elapsed < InnerBlastFlashDuration)
         {
             elapsed = elapsed + Time.deltaTime;
+
+            while (nextPulseIndex < InnerBlastPulseCount && elapsed >= (nextPulseIndex * InnerBlastPulseInterval))
+            {
+                TriggerInnerDetonationPulse(context, origin, blastCenter, innerRadius, damage, poiseDamage, knockbackForce, knockbackUpwardForce);
+                lastPulseElapsed = elapsed;
+                nextPulseIndex = nextPulseIndex + 1;
+            }
+
             float linearProgress = Mathf.Clamp01(elapsed / InnerBlastFlashDuration);
-            float flashAmount = 1.0f - linearProgress;
+            float pulseFlash = 1.0f - Mathf.Clamp01((elapsed - lastPulseElapsed) / InnerBlastPulseInterval);
             float fadeAlpha = Mathf.Lerp(1.0f, 0.85f, linearProgress);
-            context.UpdateShockwaveRuneVisual(origin, innerRadius, 1.08f, fadeAlpha, flashAmount);
+            context.UpdateShockwaveRuneVisual(origin, innerRadius, 1.08f, fadeAlpha, pulseFlash);
 
             if (startEarlyFlowerEmerge == true && flowerPool != null && flowerCount > 0)
             {
@@ -184,6 +183,17 @@ public static class GlyphRuptureHelpers
 
             yield return null;
         }
+    }
+
+    private static void TriggerInnerDetonationPulse(
+        BossContext context, Vector3 origin, Vector3 blastCenter, float innerRadius,
+        float damage, float poiseDamage, float knockbackForce, float knockbackUpwardForce)
+    {
+        context.PlayAudioAt(CombatAudioCueId.BossCoreShockwaveBoom, context.CoreWorldPosition);
+        context.TriggerCoreShockwaveBurst(context.CoreWorldPosition, innerRadius);
+        BossCombatHitHelper.ApplyOverlapSphereHit(
+            context, blastCenter, innerRadius, origin, damage, poiseDamage, knockbackForce, knockbackUpwardForce, true
+        );
     }
 
     public static IEnumerator ExecuteAftershockInnerPulse(

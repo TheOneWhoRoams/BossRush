@@ -22,7 +22,7 @@ public static class BossCoreShockwaveVfxBuilder
         main.loop = false;
         main.duration = 0.75f;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 140;
+        main.maxParticles = 240;
         main.startLifetime = new ParticleSystem.MinMaxCurve(0.36f, 0.56f);
         main.startSize = new ParticleSystem.MinMaxCurve(0.30f, 0.64f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(30f, 44f);

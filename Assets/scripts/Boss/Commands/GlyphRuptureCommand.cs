@@ -12,7 +12,7 @@ public class GlyphRuptureCommand : IBossCommand
     private const float MediumInnerBlastRadius = 20.0f;
     private const float LargeInnerBlastRadius = 22.5f;
     private const float CompactMinRadius = 8.5f;
-    private const float OuterRingMinMaxRadius = 34.0f;
+    private const float OuterRingMinMaxRadius = 44.0f;
     private const float OuterRingExtraBandWidth = 12.0f;
 
     private const float BaseInnerDamageShare = 0.35f;
