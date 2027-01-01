@@ -2,10 +2,41 @@ using System.Collections.Generic;
 
 public static class BossDefaultBlueprintFactory
 {
+    public static BossBlueprintData CreateDefaultForArchetype(BossArchetypeId archetype)
+    {
+        if (archetype == BossArchetypeId.CorruptedTree)
+        {
+            return CreateDefaultVerticalSlice();
+        }
+
+        BossArchetypeDefinition def = BossArchetypeCatalog.Get(archetype);
+        BossBlueprintData blueprint = new BossBlueprintData();
+        blueprint.bossArchetype = archetype;
+        if (def != null && string.IsNullOrEmpty(def.DefaultBlueprintName) == false)
+        {
+            blueprint.blueprintName = def.DefaultBlueprintName;
+        }
+        else
+        {
+            blueprint.blueprintName = "My Boss";
+        }
+        blueprint.maxThreatBudget = 100;
+        blueprint.maxEnrageThreatBudget = 150;
+        blueprint.enrageHealthRatio = 0.5f;
+        blueprint.enrageModifier = BossEnrageModifier.None;
+        blueprint.enrageThreatCost = 0;
+        blueprint.healPunishMode = BossHealPunishMode.Off;
+        blueprint.healPunishThreatCost = 0;
+        blueprint.paceMode = BossPaceMode.Normal;
+        blueprint.rules = new List<BossRuleData>();
+        return blueprint;
+    }
+
     public static BossBlueprintData CreateDefaultVerticalSlice()
     {
         BossBlueprintData blueprint = new BossBlueprintData();
         blueprint.blueprintName = "CorruptedTree_Boss01";
+        blueprint.bossArchetype = BossArchetypeId.CorruptedTree;
         blueprint.maxThreatBudget = 100;
         blueprint.maxEnrageThreatBudget = 150;
         blueprint.enrageHealthRatio = 0.5f;

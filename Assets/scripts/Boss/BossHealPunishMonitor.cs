@@ -115,16 +115,31 @@ public class BossHealPunishMonitor
 
         Reset();
 
-        BossCommandType chosenCommand = ResolvePunishCommandType(context);
+        BossCommandType chosenCommand = ResolvePunishCommandType(context, activeBlueprint);
         punishRule = BuildPunishRuleData(activeBlueprint, chosenCommand);
         return true;
     }
 
-    private BossCommandType ResolvePunishCommandType(BossContext context)
+    private BossCommandType ResolvePunishCommandType(BossContext context, BossBlueprintData activeBlueprint)
     {
+        BossArchetypeId archetype = BossArchetypeId.CorruptedTree;
+        if (activeBlueprint != null)
+        {
+            archetype = activeBlueprint.bossArchetype;
+        }
+
+        BossArchetypeDefinition archetypeDef = BossArchetypeCatalog.Get(archetype);
+        BossCommandType closeCommand = BossCommandType.VineLashCombo;
+        BossCommandType farCommand = BossCommandType.FocusLens;
+        if (archetypeDef != null)
+        {
+            closeCommand = archetypeDef.HealPunishCloseCommand;
+            farCommand = archetypeDef.HealPunishFarCommand;
+        }
+
         if (context == null || context.PlayerTransform == null)
         {
-            return BossCommandType.FocusLens;
+            return farCommand;
         }
 
         Vector3 trunkXZ = context.TrunkCenterXZ;
@@ -135,10 +150,10 @@ public class BossHealPunishMonitor
 
         if (horizontalDist < CloseRangeThreshold)
         {
-            return BossCommandType.VineLashCombo;
+            return closeCommand;
         }
 
-        return BossCommandType.FocusLens;
+        return farCommand;
     }
 
     private BossRuleData BuildPunishRuleData(BossBlueprintData activeBlueprint, BossCommandType commandType)

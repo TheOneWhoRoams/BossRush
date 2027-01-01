@@ -115,6 +115,7 @@ public class BossRuleData
 public class BossBlueprintData
 {
     public string blueprintName = "My Boss";
+    public BossArchetypeId bossArchetype = BossArchetypeId.CorruptedTree;
     public int maxThreatBudget = 100;
     public int maxEnrageThreatBudget = 150;
     public float enrageHealthRatio = 0.5f;

@@ -337,7 +337,12 @@ public static class BossGraphLayoutHelper
 
     public static string GetCommandLabel(BossCommandType commandType, BossRulePresets presets)
     {
-        return GetSafeListLabel(presets.CommandLabels, (int)commandType, "Attack");
+        if (presets != null)
+        {
+            return presets.GetCommandLabel(commandType);
+        }
+
+        return BossArchetypeCatalog.GetCommandLabelGlobal(commandType);
     }
 
     public static string GetSafeListLabel(List<string> labels, int index, string fallback)

@@ -237,7 +237,8 @@ public static class BossGraphBlockBodyBuilder
         ui.CreateFlexibleHorizontalSpacer("PinSpacer", pinRow.transform);
         refs.OutputPin = CreatePin("OutWithPin", pinRow.transform, blockData, BossGraphLinkKind.ActionToModifier, true, "WITH", 64f, ui);
 
-        refs.CommandDropdown = CreateLabeledDropdown("CommandField", "BOSS ATTACK", parent, presets.CommandLabels, (int)blockData.commandType, 1f, ui, dropdownBuilder, dropdownStyle);
+        int commandIdx = presets.GetCommandDropdownIndex(blockData.commandType);
+        refs.CommandDropdown = CreateLabeledDropdown("CommandField", "BOSS ATTACK", parent, presets.CommandLabels, commandIdx, 1f, ui, dropdownBuilder, dropdownStyle);
 
         GameObject row1 = ui.CreateHorizontalRow("TuningRow1", parent, 38f, 5f, Color.clear);
         refs.TuningRow1Object = row1;

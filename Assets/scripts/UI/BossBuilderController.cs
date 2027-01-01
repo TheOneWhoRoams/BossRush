@@ -37,6 +37,7 @@ public class BossBuilderController : MonoBehaviour
     private void Awake()
     {
         _presets = new BossRulePresets();
+        if (BossSession.Instance != null) { _presets.SetActiveArchetype(BossSession.Instance.SelectedArchetype); }
         _storage = new BossBlueprintStorage();
         BossBlueprintData initialBlueprint = BossBuilderSettingsHandler.CreateEmptyBlueprint(_presets, defaultBlueprintName);
         _uiFont = UiSkinService.GetBodyFont();

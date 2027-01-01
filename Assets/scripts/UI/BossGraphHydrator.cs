@@ -20,7 +20,7 @@ public static class BossGraphHydrator
         block.conditionType = BossConditionType.PlayerDistanceLessThan;
         block.conditionThreshold = presets.GetRangeValue(1);
 
-        block.commandType = BossCommandType.RadialShockwave;
+        block.commandType = presets.DefaultCommand;
         block.windupDuration = presets.GetWindupValue(1);
         block.recoveryDuration = 1.0f;
         block.cooldownDuration = presets.GetCooldownValue(1);

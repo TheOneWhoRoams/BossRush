@@ -5,7 +5,7 @@ public class BossRulePresets
 {
     private readonly List<string> _conditionLabels;
     private readonly List<string> _phase2ConditionLabels;
-    private readonly List<string> _commandLabels;
+    private BossArchetypeId _activeArchetype = BossArchetypeId.CorruptedTree;
 
     private readonly List<string> _rangeLabels;
     private readonly float[] _rangeValues;
@@ -36,81 +36,28 @@ public class BossRulePresets
     private readonly BossAttackModifierCatalog _modifierCatalog;
     private readonly BossThreatBudgetCalculator _threatCalculator;
 
-    public List<string> ConditionLabels
-    {
-        get { return _conditionLabels; }
-    }
-
-    public List<string> Phase2ConditionLabels
-    {
-        get { return _phase2ConditionLabels; }
-    }
-
-    public List<string> CommandLabels
-    {
-        get { return _commandLabels; }
-    }
-
-    public List<string> RangeLabels
-    {
-        get { return _rangeLabels; }
-    }
-
-    public List<string> WindupLabels
-    {
-        get { return _windupLabels; }
-    }
-
-    public List<string> DamageLabels
-    {
-        get { return _damageLabels; }
-    }
-
-    public List<string> RadiusLabels
-    {
-        get { return _radiusLabels; }
-    }
-
-    public List<string> CooldownLabels
-    {
-        get { return _cooldownLabels; }
-    }
-
-    public List<string> PhaseLabels
-    {
-        get { return _phaseLabels; }
-    }
-
-    public List<string> EnrageThresholdLabels
-    {
-        get { return _enrageThresholdLabels; }
-    }
-
-    public List<string> EnrageModifierLabels
-    {
-        get { return _enrageModifierLabels; }
-    }
-
-    public List<string> HealPunishLabels
-    {
-        get { return _healPunishLabels; }
-    }
-
-    public List<string> PaceLabels
-    {
-        get { return _paceLabels; }
-    }
-
-    public BossAttackModifierCatalog ModifierCatalog
-    {
-        get { return _modifierCatalog; }
-    }
+    public List<string> ConditionLabels { get { return _conditionLabels; } }
+    public List<string> Phase2ConditionLabels { get { return _phase2ConditionLabels; } }
+    public BossArchetypeId ActiveArchetype { get { return _activeArchetype; } }
+    public List<string> CommandLabels { get { return BossArchetypeCatalog.Get(_activeArchetype).CommandLabels; } }
+    public List<BossCommandType> ActiveCommands { get { return BossArchetypeCatalog.Get(_activeArchetype).Commands; } }
+    public BossCommandType DefaultCommand { get { return BossArchetypeCatalog.Get(_activeArchetype).DefaultCommand; } }
+    public List<string> RangeLabels { get { return _rangeLabels; } }
+    public List<string> WindupLabels { get { return _windupLabels; } }
+    public List<string> DamageLabels { get { return _damageLabels; } }
+    public List<string> RadiusLabels { get { return _radiusLabels; } }
+    public List<string> CooldownLabels { get { return _cooldownLabels; } }
+    public List<string> PhaseLabels { get { return _phaseLabels; } }
+    public List<string> EnrageThresholdLabels { get { return _enrageThresholdLabels; } }
+    public List<string> EnrageModifierLabels { get { return _enrageModifierLabels; } }
+    public List<string> HealPunishLabels { get { return _healPunishLabels; } }
+    public List<string> PaceLabels { get { return _paceLabels; } }
+    public BossAttackModifierCatalog ModifierCatalog { get { return _modifierCatalog; } }
 
     public BossRulePresets()
     {
         _conditionLabels = BuildList("Player is Within", "Player is Beyond", "Fight Starts (Once)");
         _phase2ConditionLabels = BuildList("Player is Within", "Player is Beyond", "Boss Enrages (Once)");
-        _commandLabels = BuildList("Shockwave", "Root Sweep", "Vine Lash Combo", "Focus Lens", "Bloom", "Glyph Rupture", "Round-Robin Beams", "Buzzsaw Core");
 
         _rangeLabels = BuildList("Close Range", "Medium Range", "Far Range");
         _rangeValues = new float[] { 6f, 12f, 18f };
@@ -140,6 +87,28 @@ public class BossRulePresets
 
         _modifierCatalog = new BossAttackModifierCatalog();
         _threatCalculator = new BossThreatBudgetCalculator();
+    }
+
+    public void SetActiveArchetype(BossArchetypeId archetype)
+    {
+        _activeArchetype = archetype;
+    }
+
+    public int GetCommandDropdownIndex(BossCommandType commandType)
+    {
+        return BossArchetypeCatalog.Get(_activeArchetype).GetCommandIndex(commandType);
+    }
+
+    public BossCommandType GetCommandByDropdownIndex(int index)
+    {
+        return BossArchetypeCatalog.Get(_activeArchetype).GetCommandAtIndex(index);
+    }
+
+    public string GetCommandLabel(BossCommandType commandType)
+    {
+        string scoped = BossArchetypeCatalog.Get(_activeArchetype).GetCommandLabel(commandType);
+        if (string.IsNullOrEmpty(scoped) == false) { return scoped; }
+        return BossArchetypeCatalog.GetCommandLabelGlobal(commandType);
     }
 
     public float GetRangeValue(int index)
@@ -310,7 +279,7 @@ public class BossRulePresets
         rule.uiPosY = posY;
         rule.conditionType = BossConditionType.PlayerDistanceLessThan;
         rule.conditionThreshold = GetRangeValue(1);
-        rule.commandType = BossCommandType.RadialShockwave;
+        rule.commandType = DefaultCommand;
         rule.windupDuration = GetWindupValue(1);
         rule.recoveryDuration = 1.0f;
         rule.cooldownDuration = GetCooldownValue(1);

@@ -1,9 +1,13 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class BossSession : MonoBehaviour
 {
     private static BossSession _instance;
 
+    private BossArchetypeId _selectedArchetype = BossArchetypeId.CorruptedTree;
+    private readonly Dictionary<BossArchetypeId, BossBlueprintData> _armedBlueprintsByArchetype = new Dictionary<BossArchetypeId, BossBlueprintData>();
+    private readonly Dictionary<BossArchetypeId, string> _armedFileNamesByArchetype = new Dictionary<BossArchetypeId, string>();
     private BossBlueprintData _activeBlueprint;
     private string _activeFileName = "";
     private bool _editActiveOnNextBuilderOpen;
@@ -29,6 +33,11 @@ public class BossSession : MonoBehaviour
     public bool IsMenuShowcaseMode
     {
         get { return _isMenuShowcaseMode; }
+    }
+
+    public BossArchetypeId SelectedArchetype
+    {
+        get { return _selectedArchetype; }
     }
 
     public BossBlueprintData ActiveBlueprint
@@ -113,10 +122,131 @@ public class BossSession : MonoBehaviour
         {
             _activeFileName = fileName.Trim();
         }
+
+        if (_activeBlueprint != null)
+        {
+            _selectedArchetype = _activeBlueprint.bossArchetype;
+            _armedBlueprintsByArchetype[_selectedArchetype] = CloneBlueprint(_activeBlueprint);
+            _armedFileNamesByArchetype[_selectedArchetype] = _activeFileName;
+        }
+    }
+
+    public void ArmPresetForArchetype(BossArchetypeId archetype, BossBlueprintData blueprint, string fileName)
+    {
+        if (blueprint == null)
+        {
+            _armedBlueprintsByArchetype.Remove(archetype);
+            _armedFileNamesByArchetype.Remove(archetype);
+
+            if (_selectedArchetype == archetype)
+            {
+                _activeBlueprint = null;
+                _activeFileName = "";
+            }
+            return;
+        }
+
+        BossBlueprintData cloned = CloneBlueprint(blueprint);
+        cloned.bossArchetype = archetype;
+        string trimmedName = "";
+        if (string.IsNullOrWhiteSpace(fileName) == false)
+        {
+            trimmedName = fileName.Trim();
+        }
+
+        _armedBlueprintsByArchetype[archetype] = cloned;
+        _armedFileNamesByArchetype[archetype] = trimmedName;
+
+        if (_selectedArchetype == archetype)
+        {
+            _activeBlueprint = CloneBlueprint(cloned);
+            _activeFileName = trimmedName;
+        }
+    }
+
+    public void SelectArchetypeForPlay(BossArchetypeId archetype)
+    {
+        _selectedArchetype = archetype;
+        _editActiveOnNextBuilderOpen = false;
+
+        BossBlueprintData armed;
+        if (_armedBlueprintsByArchetype.TryGetValue(archetype, out armed) == true && armed != null)
+        {
+            _activeBlueprint = CloneBlueprint(armed);
+            string armedName;
+            if (_armedFileNamesByArchetype.TryGetValue(archetype, out armedName) == true)
+            {
+                _activeFileName = armedName;
+            }
+            else
+            {
+                _activeFileName = "";
+            }
+            return;
+        }
+
+        _activeBlueprint = null;
+        _activeFileName = "";
+    }
+
+    public void SelectArchetypeForCreate(BossArchetypeId archetype)
+    {
+        _selectedArchetype = archetype;
+        _editActiveOnNextBuilderOpen = false;
+    }
+
+    public bool HasArmedCustomPreset(BossArchetypeId archetype)
+    {
+        BossBlueprintData armed;
+        if (_armedBlueprintsByArchetype.TryGetValue(archetype, out armed) == true && armed != null)
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    public string GetArmedPresetDisplayName(BossArchetypeId archetype)
+    {
+        BossBlueprintData armed;
+        if (_armedBlueprintsByArchetype.TryGetValue(archetype, out armed) == false || armed == null)
+        {
+            return "Default";
+        }
+
+        string fileName;
+        if (_armedFileNamesByArchetype.TryGetValue(archetype, out fileName) == true && string.IsNullOrWhiteSpace(fileName) == false)
+        {
+            return fileName;
+        }
+
+        if (string.IsNullOrWhiteSpace(armed.blueprintName) == false)
+        {
+            return armed.blueprintName;
+        }
+
+        return "Custom Preset";
+    }
+
+    public BossArchetypeId ResolveActiveArchetype()
+    {
+        if (_activeBlueprint != null)
+        {
+            return _activeBlueprint.bossArchetype;
+        }
+
+        return _selectedArchetype;
+    }
+
+    public string ResolveActiveCombatSceneName()
+    {
+        return BossArchetypeCatalog.GetCombatSceneName(ResolveActiveArchetype());
     }
 
     public void ClearActiveBlueprint()
     {
+        _armedBlueprintsByArchetype.Remove(_selectedArchetype);
+        _armedFileNamesByArchetype.Remove(_selectedArchetype);
         _activeBlueprint = null;
         _activeFileName = "";
         _editActiveOnNextBuilderOpen = false;

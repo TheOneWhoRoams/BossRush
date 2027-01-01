@@ -41,6 +41,7 @@ public class BossBuilderSettingsHandler
     {
         BossBlueprintData data = new BossBlueprintData();
         data.blueprintName = defaultBlueprintName;
+        if (presets != null) { data.bossArchetype = presets.ActiveArchetype; }
         data.enrageHealthRatio = 0.5f;
         data.paceMode = BossPaceMode.Normal;
         data.maxThreatBudget = presets.GetBaseThreatBudgetCap(data.enrageHealthRatio, data.paceMode);
@@ -75,6 +76,10 @@ public class BossBuilderSettingsHandler
 
         if (pending == null)
         {
+            BossArchetypeId selectedArchetype = BossArchetypeId.CorruptedTree;
+            if (session != null) { selectedArchetype = session.SelectedArchetype; }
+            _presets.SetActiveArchetype(selectedArchetype);
+
             if (GameSettingsService.GetCreateStartsWithDefaultMoveset() == true)
             {
                 string starterName = "My Boss";
@@ -83,7 +88,7 @@ public class BossBuilderSettingsHandler
                     starterName = _session.WorkingBlueprint.blueprintName;
                 }
 
-                BossBlueprintData starter = BossDefaultBlueprintFactory.CreateDefaultVerticalSlice();
+                BossBlueprintData starter = BossDefaultBlueprintFactory.CreateDefaultForArchetype(selectedArchetype);
                 starter.blueprintName = starterName;
                 _session.WorkingBlueprint = starter;
                 if (_layout.NameInputField != null) { _layout.NameInputField.text = starter.blueprintName; }
@@ -95,11 +100,13 @@ public class BossBuilderSettingsHandler
                 return;
             }
 
+            if (_session.WorkingBlueprint != null) { _session.WorkingBlueprint.bossArchetype = selectedArchetype; }
             SyncToolbarDropdownsFromBlueprint();
             SetStatus("Right-click anywhere on the workspace (or click '+ Insert Block') to insert Condition, Action, and Modifier blocks.");
             return;
         }
 
+        _presets.SetActiveArchetype(pending.bossArchetype);
         _session.WorkingBlueprint = pending;
         if (_layout.NameInputField != null) { _layout.NameInputField.text = pending.blueprintName; }
 
@@ -331,10 +338,14 @@ public class BossBuilderSettingsHandler
             return false;
         }
 
-        BossSession.GetOrCreate().SetTutorialMode(false);
-        if (string.IsNullOrEmpty(combatSceneName) == false)
+        BossSession activeSession = BossSession.GetOrCreate();
+        activeSession.SetTutorialMode(false);
+
+        string targetScene = activeSession.ResolveActiveCombatSceneName();
+        if (string.IsNullOrEmpty(targetScene) == true) { targetScene = combatSceneName; }
+        if (string.IsNullOrEmpty(targetScene) == false)
         {
-            UnityEngine.SceneManagement.SceneManager.LoadScene(combatSceneName);
+            UnityEngine.SceneManagement.SceneManager.LoadScene(targetScene);
         }
         return true;
     }

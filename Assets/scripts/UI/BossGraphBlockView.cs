@@ -237,7 +237,7 @@ public class BossGraphBlockView : MonoBehaviour, IPointerDownHandler, IBeginDrag
         NotifyChanged();
     }
     private void HandleRangeChanged(int idx) { _blockData.conditionThreshold = _presets.GetRangeValue(idx); NotifyChanged(); }
-    private void HandleCommandChanged(int idx) { _blockData.commandType = (BossCommandType)idx; NotifyChanged(); }
+    private void HandleCommandChanged(int idx) { _blockData.commandType = _presets.GetCommandByDropdownIndex(idx); NotifyChanged(); }
     private void HandleWindupChanged(int idx) { _blockData.windupDuration = _presets.GetWindupValue(idx); NotifyChanged(); }
     private void HandleDamageChanged(int idx) { _blockData.damage = _presets.GetDamageValue(idx); NotifyChanged(); }
     private void HandleRadiusChanged(int idx) { _blockData.radius = _presets.GetRadiusValue(idx); NotifyChanged(); }
