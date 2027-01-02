@@ -3,18 +3,12 @@ using UnityEngine;
 
 public class WardenSpearRushCommand : IBossCommand
 {
-    private const float MaxEngageDuration = 0.65f;
-    private const float EngageStopDistance = 4.60f;
-    private const float InitialTellDuration = 0.32f;
-    private const float CloseBranchMaxDistance = 8.00f;
-    private const float MidComboThrowDistance = 8.40f;
-    private const float StabActiveDuration = 0.20f;
-    private const float SweepKickTelegraphDuration = 0.58f;
-    private const float SweepKickActiveDuration = 0.26f;
-    private const float SweepKickRadius = 6.20f;
-    private const float SweepKickJumpSafeHeight = 0.78f;
-    private const float PunishRecoveryDuration = 1.75f;
-    private const float CrushingPunishWindowDuration = 1.35f;
+    private const float MaxEngageDuration = 0.60f;
+    private const float EngageStopDistance = 5.00f;
+    private const float InitialTellDuration = 0.24f;
+    private const float CloseBranchMaxDistance = 8.40f;
+    private const float MidComboThrowDistance = 8.80f;
+    private const float StabActiveDuration = 0.24f;
     private const float ThrowPullbackDuration = 0.24f;
     private const float ThrownSpearSpeed = 54.0f;
     private const float ThrowShortRecoveryDuration = 0.40f;
@@ -78,7 +72,11 @@ public class WardenSpearRushCommand : IBossCommand
         if (context == null) { return; }
         context.SetInterruptibleRecovery(false);
         context.StopBossAudioLoop();
-        if (context.WardenCombat != null) { context.WardenCombat.ResetCombatStateModifiers(); }
+        if (context.WardenCombat != null)
+        {
+            context.WardenCombat.ClearCommandRigOffset();
+            context.WardenCombat.ResetCombatStateModifiers();
+        }
         if (context.WardenVfx != null) { context.WardenVfx.HideSpearEffects(); }
         if (context.WardenVisuals != null) { context.WardenVisuals.TransitionToForm(WardenFormId.Sentinel); }
     }
@@ -101,12 +99,12 @@ public class WardenSpearRushCommand : IBossCommand
 
     private IEnumerator ExecuteCloseMeleeBranch(BossContext context, WardenCombatController combat, WardenVisualController visuals, WardenMirrorManager mirrors, WardenAttackVfxPool vfx)
     {
-        float stab1Windup = Mathf.Max(0.26f, 0.34f * context.ActiveWindupMultiplier);
-        IEnumerator stab1 = ExecuteSpearStab(context, combat, vfx, stab1Windup, 2.60f, 4.40f, _damage * 0.75f, _poiseDamage * 0.70f, _knockbackForce * 0.65f, _knockbackUpwardForce * 0.45f);
+        float stab1Windup = Mathf.Max(0.32f, 0.42f * context.ActiveWindupMultiplier);
+        IEnumerator stab1 = ExecuteSpearStab(context, combat, vfx, stab1Windup, 1.85f, 2.65f, 2.10f, 5.10f, _damage * 0.75f, _poiseDamage * 0.70f, _knockbackForce * 0.65f, _knockbackUpwardForce * 0.45f);
         while (stab1.MoveNext() == true) { yield return stab1.Current; }
 
         float beatElapsed = 0f;
-        while (beatElapsed < 0.10f)
+        while (beatElapsed < 0.16f)
         {
             beatElapsed = beatElapsed + Time.deltaTime;
             FacePlayerIfAvailable(context, combat, 420f, Time.deltaTime);
@@ -115,32 +113,43 @@ public class WardenSpearRushCommand : IBossCommand
 
         if (GetHorizontalDistanceToPlayer(context) > MidComboThrowDistance)
         {
+            if (combat != null) { combat.ClearCommandRigOffset(); }
             IEnumerator midThrow = ExecuteSpearThrowBranch(context, combat, visuals, mirrors, vfx);
             while (midThrow.MoveNext() == true) { yield return midThrow.Current; }
             yield break;
         }
 
-        float stab2Windup = Mathf.Max(0.24f, 0.30f * context.ActiveWindupMultiplier);
-        IEnumerator stab2 = ExecuteSpearStab(context, combat, vfx, stab2Windup, 2.80f, 4.70f, _damage * 0.80f, _poiseDamage * 0.75f, _knockbackForce * 0.75f, _knockbackUpwardForce * 0.50f);
+        float stab2Windup = Mathf.Max(0.28f, 0.36f * context.ActiveWindupMultiplier);
+        IEnumerator stab2 = ExecuteSpearStab(context, combat, vfx, stab2Windup, 2.05f, 3.05f, 2.35f, 5.50f, _damage * 0.80f, _poiseDamage * 0.75f, _knockbackForce * 0.75f, _knockbackUpwardForce * 0.50f);
         while (stab2.MoveNext() == true) { yield return stab2.Current; }
 
-        IEnumerator sweepKick = ExecuteJumpableSweepKick(context, combat, vfx);
-        while (sweepKick.MoveNext() == true) { yield return sweepKick.Current; }
+        IEnumerator orbQuake = WardenOrbQuakeHelper.ExecuteOrbEarthquakeSlam(
+            context, combat, visuals, vfx, _damage, _poiseDamage, _knockbackForce, _knockbackUpwardForce
+        );
+        while (orbQuake.MoveNext() == true) { yield return orbQuake.Current; }
 
         SpawnFlankMirrorIfEnabled(context, mirrors);
-        if (visuals != null) { visuals.TransitionToForm(WardenFormId.Sentinel); }
-
-        IEnumerator punish = ExecuteCrushingPunishRecovery(context, combat);
+        IEnumerator punish = WardenOrbQuakeHelper.ExecuteCrushingPunishRecovery(context, combat, _recoveryDuration);
         while (punish.MoveNext() == true) { yield return punish.Current; }
     }
 
-    private IEnumerator ExecuteSpearStab(BossContext context, WardenCombatController combat, WardenAttackVfxPool vfx, float windupTime, float lungeDistance, float thrustLength, float hitDamage, float hitPoise, float hitKnockback, float hitUpwardKnockback)
+    private IEnumerator ExecuteSpearStab(BossContext context, WardenCombatController combat, WardenAttackVfxPool vfx, float windupTime, float pullbackDepth, float jabExtension, float lungeDistance, float thrustLength, float hitDamage, float hitPoise, float hitKnockback, float hitUpwardKnockback)
     {
         float windupElapsed = 0f;
         while (windupElapsed < windupTime)
         {
-            windupElapsed = windupElapsed + Time.deltaTime;
-            FacePlayerIfAvailable(context, combat, 460f, Time.deltaTime);
+            float dt = Time.deltaTime;
+            windupElapsed = windupElapsed + dt;
+            FacePlayerIfAvailable(context, combat, 460f, dt);
+
+            float t = Mathf.Clamp01(windupElapsed / Mathf.Max(0.05f, windupTime));
+            float smooth = t * t * (3.0f - (2.0f * t));
+            float jitterZ = 0f;
+            if (t > 0.70f) { jitterZ = Mathf.Sin(Time.time * 68f) * 0.10f * ((t - 0.70f) / 0.30f); }
+            if (combat != null)
+            {
+                combat.SetCommandRigOffset(new Vector3(0f, 0.18f * smooth, (-pullbackDepth * smooth) + jitterZ), Quaternion.Euler(-6.5f * smooth, 0f, 0f));
+            }
             yield return null;
         }
 
@@ -149,7 +158,7 @@ public class WardenSpearRushCommand : IBossCommand
         context.PlayAudioAt(CombatAudioCueId.BossVineWhip, context.BossTransform.position);
         BossCombatHitHelper.ClearHitTargets(context);
 
-        float lungeSpeed = lungeDistance / StabActiveDuration;
+        float lungeSpeed = lungeDistance / (StabActiveDuration * 0.60f);
         float floorY = ResolveFloorY(context, combat);
         float activeElapsed = 0f;
 
@@ -159,66 +168,48 @@ public class WardenSpearRushCommand : IBossCommand
             activeElapsed = activeElapsed + dt;
             float t = Mathf.Clamp01(activeElapsed / StabActiveDuration);
 
-            Vector3 nextPos = context.BossTransform.position + (lungeDir * (lungeSpeed * dt));
-            if (combat != null) { context.BossTransform.position = combat.ClampToPlaza(nextPos, 1.25f); }
-            else { context.BossTransform.position = new Vector3(nextPos.x, floorY, nextPos.z); }
+            // First 55%: violent physical lance jab (-pullback -> +jabExtension); final 45%: crisp snap retraction
+            float rigZ;
+            float pitchDeg;
+            if (t < 0.55f)
+            {
+                float jabU = t / 0.55f;
+                float jabEase = 1.0f - ((1.0f - jabU) * (1.0f - jabU) * (1.0f - jabU));
+                rigZ = Mathf.Lerp(-pullbackDepth, jabExtension, jabEase);
+                pitchDeg = Mathf.Lerp(-6.5f, 5.0f, jabEase);
+
+                Vector3 nextPos = context.BossTransform.position + (lungeDir * (lungeSpeed * dt));
+                if (combat != null) { context.BossTransform.position = combat.ClampToPlaza(nextPos, 1.25f); }
+                else { context.BossTransform.position = new Vector3(nextPos.x, floorY, nextPos.z); }
+            }
+            else
+            {
+                float retU = (t - 0.55f) / 0.45f;
+                rigZ = Mathf.Lerp(jabExtension, 0.15f, retU * retU);
+                pitchDeg = Mathf.Lerp(5.0f, 0f, retU);
+            }
+
+            if (combat != null) { combat.SetCommandRigOffset(new Vector3(0f, -0.15f * Mathf.Clamp01(rigZ / jabExtension), rigZ), Quaternion.Euler(pitchDeg, 0f, 0f)); }
 
             Vector3 bossPos = context.BossTransform.position;
-            Vector3 hitOrigin = new Vector3(bossPos.x, floorY + 1.30f, bossPos.z) + (lungeDir * 0.55f);
-            Vector3 hitTip = hitOrigin + (lungeDir * thrustLength);
-            Vector3 localVisualOrigin = new Vector3(0.95f, 3.00f, 0.75f);
-            if (context.WardenVisuals != null && context.WardenVisuals.CurrentModelArchetype == WardenModelArchetype.SwordArray)
-            {
-                localVisualOrigin = new Vector3(0.00f, 2.85f, 1.35f);
-            }
-            Vector3 visualOrigin = context.BossTransform.TransformPoint(localVisualOrigin);
-            Vector3 visualDelta = hitTip - visualOrigin;
-            float visualLen = visualDelta.magnitude;
-            Vector3 visualDir = lungeDir;
-            if (visualLen > 0.05f)
-            {
-                visualDir = visualDelta / visualLen;
-            }
+            Vector3 hitOrigin = new Vector3(bossPos.x, floorY + 1.35f, bossPos.z) + (lungeDir * Mathf.Max(0.4f, rigZ * 0.5f));
+            Vector3 hitTip = new Vector3(bossPos.x, floorY + 1.35f, bossPos.z) + (lungeDir * (Mathf.Max(0f, rigZ) + thrustLength));
 
-            if (vfx != null) { vfx.SetSpearThrust(visualOrigin, visualDir, Mathf.Max(thrustLength, visualLen), 1.0f - (t * 0.55f), true); }
-            BossCombatHitHelper.ApplyOverlapCapsuleHit(context, hitOrigin, hitTip, 0.78f, bossPos, hitDamage, hitPoise, hitKnockback, hitUpwardKnockback, true);
+            if (vfx != null && t < 0.78f)
+            {
+                Vector3 tipOrigin = context.BossTransform.TransformPoint(new Vector3(0f, 2.75f, rigZ + 1.45f));
+                vfx.SetSpearThrust(tipOrigin, lungeDir, 3.60f, 1.0f - (t * 0.85f), true);
+            }
+            else if (vfx != null) { vfx.SetSpearThrust(Vector3.zero, Vector3.forward, 1f, 0f, false); }
+
+            if (t <= 0.72f)
+            {
+                BossCombatHitHelper.ApplyOverlapCapsuleHit(context, hitOrigin, hitTip, 0.85f, bossPos, hitDamage, hitPoise, hitKnockback, hitUpwardKnockback, true);
+            }
             yield return null;
         }
 
         if (vfx != null) { vfx.SetSpearThrust(Vector3.zero, Vector3.forward, 1.0f, 0f, false); }
-    }
-
-    private IEnumerator ExecuteJumpableSweepKick(BossContext context, WardenCombatController combat, WardenAttackVfxPool vfx)
-    {
-        float floorY = ResolveFloorY(context, combat);
-        context.PlayAudioAt(CombatAudioCueId.BossRootSweepWindup, context.BossTransform.position);
-        float telegraphElapsed = 0f;
-        while (telegraphElapsed < SweepKickTelegraphDuration)
-        {
-            float dt = Time.deltaTime;
-            telegraphElapsed = telegraphElapsed + dt;
-            FacePlayerIfAvailable(context, combat, 180f, dt);
-            float fill01 = Mathf.Clamp01(telegraphElapsed / SweepKickTelegraphDuration);
-            if (vfx != null) { vfx.SetSweepKickTelegraph(context.BossTransform.position, floorY, SweepKickRadius, fill01, true); }
-            yield return null;
-        }
-
-        if (vfx != null) { vfx.SetSweepKickTelegraph(Vector3.zero, floorY, SweepKickRadius, 0f, false); }
-        Vector3 kickCenter = context.BossTransform.position;
-        context.PlayAudioAt(CombatAudioCueId.BossRootSweepWhoosh, kickCenter);
-        bool kickHitApplied = false;
-        float activeElapsed = 0f;
-        while (activeElapsed < SweepKickActiveDuration)
-        {
-            activeElapsed = activeElapsed + Time.deltaTime;
-            float t = Mathf.Clamp01(activeElapsed / SweepKickActiveDuration);
-            float waveRadius = Mathf.Lerp(1.20f, SweepKickRadius, t);
-            if (vfx != null) { vfx.SetSweepKickWave(kickCenter, floorY, waveRadius, 1.0f - (t * 0.85f), true); }
-            if (kickHitApplied == false) { kickHitApplied = TryApplyJumpableKickHit(context, kickCenter, floorY, waveRadius); }
-            yield return null;
-        }
-
-        if (vfx != null) { vfx.HideSpearEffects(); }
     }
 
     private IEnumerator ExecuteSpearThrowBranch(BossContext context, WardenCombatController combat, WardenVisualController visuals, WardenMirrorManager mirrors, WardenAttackVfxPool vfx)
@@ -267,57 +258,6 @@ public class WardenSpearRushCommand : IBossCommand
         }
 
         context.SetInterruptibleRecovery(false);
-    }
-
-    private IEnumerator ExecuteCrushingPunishRecovery(BossContext context, WardenCombatController combat)
-    {
-        if (combat != null) { combat.SetCombatStateModifiers(false, 1.35f, 1.30f); }
-        float totalRecovery = Mathf.Max(PunishRecoveryDuration, _recoveryDuration);
-        float interruptThreshold = totalRecovery * 0.65f;
-        bool modifiersReset = false;
-        float elapsed = 0f;
-        while (elapsed < totalRecovery)
-        {
-            elapsed = elapsed + Time.deltaTime;
-            if (modifiersReset == false && elapsed >= CrushingPunishWindowDuration)
-            {
-                if (combat != null) { combat.ResetCombatStateModifiers(); }
-                modifiersReset = true;
-            }
-            if (elapsed >= interruptThreshold) { context.SetInterruptibleRecovery(true); }
-            yield return null;
-        }
-
-        if (modifiersReset == false && combat != null) { combat.ResetCombatStateModifiers(); }
-        context.SetInterruptibleRecovery(false);
-    }
-
-    private bool TryApplyJumpableKickHit(BossContext context, Vector3 kickCenter, float floorY, float currentWaveRadius)
-    {
-        if (context.PlayerTransform == null || context.PlayerResources == null) { return false; }
-        Resources playerResources = context.PlayerResources;
-        if (playerResources.IsDead() == true || playerResources.CanTakeDamage() == false) { return false; }
-
-        Vector3 playerPos = context.PlayerTransform.position;
-        if (playerPos.y > floorY + SweepKickJumpSafeHeight) { return false; }
-        float dx = playerPos.x - kickCenter.x;
-        float dz = playerPos.z - kickCenter.z;
-        float horizDist = Mathf.Sqrt((dx * dx) + (dz * dz));
-        if (horizDist > currentWaveRadius + 0.45f || horizDist > SweepKickRadius + 0.45f) { return false; }
-
-        playerResources.TakeDamage(_damage);
-        if (playerResources.IsDead() == false)
-        {
-            if (_poiseDamage > 0f) { playerResources.TakePoiseDamage(_poiseDamage); }
-            if ((_knockbackForce > 0f || _knockbackUpwardForce > 0f) && context.PlayerMotor != null)
-            {
-                Vector3 knockDir = playerPos - kickCenter;
-                knockDir.y = 0f;
-                context.PlayerMotor.ApplyKnockback(knockDir, _knockbackForce, _knockbackUpwardForce);
-            }
-        }
-
-        return true;
     }
 
     private void SpawnFlankMirrorIfEnabled(BossContext context, WardenMirrorManager mirrors)

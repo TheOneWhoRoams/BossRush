@@ -182,12 +182,18 @@ public class WardenAttackVfxPool
         OrientProjectile(_thrownSpear, worldPos, direction, visible);
     }
 
+    public void SetQuakeRuptureRing(Vector3 center, float floorY, float radius, float erupt01, bool visible)
+    {
+        if (_specialHelper != null) { _specialHelper.SetQuakeRuptureRing(center, floorY, radius, erupt01, visible); }
+    }
+
     public void HideSpearEffects()
     {
         if (_spearThrust != null) { _spearThrust.gameObject.SetActive(false); }
         if (_sweepTelegraph != null) { _sweepTelegraph.gameObject.SetActive(false); }
         if (_sweepWave != null) { _sweepWave.gameObject.SetActive(false); }
         if (_thrownSpear != null) { _thrownSpear.gameObject.SetActive(false); }
+        if (_specialHelper != null) { _specialHelper.HideQuakeRupture(); }
     }
 
     public void SetShardChargeSpikes(Vector3 center, int activeSpikeCount, float charge01, float spinDeg)

@@ -3,11 +3,16 @@ using UnityEngine;
 public class WardenLaserWebSolver
 {
     private const int MaxTotalNodes = 10;
-    private const int MaxFragileNodes = 6;
+    private const int MaxFragileNodes = 7;
+    private const int TargetIrisNodes = 7;
     private const float SafePocketExtraMargin = 1.15f;
-    private const float MinDistFromBoss = 3.40f;
-    private const float MaxSafeCenterRadius = 11.2f;
-    private const float MinMirrorGap = 5.50f;
+    private const float MinDistFromBoss = 5.40f;
+    private const float PreferredSafeBossDist = 9.00f;
+    private const float NearBossIrisMinRadius = 1.40f;
+    private const float NearBossIrisMaxRadius = 4.60f;
+    private const float MaxSafeCenterRadius = 14.2f;
+    private const float MinMirrorGap = 5.10f;
+    private static readonly float[] OutwardSafeOffsetsDeg = new float[] { 0f, 38f, -38f, 78f, -78f, 122f, -122f, 180f };
 
     private readonly Vector3[] _fragileCand = new Vector3[MaxFragileNodes];
     private readonly Vector3[] _bestFragile = new Vector3[MaxFragileNodes];
@@ -18,33 +23,18 @@ public class WardenLaserWebSolver
     private readonly Vector3[] _bestChain = new Vector3[MaxTotalNodes + 2];
 
     public int SolveCombinedWeb(
-        Vector3 bossPos,
-        Vector3 playerPos,
-        Vector3 plazaCenter,
-        float rimRadius,
-        float beamHeightY,
-        float beamHitRadius,
-        Vector3[] persistentMirrors,
-        int persistentCount,
-        Vector3[] outFragilePositions,
-        out int outFragileCount,
-        Vector3[] outPoints,
-        out Vector3 guaranteedSafePos)
+        Vector3 bossPos, Vector3 playerPos, Vector3 plazaCenter, float rimRadius,
+        float beamHeightY, float beamHitRadius, Vector3[] persistentMirrors, int persistentCount,
+        Vector3[] outFragilePositions, out int outFragileCount, Vector3[] outPoints, out Vector3 guaranteedSafePos)
     {
         outFragileCount = 0;
         guaranteedSafePos = plazaCenter;
-        if (outPoints == null || outPoints.Length < 4 || outFragilePositions == null)
-        {
-            return 0;
-        }
+        if (outPoints == null || outPoints.Length < 4 || outFragilePositions == null) { return 0; }
 
         int safePersistent = Mathf.Clamp(persistentCount, 0, WardenMirrorManager.MaxCombatMirrors);
         int desiredFragile = ResolveFragileCount(safePersistent);
         int maxAllowedTotal = Mathf.Min(MaxTotalNodes, outPoints.Length - 2);
-        if (safePersistent + desiredFragile > maxAllowedTotal)
-        {
-            desiredFragile = Mathf.Max(0, maxAllowedTotal - safePersistent);
-        }
+        if (safePersistent + desiredFragile > maxAllowedTotal) { desiredFragile = Mathf.Max(0, maxAllowedTotal - safePersistent); }
 
         float requiredClearance = Mathf.Max(2.05f, beamHitRadius + SafePocketExtraMargin);
         float bestScore = float.MinValue;
@@ -53,11 +43,16 @@ public class WardenLaserWebSolver
         int bestFragileCount = 0;
         Vector3 bestSafe = plazaCenter;
 
-        for (int sIdx = 0; sIdx < 8; sIdx++)
+        Vector3 awayFromBoss = playerPos - bossPos;
+        awayFromBoss.y = 0f;
+        float awayBaseDeg = 180f;
+        if (awayFromBoss.sqrMagnitude > 0.01f) { awayBaseDeg = Mathf.Atan2(awayFromBoss.x, awayFromBoss.z) * Mathf.Rad2Deg; }
+
+        for (int sIdx = 0; sIdx < OutwardSafeOffsetsDeg.Length; sIdx++)
         {
-            float safeAngleRad = (sIdx * 45f) * Mathf.Deg2Rad;
-            float safeDist = 4.2f;
-            if ((sIdx % 2) == 1) { safeDist = 3.2f; }
+            float safeAngleRad = (awayBaseDeg + OutwardSafeOffsetsDeg[sIdx]) * Mathf.Deg2Rad;
+            float safeDist = 4.6f;
+            if (sIdx >= 5) { safeDist = 3.6f; }
 
             Vector3 candSafe = new Vector3(
                 playerPos.x + (Mathf.Sin(safeAngleRad) * safeDist),
@@ -65,6 +60,7 @@ public class WardenLaserWebSolver
                 playerPos.z + (Mathf.Cos(safeAngleRad) * safeDist)
             );
             candSafe = ClampSafePocket(candSafe, plazaCenter, bossPos);
+            float distSafeToBoss = Vector2.Distance(new Vector2(candSafe.x, candSafe.z), new Vector2(bossPos.x, bossPos.z));
 
             for (int rotIdx = 0; rotIdx < 12; rotIdx++)
             {
@@ -85,14 +81,13 @@ public class WardenLaserWebSolver
 
                 float minDistToPlayer = ComputeMinDistanceToWeb(playerPos, pointCount);
                 float directHitBonus = 0f;
-                if (minDistToPlayer <= (beamHitRadius + 0.25f))
-                {
-                    directHitBonus = 10.0f;
-                }
+                if (minDistToPlayer <= (beamHitRadius + 0.25f)) { directHitBonus = 9.0f; }
 
-                float threatBonus = Mathf.Clamp(2.8f - minDistToPlayer, -2.0f, 2.8f) * 4.5f;
-                float clearanceBonus = Mathf.Min(minDistToSafe - requiredClearance, 1.0f) * 0.8f;
-                float score = directHitBonus + threatBonus + clearanceBonus;
+                float threatBonus = Mathf.Clamp(2.8f - minDistToPlayer, -2.0f, 2.8f) * 3.8f;
+                float outwardSafeBonus = Mathf.Clamp((distSafeToBoss - (PreferredSafeBossDist - 2.5f)) * 2.8f, -8.0f, 16.0f);
+                float bossDensityBonus = CountSegmentsInIrisBand(bossPos, NearBossIrisMinRadius, NearBossIrisMaxRadius, pointCount) * 2.8f;
+                float clearanceBonus = Mathf.Min(minDistToSafe - requiredClearance, 1.4f) * 0.9f;
+                float score = directHitBonus + threatBonus + outwardSafeBonus + bossDensityBonus + clearanceBonus;
 
                 if (foundGuaranteed == false || score > bestScore)
                 {
@@ -150,9 +145,7 @@ public class WardenLaserWebSolver
 
     private int ResolveFragileCount(int persistentCount)
     {
-        if (persistentCount <= 0) { return 6; }
-        if (persistentCount <= 3) { return 5; }
-        return 4;
+        return Mathf.Clamp(TargetIrisNodes - persistentCount, 3, MaxFragileNodes);
     }
 
     private int PlaceFragileMirrorsInGaps(
@@ -234,10 +227,10 @@ public class WardenLaserWebSolver
 
         if (total == 0) { return 0; }
 
-        // Sort all persistent + fragile mirrors around the plaza rim by azimuth angle
+        // Sort all persistent + fragile mirrors by azimuth around BOSS so opposite-pair chords cross tightly near the boss!
         for (int i = 0; i < total; i++)
         {
-            Vector3 d = _combinedNodes[i] - plazaCenter;
+            Vector3 d = _combinedNodes[i] - bossPos;
             _combinedAngles[i] = Mathf.Atan2(d.x, d.z);
             _visited[i] = false;
         }
@@ -259,40 +252,48 @@ public class WardenLaserWebSolver
             }
         }
 
-        // Choose star-chord jump step so every bounce slices across the plaza interior
-        int starStep = 2;
-        if (total >= 7) { starStep = 3; }
-        else if (total <= 4) { starStep = 1; }
-
+        // Boss-centered opposite-pair diameter weave: dense crossing beams near boss, wide fanning wedges farther out!
         _chainScratch[0] = new Vector3(bossPos.x, beamHeightY, bossPos.z);
         int writeIdx = 1;
+        int half = total / 2;
+        if (half < 1) { half = 1; }
+        bool isEven = (total % 2) == 0;
         int cur = 0;
 
         for (int step = 0; step < total; step++)
         {
-            int guard = 0;
-            while (_visited[cur] == true && guard < total)
+            int nextIdx = cur;
+            if (isEven == true && total >= 4)
             {
-                cur = (cur + 1) % total;
+                int pair = step / 2;
+                if ((step % 2) == 0) { nextIdx = pair % total; }
+                else { nextIdx = (pair + half) % total; }
+            }
+
+            int guard = 0;
+            while (_visited[nextIdx] == true && guard < total)
+            {
+                nextIdx = (nextIdx + 1) % total;
                 guard = guard + 1;
             }
 
-            _visited[cur] = true;
-            Vector3 m = _combinedNodes[cur];
+            _visited[nextIdx] = true;
+            Vector3 m = _combinedNodes[nextIdx];
             _chainScratch[writeIdx] = new Vector3(m.x, beamHeightY, m.z);
             writeIdx = writeIdx + 1;
-            cur = (cur + starStep) % total;
+            if (isEven == false) { cur = (nextIdx + half) % total; }
         }
 
-        // Final exit beam shoots cleanly across the plaza away from safePos
+        // Final exit beam slices tangent to the iris (~3.2m from bossPos) while deflecting away from safePos
         Vector3 lastMirror = _chainScratch[writeIdx - 1];
-        Vector3 inward = plazaCenter - lastMirror;
+        Vector3 inward = bossPos - lastMirror;
         inward.y = 0f;
+        if (inward.sqrMagnitude < 0.01f) { inward = plazaCenter - lastMirror; inward.y = 0f; }
         if (inward.sqrMagnitude < 0.01f) { inward = Vector3.forward; }
         inward = inward.normalized;
 
-        Vector3 dirA = Quaternion.Euler(0f, -18f, 0f) * inward;
-        Vector3 dirB = Quaternion.Euler(0f, 18f, 0f) * inward;
+        Vector3 dirA = Quaternion.Euler(0f, -12f, 0f) * inward;
+        Vector3 dirB = Quaternion.Euler(0f, 12f, 0f) * inward;
         Vector3 endA = lastMirror + (dirA * 46.0f);
         Vector3 endB = lastMirror + (dirB * 46.0f);
         float dA = DistancePointToSegmentXZ(safePos, lastMirror, endA);
@@ -344,6 +345,17 @@ public class WardenLaserWebSolver
 
         candidate.y = plazaCenter.y;
         return candidate;
+    }
+
+    private int CountSegmentsInIrisBand(Vector3 point, float minDist, float maxDist, int pointCount)
+    {
+        int count = 0;
+        for (int i = 0; i < pointCount - 1; i++)
+        {
+            float d = DistancePointToSegmentXZ(point, _chainScratch[i], _chainScratch[i + 1]);
+            if (d >= minDist && d <= maxDist) { count = count + 1; }
+        }
+        return count;
     }
 
     private float ComputeMinDistanceToWeb(Vector3 point, int pointCount)

@@ -6,6 +6,7 @@ public class WardenSpecialVfxHelper
     private const int MaxShardSpikes = 24;
     private const int OrbArcCount = 6;
     private const int MaxTetherCount = 8;
+    private const int MaxQuakeSlabs = 10;
 
     private Transform _root;
     private Mesh _spikeMesh;
@@ -22,6 +23,7 @@ public class WardenSpecialVfxHelper
     private Material _orbArcMat;
     private Material _tetherMat;
     private Material _detonationMat;
+    private Material _quakeSlabMat;
 
     private Transform[] _shardSpikes;
     private Transform _shardWaveRing;
@@ -35,6 +37,7 @@ public class WardenSpecialVfxHelper
     private Light _orbLight;
     private Transform[] _tetherBeams;
     private Transform _detonationSphere;
+    private Transform[] _quakeSlabs;
 
     public void Initialize(Transform vfxRoot)
     {
@@ -229,10 +232,41 @@ public class WardenSpecialVfxHelper
         }
     }
 
+    public void SetQuakeRuptureRing(Vector3 center, float floorY, float radius, float erupt01, bool visible)
+    {
+        if (_quakeSlabs == null) { return; }
+        float e = Mathf.Clamp01(erupt01);
+        float heightScale = Mathf.Sin(e * Mathf.PI);
+        float alpha = Mathf.Clamp01((1.0f - (e * 0.72f)) * (heightScale + 0.25f));
+        BossVfxMaterialUtility.SetPrimaryColor(_quakeSlabMat, Color.Lerp(new Color(0.55f, 0.98f, 0.92f, alpha), new Color(1.00f, 0.80f, 0.44f, alpha), 1.0f - e));
+
+        for (int i = 0; i < MaxQuakeSlabs; i++)
+        {
+            Transform slab = _quakeSlabs[i];
+            if (slab.gameObject.activeSelf != visible) { slab.gameObject.SetActive(visible); }
+            if (visible == false) { continue; }
+            float angleDeg = (360f / MaxQuakeSlabs) * i;
+            float rad = angleDeg * Mathf.Deg2Rad;
+            float rOff = radius * (0.88f + ((i % 2) * 0.16f));
+            Vector3 radial = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad));
+            float h = 0.55f + (heightScale * (0.95f + ((i % 3) * 0.24f)));
+            slab.position = new Vector3(center.x + (radial.x * rOff), floorY - 0.15f + (h * 0.35f), center.z + (radial.z * rOff));
+            slab.rotation = Quaternion.LookRotation(radial, Vector3.up) * Quaternion.Euler(26f + ((i % 2) * 10f), 0f, 0f);
+            slab.localScale = new Vector3(1.65f, h, 1.35f);
+        }
+    }
+
+    public void HideQuakeRupture()
+    {
+        if (_quakeSlabs == null) { return; }
+        for (int i = 0; i < _quakeSlabs.Length; i++) { if (_quakeSlabs[i] != null) { _quakeSlabs[i].gameObject.SetActive(false); } }
+    }
+
     public void HideAll()
     {
         HideShardAssault();
         HideCavalry();
+        HideQuakeRupture();
         if (_ascensionBarrier != null) { _ascensionBarrier.gameObject.SetActive(false); }
         HideFinalMeasure();
     }
@@ -245,6 +279,7 @@ public class WardenSpecialVfxHelper
         BossVfxMaterialUtility.DestroyMaterial(ref _barrierMat); BossVfxMaterialUtility.DestroyMaterial(ref _orbCoreMat);
         BossVfxMaterialUtility.DestroyMaterial(ref _orbShellMat); BossVfxMaterialUtility.DestroyMaterial(ref _orbArcMat);
         BossVfxMaterialUtility.DestroyMaterial(ref _tetherMat); BossVfxMaterialUtility.DestroyMaterial(ref _detonationMat);
+        BossVfxMaterialUtility.DestroyMaterial(ref _quakeSlabMat);
     }
 
     private void BuildMaterials()
@@ -259,12 +294,15 @@ public class WardenSpecialVfxHelper
         _orbArcMat = CreateTransparentUnlit("WardenVfx_OrbArcMat", new Color(0.76f, 0.98f, 1.00f, 0.95f), 26);
         _tetherMat = CreateTransparentUnlit("WardenVfx_OrbTetherMat", new Color(0.45f, 0.96f, 1.00f, 0.80f), 18);
         _detonationMat = CreateTransparentUnlit("WardenVfx_DetonationMat", new Color(1.00f, 0.80f, 0.45f, 0.72f), 28);
+        _quakeSlabMat = CreateTransparentUnlit("WardenVfx_QuakeSlabMat", new Color(0.62f, 0.98f, 0.90f, 0.88f), 15);
     }
 
     private void BuildObjects()
     {
         _shardSpikes = new Transform[MaxShardSpikes];
         for (int i = 0; i < MaxShardSpikes; i++) { _shardSpikes[i] = CreateMeshObj("ShardChargeSpike_" + i.ToString(), _root, _spikeMesh, _shardSpikeMat); }
+        _quakeSlabs = new Transform[MaxQuakeSlabs];
+        for (int i = 0; i < MaxQuakeSlabs; i++) { _quakeSlabs[i] = CreateMeshObj("QuakeRuptureSlab_" + i.ToString(), _root, _spikeMesh, _quakeSlabMat); }
         _shardWaveRing = CreateMeshObj("ShardWaveBurstRing", _root, _ringMesh, _shardWaveMat);
         _cavalryLane = BossVfxMaterialUtility.CreateVfxPrimitive("CavalryLaneTelegraph", PrimitiveType.Quad, _root, _cavalryLaneMat);
         _cavalryCleave = CreateMeshObj("CavalryCleaveArc", _root, _crescentMesh, _cavalryCleaveMat);

@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class WardenFragileMirrorSet
 {
-    public const int FragileMirrorCount = 6;
+    public const int FragileMirrorCount = 7;
 
     private const float SlabWidth = 2.85f;
     private const float SlabHeight = 4.10f;

@@ -23,6 +23,7 @@ public class WardenReflectedLaserCommand : IBossCommand
     private const float BeamVisualRadius = 1.15f;
     private const float BeamHitRadius = 1.15f;
     private const float CorridorWidth = 2.30f;
+    private const float PointBlankDischargeRadius = 3.60f;
 
     private readonly float _windupDuration;
     private readonly float _recoveryDuration;
@@ -100,7 +101,7 @@ public class WardenReflectedLaserCommand : IBossCommand
         context.SetInterruptibleRecovery(false);
         context.StopBossAudioLoop();
         if (context.WardenCombat != null) { context.WardenCombat.ResetCombatStateModifiers(); }
-        if (context.WardenVfx != null) { context.WardenVfx.HideLaser(); }
+        if (context.WardenVfx != null) { context.WardenVfx.HideLaser(); context.WardenVfx.HideSpearEffects(); }
         ShatterFragileMirrorsIfPresent(context, false);
         if (context.WardenVisuals != null) { context.WardenVisuals.TransitionToForm(WardenFormId.Sentinel); }
     }
@@ -232,10 +233,13 @@ public class WardenReflectedLaserCommand : IBossCommand
             if (vfx != null)
             {
                 vfx.SetLaserTelegraphSegments(_bouncePoints, visiblePoints, width, pulse01);
+                vfx.SetSweepKickTelegraph(context.BossTransform.position, ResolveFloorY(context), PointBlankDischargeRadius, progress, true);
             }
 
             yield return null;
         }
+
+        if (vfx != null) { vfx.SetSweepKickTelegraph(Vector3.zero, ResolveFloorY(context), PointBlankDischargeRadius, 0f, false); }
 
         context.StopBossAudioLoop();
         if (hasPlayedLockSnap == false)
@@ -276,6 +280,7 @@ public class WardenReflectedLaserCommand : IBossCommand
             {
                 vfx.SetLaserBeamSegments(_bouncePoints, pointCount, BeamVisualRadius * shimmer * endScale);
                 vfx.SetLaserTelegraphSegments(_bouncePoints, pointCount, CorridorWidth, 0.92f * endScale);
+                vfx.SetSweepKickWave(context.BossTransform.position, ResolveFloorY(context), PointBlankDischargeRadius * shimmer, 0.95f * endScale, true);
             }
 
             // Multi-pulse hit ticks (every 0.36s > 0.30s roll i-frames) -> cannot i-frame inside a roaring beam!
@@ -290,11 +295,14 @@ public class WardenReflectedLaserCommand : IBossCommand
         }
 
         context.StopBossAudioLoop();
-        if (vfx != null) { vfx.HideLaser(); }
+        if (vfx != null) { vfx.HideLaser(); vfx.HideSpearEffects(); }
     }
 
     private void ApplyBeamSegmentHits(BossContext context, int pointCount, float hitDamage, float hitPoise)
     {
+        Vector3 bossCore = new Vector3(context.BossTransform.position.x, ResolveFloorY(context) + BeamHeightAboveFloor, context.BossTransform.position.z);
+        BossCombatHitHelper.ApplyOverlapSphereHit(context, bossCore, PointBlankDischargeRadius, bossCore, hitDamage, hitPoise, _knockbackForce, _knockbackUpwardForce, true);
+
         for (int i = 0; i < pointCount - 1; i++)
         {
             Vector3 segStart = _bouncePoints[i];

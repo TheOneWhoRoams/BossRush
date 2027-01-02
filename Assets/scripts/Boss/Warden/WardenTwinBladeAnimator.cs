@@ -124,30 +124,44 @@ public class WardenTwinBladeAnimator
 
         if (_phase == WardenTwinBladePhase.LeftWindup)
         {
-            _leftYawDeg = -104f;
-            _rightYawDeg = 68f;
+            // First 65%: both flank swords glide clearly out into wide dueling stance; final 35%: poised hold + pulse before Beat 1
+            float moveU = Mathf.Clamp01(t / 0.65f);
+            float moveSmooth = moveU * moveU * (3.0f - (2.0f * moveU));
+            float holdJitter = 0f;
+            float holdPull = 0f;
+            if (t > 0.65f)
+            {
+                float holdU = (t - 0.65f) / 0.35f;
+                holdJitter = Mathf.Sin(Time.time * 52.0f) * 2.4f * holdU;
+                holdPull = holdU * 8.0f;
+            }
+
+            _leftYawDeg = -102f - holdPull + holdJitter;
+            _rightYawDeg = 76f;
             Vector3 cockPos;
             Quaternion cockRot;
-            ComputeSweepPose(_leftYawDeg, 2.55f, SingleSlashRadius * 0.94f, 0.24f, 0.16f, out cockPos, out cockRot);
-            leftPos = Vector3.Lerp(baseLeftPos, cockPos, smooth);
-            leftRot = Quaternion.Slerp(baseLeftRot, cockRot, smooth);
-            leftScale = Vector3.Lerp(Vector3.one, new Vector3(1.10f, 1.18f, 1.10f), smooth);
+            ComputeSweepPose(_leftYawDeg, 2.55f, SingleSlashRadius * 0.96f, 0.24f, 0.18f, out cockPos, out cockRot);
+            leftPos = Vector3.Lerp(baseLeftPos, cockPos, moveSmooth);
+            leftRot = Quaternion.Slerp(baseLeftRot, cockRot, moveSmooth);
+            leftScale = Vector3.Lerp(Vector3.one, new Vector3(1.14f, 1.24f, 1.14f), moveSmooth);
 
             Vector3 guardPos;
             Quaternion guardRot;
-            ComputeSweepPose(_rightYawDeg, 2.75f, SingleSlashRadius * 0.88f, 0.30f, -0.10f, out guardPos, out guardRot);
-            rightPos = Vector3.Lerp(baseRightPos, guardPos, smooth * 0.7f);
-            rightRot = Quaternion.Slerp(baseRightRot, guardRot, smooth * 0.7f);
+            ComputeSweepPose(_rightYawDeg, 2.65f, SingleSlashRadius * 0.92f, 0.26f, -0.14f, out guardPos, out guardRot);
+            rightPos = Vector3.Lerp(baseRightPos, guardPos, moveSmooth);
+            rightRot = Quaternion.Slerp(baseRightRot, guardRot, moveSmooth);
+            rightScale = Vector3.Lerp(Vector3.one, new Vector3(1.08f, 1.14f, 1.08f), moveSmooth);
             return;
         }
 
         if (_phase == WardenTwinBladePhase.LeftSlash)
         {
-            _leftYawDeg = Mathf.Lerp(-104f, 88f, whip);
-            _rightYawDeg = Mathf.Lerp(68f, 96f, smooth);
-            float heightY = Mathf.Lerp(2.10f, 1.55f, whip);
+            float swing = EvaluateHeavySwingCurve(t);
+            _leftYawDeg = Mathf.Lerp(-104f, 88f, swing);
+            _rightYawDeg = Mathf.Lerp(76f, 96f, smooth);
+            float heightY = Mathf.Lerp(2.35f, 1.55f, swing);
             ComputeSweepPose(_leftYawDeg, heightY, SingleSlashRadius, -0.06f, 0.22f, out leftPos, out leftRot);
-            leftScale = new Vector3(1.16f, 1.34f, 1.16f);
+            leftScale = Vector3.Lerp(new Vector3(1.12f, 1.22f, 1.12f), new Vector3(1.18f, 1.36f, 1.18f), swing);
             leftTrailOn = true;
 
             ComputeSweepPose(_rightYawDeg, 2.55f, SingleSlashRadius * 0.92f, 0.22f, -0.18f, out rightPos, out rightRot);
@@ -157,21 +171,32 @@ public class WardenTwinBladeAnimator
 
         if (_phase == WardenTwinBladePhase.RightWindup)
         {
-            _leftYawDeg = Mathf.Lerp(88f, 74f, smooth);
-            _rightYawDeg = Mathf.Lerp(96f, 108f, smooth);
-            ComputeSweepPose(_leftYawDeg, 2.05f, SingleSlashRadius * 0.90f, 0.14f, 0.12f, out leftPos, out leftRot);
-            ComputeSweepPose(_rightYawDeg, 2.48f, SingleSlashRadius * 0.95f, 0.24f, -0.18f, out rightPos, out rightRot);
-            rightScale = new Vector3(1.12f, 1.22f, 1.12f);
+            // Single pause (1 -> 2): right blade pulls wide back-right in first 60% then holds a crisp readable beat!
+            float pullU = Mathf.Clamp01(t / 0.60f);
+            float pullSmooth = pullU * pullU * (3.0f - (2.0f * pullU));
+            float rightJitter = 0f;
+            if (t > 0.60f)
+            {
+                float holdU = (t - 0.60f) / 0.40f;
+                rightJitter = Mathf.Sin(Time.time * 54.0f) * 2.2f * holdU;
+            }
+
+            _leftYawDeg = Mathf.Lerp(88f, 66f, pullSmooth);
+            _rightYawDeg = Mathf.Lerp(92f, 110f, pullSmooth) + rightJitter;
+            ComputeSweepPose(_leftYawDeg, 2.15f, SingleSlashRadius * 0.90f, 0.14f, 0.12f, out leftPos, out leftRot);
+            ComputeSweepPose(_rightYawDeg, 2.52f, SingleSlashRadius * 0.96f, 0.24f, -0.20f, out rightPos, out rightRot);
+            rightScale = new Vector3(1.14f, 1.24f, 1.14f);
             return;
         }
 
         if (_phase == WardenTwinBladePhase.RightSlash)
         {
-            _leftYawDeg = Mathf.Lerp(74f, -92f, smooth);
-            _rightYawDeg = Mathf.Lerp(108f, -88f, whip);
-            float heightY = Mathf.Lerp(2.00f, 1.48f, whip);
+            float swing = EvaluateHeavySwingCurve(t);
+            _leftYawDeg = Mathf.Lerp(66f, -92f, smooth);
+            _rightYawDeg = Mathf.Lerp(110f, -88f, swing);
+            float heightY = Mathf.Lerp(2.25f, 1.48f, swing);
             ComputeSweepPose(_rightYawDeg, heightY, SingleSlashRadius, -0.06f, -0.22f, out rightPos, out rightRot);
-            rightScale = new Vector3(1.16f, 1.34f, 1.16f);
+            rightScale = Vector3.Lerp(new Vector3(1.12f, 1.22f, 1.12f), new Vector3(1.18f, 1.36f, 1.18f), swing);
             rightTrailOn = true;
 
             ComputeSweepPose(_leftYawDeg, 2.65f, SingleSlashRadius * 0.92f, 0.22f, 0.16f, out leftPos, out leftRot);
@@ -181,22 +206,24 @@ public class WardenTwinBladeAnimator
 
         if (_phase == WardenTwinBladePhase.CrossDelay)
         {
-            // Classic roll-catch pause: both blades flare wide, hover high, and tremble right before release!
+            // Double pause (pause, pause -> 3): both blades sweep wide & high in first 55%, then hold & quiver before X-cross!
+            float flareU = Mathf.Clamp01(t / 0.55f);
+            float flareSmooth = flareU * flareU * (3.0f - (2.0f * flareU));
             float jitter = 0f;
-            if (t > 0.58f)
+            if (t > 0.65f)
             {
-                float chargeU = (t - 0.58f) / 0.42f;
-                jitter = Mathf.Sin(Time.time * 74.0f) * 3.8f * chargeU;
+                float chargeU = (t - 0.65f) / 0.35f;
+                jitter = Mathf.Sin(Time.time * 74.0f) * 4.2f * chargeU;
             }
 
-            _leftYawDeg = Mathf.Lerp(-92f, -112f, smooth) + jitter;
-            _rightYawDeg = Mathf.Lerp(-88f, 112f, smooth) - jitter;
-            float liftY = Mathf.Lerp(2.35f, 2.95f, smooth);
-            float pullRad = Mathf.Lerp(SingleSlashRadius * 0.94f, CrossSlashRadius * 0.92f, smooth);
+            _leftYawDeg = Mathf.Lerp(-92f, -114f, flareSmooth) + jitter;
+            _rightYawDeg = Mathf.Lerp(-88f, 114f, flareSmooth) - jitter;
+            float liftY = Mathf.Lerp(2.35f, 3.05f, flareSmooth);
+            float pullRad = Mathf.Lerp(SingleSlashRadius * 0.94f, CrossSlashRadius * 0.94f, flareSmooth);
 
-            ComputeSweepPose(_leftYawDeg, liftY, pullRad, 0.26f, 0.28f, out leftPos, out leftRot);
-            ComputeSweepPose(_rightYawDeg, liftY - 0.12f, pullRad, 0.22f, -0.28f, out rightPos, out rightRot);
-            Vector3 tensionScale = Vector3.Lerp(new Vector3(1.10f, 1.18f, 1.10f), new Vector3(1.22f, 1.36f, 1.22f), smooth);
+            ComputeSweepPose(_leftYawDeg, liftY, pullRad, 0.28f, 0.30f, out leftPos, out leftRot);
+            ComputeSweepPose(_rightYawDeg, liftY - 0.12f, pullRad, 0.24f, -0.30f, out rightPos, out rightRot);
+            Vector3 tensionScale = Vector3.Lerp(new Vector3(1.10f, 1.18f, 1.10f), new Vector3(1.24f, 1.38f, 1.24f), flareSmooth);
             leftScale = tensionScale;
             rightScale = tensionScale;
             return;
@@ -240,6 +267,27 @@ public class WardenTwinBladeAnimator
             rightRot = Quaternion.Slerp(endRightRot, baseRightRot, smooth);
             rightScale = Vector3.Lerp(new Vector3(1.18f, 1.32f, 1.18f), Vector3.one, smooth);
         }
+    }
+
+    public static float EvaluateHeavySwingCurve(float t)
+    {
+        float clamped = Mathf.Clamp01(t);
+        if (clamped < 0.52f)
+        {
+            float u = clamped / 0.52f;
+            return 0.24f * u * u;
+        }
+
+        if (clamped < 0.84f)
+        {
+            float u = (clamped - 0.52f) / 0.32f;
+            float accel = u * (1.28f - (0.28f * u));
+            return 0.24f + (0.66f * accel);
+        }
+
+        float tailU = (clamped - 0.84f) / 0.16f;
+        float easeOut = 1.0f - ((1.0f - tailU) * (1.0f - tailU));
+        return 0.90f + (0.10f * easeOut);
     }
 
     private void ComputeSweepPose(

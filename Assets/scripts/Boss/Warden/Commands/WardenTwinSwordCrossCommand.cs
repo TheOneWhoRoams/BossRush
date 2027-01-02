@@ -3,24 +3,25 @@ using UnityEngine;
 
 public class WardenTwinSwordCrossCommand : IBossCommand
 {
-    private const float MaxEngageDuration = 0.38f;
-    private const float EngageStopDistance = 5.40f;
-    private const float EngageGlideSpeed = 9.50f;
+    private const float OpeningCloseDistance = 5.20f;
+    private const float OpeningApproachSpeed = 8.20f;
+    private const float OpeningCreepSpeed = 2.80f;
 
-    private const float BaseLeftWindupDuration = 0.42f;
-    private const float RightFollowupWindupDuration = 0.22f;
-    private const float CrossRollCatchDelayDuration = 0.54f;
-    private const float CrossLockSnapLead = 0.16f;
-    private const float CrossStopTrackLead = 0.12f;
+    private const float OpeningTelegraphDuration = 0.78f;
+    private const float SinglePauseDuration = 0.34f;
+    private const float DoublePauseDuration = 0.88f;
+    private const float CrossLockSnapLead = 0.22f;
+    private const float CrossStopTrackLead = 0.18f;
 
-    private const float SingleSlashDuration = 0.16f;
-    private const float CrossSlashDuration = 0.20f;
-    private const float MinRecoveryDuration = 0.82f;
+    private const float SingleSlashDuration = 0.36f;
+    private const float CrossSlashDuration = 0.22f;
+    private const float MinRecoveryDuration = 0.90f;
     private const float InterruptibleRecoveryRatio = 0.50f;
 
-    private const float SingleLungeSpeed = 13.0f;
-    private const float DelayCreepSpeed = 4.6f;
-    private const float CrossLungeSpeed = 15.0f;
+    private const float SingleLungeSpeed = 12.5f;
+    private const float SinglePauseCreepSpeed = 3.0f;
+    private const float DoublePauseCreepSpeed = 3.6f;
+    private const float CrossLungeSpeed = 14.0f;
 
     private const float SingleBladeReach = 4.65f;
     private const float CrossBladeReach = 5.35f;
@@ -74,32 +75,28 @@ public class WardenTwinSwordCrossCommand : IBossCommand
         float speedScale = ResolveCadenceSpeedScale(context);
         float reachBonus = ResolveReachBonus();
 
-        // 0. Quick engage glide if player is slightly outside sword reach
-        IEnumerator engage = RunEngageAdvance(context, combat, bladeAnim);
-        while (engage.MoveNext() == true) { yield return engage.Current; }
+        // 0. Telegraph: both flank swords visibly glide into wide dueling stance while closing distance
+        float openDur = Mathf.Clamp(OpeningTelegraphDuration * speedScale, 0.62f, 0.92f);
+        IEnumerator openTelegraph = RunOpeningTelegraph(context, combat, bladeAnim, openDur);
+        while (openTelegraph.MoveNext() == true) { yield return openTelegraph.Current; }
 
-        // 1. Beat 1: Left Sword Windup -> Left-to-Right Slash (lunging forward)
-        float leftWindup = Mathf.Clamp(BaseLeftWindupDuration * speedScale, 0.30f, 0.56f);
-        IEnumerator leftW = RunTrackWindup(context, combat, bladeAnim, WardenTwinBladePhase.LeftWindup, leftWindup, 3.2f, 380f, false);
-        while (leftW.MoveNext() == true) { yield return leftW.Current; }
-
+        // 1. Beat 1: Left-to-Right Slash (moving forward)
         IEnumerator leftS = RunSingleSwordSlash(context, combat, bladeAnim, WardenTwinBladePhase.LeftSlash, true, SingleBladeReach + reachBonus);
         while (leftS.MoveNext() == true) { yield return leftS.Current; }
 
-        // 2. Beat 2: Short Right Sword Cock -> Fast Right-to-Left Slash (lunging forward)
-        float rightWindup = Mathf.Clamp(RightFollowupWindupDuration * speedScale, 0.16f, 0.30f);
-        IEnumerator rightW = RunTrackWindup(context, combat, bladeAnim, WardenTwinBladePhase.RightWindup, rightWindup, 3.8f, 440f, false);
+        // 2. Single Pause -> Beat 2: Right-to-Left Slash (moving forward)
+        float singlePause = Mathf.Clamp(SinglePauseDuration * speedScale, 0.28f, 0.44f);
+        IEnumerator rightW = RunTrackWindup(context, combat, bladeAnim, WardenTwinBladePhase.RightWindup, singlePause, SinglePauseCreepSpeed, 380f, false);
         while (rightW.MoveNext() == true) { yield return rightW.Current; }
 
         IEnumerator rightS = RunSingleSwordSlash(context, combat, bladeAnim, WardenTwinBladePhase.RightSlash, false, SingleBladeReach + reachBonus);
         while (rightS.MoveNext() == true) { yield return rightS.Current; }
 
-        // 3. Beat 3: Classic PCR Roll-Catch Delay (gliding forward + tracking until lock-snap!)
-        float delayDur = Mathf.Clamp(CrossRollCatchDelayDuration * speedScale, 0.42f, 0.68f);
-        IEnumerator crossDelay = RunTrackWindup(context, combat, bladeAnim, WardenTwinBladePhase.CrossDelay, delayDur, DelayCreepSpeed, 340f, true);
+        // 3. Double Pause (pause, pause) -> Beat 3: Twin Cross-Slash ("Both")
+        float doublePause = Mathf.Clamp(DoublePauseDuration * speedScale, 0.74f, 1.06f);
+        IEnumerator crossDelay = RunTrackWindup(context, combat, bladeAnim, WardenTwinBladePhase.CrossDelay, doublePause, DoublePauseCreepSpeed, 320f, true);
         while (crossDelay.MoveNext() == true) { yield return crossDelay.Current; }
 
-        // 4. Beat 4: Violent Double Cross-Slash (BOTH flank greatswords scissoring forward!)
         IEnumerator crossS = RunDoubleCrossSlash(context, combat, bladeAnim, CrossBladeReach + reachBonus);
         while (crossS.MoveNext() == true) { yield return crossS.Current; }
 
@@ -129,16 +126,35 @@ public class WardenTwinSwordCrossCommand : IBossCommand
         if (context.WardenVfx != null) { context.WardenVfx.HideCavalry(); }
     }
 
-    private IEnumerator RunEngageAdvance(BossContext context, WardenCombatController combat, WardenTwinBladeAnimator bladeAnim)
+    private IEnumerator RunOpeningTelegraph(
+        BossContext context, WardenCombatController combat, WardenTwinBladeAnimator bladeAnim, float duration)
     {
+        context.PlayAudioAt(CombatAudioCueId.BossVineCoilTelegraph, context.BossTransform.position);
+
         float elapsed = 0f;
-        while (elapsed < MaxEngageDuration)
+        while (elapsed < duration)
         {
-            if (context.PlayerTransform == null || GetHorizontalDistanceToPlayer(context) <= EngageStopDistance) { break; }
             float dt = Time.deltaTime;
             elapsed = elapsed + dt;
-            if (combat != null) { combat.MoveTowardsOnPlaza(context.PlayerTransform.position, EngageGlideSpeed, dt, true); }
-            if (bladeAnim != null) { bladeAnim.SetState(WardenTwinBladePhase.LeftWindup, Mathf.Clamp01((elapsed / MaxEngageDuration) * 0.45f)); }
+            float t = Mathf.Clamp01(elapsed / Mathf.Max(0.05f, duration));
+
+            if (bladeAnim != null) { bladeAnim.SetState(WardenTwinBladePhase.LeftWindup, t); }
+
+            if (combat != null && context.PlayerTransform != null)
+            {
+                combat.FaceTargetOnPlaza(context.PlayerTransform.position, 360f, dt);
+                float dist = GetHorizontalDistanceToPlayer(context);
+                if (dist > OpeningCloseDistance)
+                {
+                    combat.MoveTowardsOnPlaza(context.PlayerTransform.position, OpeningApproachSpeed, dt, false);
+                }
+                else if (dist > 3.2f)
+                {
+                    Vector3 forwardTarget = context.BossTransform.position + (context.BossTransform.forward * 6.0f);
+                    combat.MoveTowardsOnPlaza(forwardTarget, OpeningCreepSpeed, dt, false);
+                }
+            }
+
             yield return null;
         }
     }
@@ -148,7 +164,7 @@ public class WardenTwinSwordCrossCommand : IBossCommand
         WardenTwinBladePhase phase, float duration, float forwardCreepSpeed,
         float turnSpeedDeg, bool playCrossLockSnap)
     {
-        if (phase == WardenTwinBladePhase.LeftWindup)
+        if (phase == WardenTwinBladePhase.RightWindup)
         {
             context.PlayAudioAt(CombatAudioCueId.BossVineCoilTelegraph, context.BossTransform.position);
         }
@@ -192,9 +208,8 @@ public class WardenTwinSwordCrossCommand : IBossCommand
         WardenTwinBladePhase slashPhase, bool isLeftBlade, float bladeReach)
     {
         BossCombatHitHelper.ClearHitTargets(context);
-        context.PlayAudioAt(CombatAudioCueId.BossRootSweepWhoosh, context.BossTransform.position);
-
         float elapsed = 0f;
+        bool playedWhoosh = false;
         while (elapsed < SingleSlashDuration)
         {
             float dt = Time.deltaTime;
@@ -202,21 +217,23 @@ public class WardenTwinSwordCrossCommand : IBossCommand
             float t = Mathf.Clamp01(elapsed / SingleSlashDuration);
 
             if (bladeAnim != null) { bladeAnim.SetState(slashPhase, t); }
-
+            if (playedWhoosh == false && t >= 0.42f)
+            {
+                playedWhoosh = true;
+                context.PlayAudioAt(CombatAudioCueId.BossRootSweepWhoosh, context.BossTransform.position);
+            }
             if (combat != null)
             {
-                float burstSpeed = SingleLungeSpeed * (1.0f - (t * 0.45f));
-                Vector3 lungeTarget = context.BossTransform.position + (context.BossTransform.forward * 6.0f);
-                combat.MoveTowardsOnPlaza(lungeTarget, burstSpeed, dt, false);
+                float burstSpeed = 3.2f;
+                if (t >= 0.45f && t <= 0.86f) { burstSpeed = SingleLungeSpeed; }
+                else if (t > 0.86f) { burstSpeed = 4.0f; }
+                combat.MoveTowardsOnPlaza(context.BossTransform.position + (context.BossTransform.forward * 6.0f), burstSpeed, dt, false);
             }
-
-            float yawDeg = ResolveActiveYaw(bladeAnim, isLeftBlade, t);
-            ApplySweptBladeHit(
-                context, yawDeg, bladeReach, SingleBladeHitRadius,
-                _damage * SingleDamageScale, _poiseDamage * SinglePoiseScale,
-                _knockbackForce * SingleKnockbackScale, _knockbackUpwardForce * 0.55f
-            );
-
+            if (t >= 0.36f && t <= 0.88f)
+            {
+                float yawDeg = ResolveActiveYaw(bladeAnim, isLeftBlade, t);
+                ApplySweptBladeHit(context, yawDeg, bladeReach, SingleBladeHitRadius, _damage * SingleDamageScale, _poiseDamage * SinglePoiseScale, _knockbackForce * SingleKnockbackScale, _knockbackUpwardForce * 0.55f);
+            }
             yield return null;
         }
     }
@@ -316,10 +333,7 @@ public class WardenTwinSwordCrossCommand : IBossCommand
 
         Vector3 bladeBase = flatPos + (worldDir * 0.85f);
         Vector3 bladeTip = flatPos + (worldDir * bladeReach);
-        BossCombatHitHelper.ApplyOverlapCapsuleHit(
-            context, bladeBase, bladeTip, hitRadius, flatPos,
-            damage, poise, knockback, knockbackUp, true
-        );
+        BossCombatHitHelper.ApplyOverlapCapsuleHit(context, bladeBase, bladeTip, hitRadius, flatPos, damage, poise, knockback, knockbackUp, true);
     }
 
     private void SpawnOptionalFlankMirror(BossContext context)
@@ -338,10 +352,9 @@ public class WardenTwinSwordCrossCommand : IBossCommand
             if (isLeftBlade == true) { return bladeAnim.CurrentLeftYawDeg; }
             return bladeAnim.CurrentRightYawDeg;
         }
-
-        float whip = 1.0f - ((1.0f - t) * (1.0f - t) * (1.0f - t));
-        if (isLeftBlade == true) { return Mathf.Lerp(-104f, 88f, whip); }
-        return Mathf.Lerp(108f, -88f, whip);
+        float swing = WardenTwinBladeAnimator.EvaluateHeavySwingCurve(t);
+        if (isLeftBlade == true) { return Mathf.Lerp(-104f, 88f, swing); }
+        return Mathf.Lerp(110f, -88f, swing);
     }
 
     private float ResolveCadenceSpeedScale(BossContext context)

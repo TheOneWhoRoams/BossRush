@@ -39,6 +39,8 @@ public class WardenCombatController : MonoBehaviour
     private float _staggerDropAmount;
     private float _hitRecoilTimer;
     private float _barrierFlareTimer;
+    private Vector3 _commandRigPosOffset;
+    private Quaternion _commandRigRotOffset = Quaternion.identity;
 
     public WardenVisualController Visuals { get { return visualController; } }
     public WardenGateSealController GateSeal { get { return gateSealController; } }
@@ -147,6 +149,7 @@ public class WardenCombatController : MonoBehaviour
     {
         EnsureInitialized();
         ResetNeutralSteering();
+        ClearCommandRigOffset();
         if (_twinBladeAnimator != null) { _twinBladeAnimator.Reset(visualController); }
         if (_staggerCoroutine != null) { StopCoroutine(_staggerCoroutine); _staggerCoroutine = null; }
 
@@ -209,6 +212,18 @@ public class WardenCombatController : MonoBehaviour
         _neutralSteering.Tick(transform, playerTransform, this, _mirrorManager, isPhase2, deltaTime);
     }
 
+    public void SetCommandRigOffset(Vector3 localPosOffset, Quaternion localRotOffset)
+    {
+        _commandRigPosOffset = localPosOffset;
+        _commandRigRotOffset = localRotOffset;
+    }
+
+    public void ClearCommandRigOffset()
+    {
+        _commandRigPosOffset = Vector3.zero;
+        _commandRigRotOffset = Quaternion.identity;
+    }
+
     public void ResetNeutralSteering()
     {
         if (_neutralSteering != null)
@@ -262,6 +277,7 @@ public class WardenCombatController : MonoBehaviour
         _hitRecoilTimer = 0f;
         _barrierFlareTimer = 0f;
         ResetNeutralSteering();
+        ClearCommandRigOffset();
         if (_twinBladeAnimator != null) { _twinBladeAnimator.Reset(visualController); }
         ApplyRigVisualOffset(Vector3.zero, Quaternion.identity);
 
@@ -324,15 +340,15 @@ public class WardenCombatController : MonoBehaviour
             }
         }
 
-        Vector3 offset = Vector3.zero;
-        Quaternion rotOffset = Quaternion.identity;
+        Vector3 offset = _commandRigPosOffset;
+        Quaternion rotOffset = _commandRigRotOffset;
 
         if (_staggerDropAmount > 0.001f)
         {
             float fx = Mathf.Sin(Time.time * 34f) * 0.055f * _staggerDropAmount;
             float fz = Mathf.Cos(Time.time * 29f) * 0.045f * _staggerDropAmount;
             offset = offset + new Vector3(fx, -1.15f * _staggerDropAmount, fz);
-            rotOffset = Quaternion.Euler(22f * _staggerDropAmount, 0f, Mathf.Sin(Time.time * 24f) * 3.5f * _staggerDropAmount);
+            rotOffset = rotOffset * Quaternion.Euler(22f * _staggerDropAmount, 0f, Mathf.Sin(Time.time * 24f) * 3.5f * _staggerDropAmount);
         }
 
         if (_hitRecoilTimer > 0.001f)
