@@ -251,6 +251,67 @@ public class WardenMirrorManager
         );
     }
 
+    public float GetNearestCoverDistanceXZ(Vector3 threatOrigin, Vector3 playerPos)
+    {
+        if (_isInitialized == false || _combatMirrors == null || _activeCombatMirrorCount <= 0) { return 0f; }
+        if (IsPointShieldedByMirror(threatOrigin, playerPos) == true) { return 0f; }
+
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < MaxCombatMirrors; i++)
+        {
+            WardenMirrorVisualSlot slot = _combatMirrors[i];
+            if (slot == null || slot.IsActive == false) { continue; }
+            Vector3 away = slot.Position - threatOrigin;
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.001f) { away = -slot.Normal; away.y = 0f; }
+            Vector3 coverPos = slot.Position + (away.normalized * 2.0f);
+            float dist = Vector2.Distance(new Vector2(playerPos.x, playerPos.z), new Vector2(coverPos.x, coverPos.z));
+            if (dist < bestDist) { bestDist = dist; }
+        }
+        if (bestDist == float.MaxValue) { return 0f; }
+        return bestDist;
+    }
+
+    public Vector3 ComputeMirrorRepulsionXZ(Vector3 position, float clearanceRadius)
+    {
+        if (_isInitialized == false || _combatMirrors == null || clearanceRadius <= 0.01f)
+        {
+            return Vector3.zero;
+        }
+
+        Vector3 totalPush = Vector3.zero;
+        float radiusSq = clearanceRadius * clearanceRadius;
+        for (int i = 0; i < MaxCombatMirrors; i++)
+        {
+            WardenMirrorVisualSlot slot = _combatMirrors[i];
+            if (slot == null || slot.IsActive == false)
+            {
+                continue;
+            }
+
+            Vector3 diff = position - slot.Position;
+            diff.y = 0f;
+            float distSq = diff.sqrMagnitude;
+            if (distSq >= radiusSq)
+            {
+                continue;
+            }
+
+            float dist = Mathf.Sqrt(distSq);
+            float strength = 1.0f - (dist / clearanceRadius);
+            Vector3 away = Vector3.forward;
+            if (dist > 0.001f)
+            {
+                away = diff / dist;
+            }
+
+            totalPush = totalPush + (away * strength);
+        }
+
+        totalPush.y = 0f;
+        return totalPush;
+    }
+
     public void ClearAllImmediate()
     {
         ClearMirrorSlots(_combatMirrors, false, true);

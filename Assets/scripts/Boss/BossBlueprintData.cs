@@ -26,7 +26,8 @@ public enum BossCommandType
     WardenSpearRush = 103,
     WardenCavalryCharge = 104,
     WardenAscension = 105,
-    WardenFinalMeasure = 106
+    WardenFinalMeasure = 106,
+    WardenTwinSwordCross = 107
 }
 
 public enum BossRulePhase

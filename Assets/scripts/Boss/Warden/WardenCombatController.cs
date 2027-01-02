@@ -21,6 +21,8 @@ public class WardenCombatController : MonoBehaviour
 
     private WardenMirrorManager _mirrorManager;
     private WardenAttackVfxPool _vfxPool;
+    private WardenNeutralSteering _neutralSteering;
+    private WardenTwinBladeAnimator _twinBladeAnimator;
 
     private Vector3 _homePosition;
     private Quaternion _homeRotation;
@@ -42,6 +44,7 @@ public class WardenCombatController : MonoBehaviour
     public WardenGateSealController GateSeal { get { return gateSealController; } }
     public WardenMirrorManager MirrorManager { get { return _mirrorManager; } }
     public WardenAttackVfxPool VfxPool { get { return _vfxPool; } }
+    public WardenTwinBladeAnimator TwinBladeAnimator { get { return _twinBladeAnimator; } }
     public Resources BossResources { get { return bossResources; } }
     public Vector3 ArenaCenterWorld { get { return new Vector3(plazaCenterXZ.x, arenaFloorY, plazaCenterXZ.y); } }
     public float ArenaFloorY { get { return arenaFloorY; } }
@@ -66,6 +69,12 @@ public class WardenCombatController : MonoBehaviour
         float dt = Time.deltaTime;
         if (_mirrorManager != null) { _mirrorManager.Tick(dt); }
         TickFeedbackOffsets(dt);
+    }
+
+    private void LateUpdate()
+    {
+        if (_isInitialized == false || _twinBladeAnimator == null) { return; }
+        _twinBladeAnimator.ApplyLateUpdate(visualController);
     }
 
     private void OnDestroy()
@@ -100,6 +109,9 @@ public class WardenCombatController : MonoBehaviour
 
         _vfxPool = new WardenAttackVfxPool();
         _vfxPool.Initialize(transform);
+
+        _neutralSteering = new WardenNeutralSteering();
+        _twinBladeAnimator = new WardenTwinBladeAnimator();
         _isInitialized = true;
     }
 
@@ -134,6 +146,8 @@ public class WardenCombatController : MonoBehaviour
     public void TriggerStagger(float customDuration = -1f)
     {
         EnsureInitialized();
+        ResetNeutralSteering();
+        if (_twinBladeAnimator != null) { _twinBladeAnimator.Reset(visualController); }
         if (_staggerCoroutine != null) { StopCoroutine(_staggerCoroutine); _staggerCoroutine = null; }
 
         float duration = staggerDuration;
@@ -185,6 +199,24 @@ public class WardenCombatController : MonoBehaviour
         }
     }
 
+    public void TickNeutralMovement(Transform playerTransform, bool isPhase2, float deltaTime)
+    {
+        if (_isInitialized == false || _isStaggered == true || _neutralSteering == null)
+        {
+            return;
+        }
+
+        _neutralSteering.Tick(transform, playerTransform, this, _mirrorManager, isPhase2, deltaTime);
+    }
+
+    public void ResetNeutralSteering()
+    {
+        if (_neutralSteering != null)
+        {
+            _neutralSteering.Reset();
+        }
+    }
+
     public void FaceTargetOnPlaza(Vector3 targetWorldPos, float turnSpeedDeg, float deltaTime)
     {
         if (deltaTime <= 0f || turnSpeedDeg <= 0f) { return; }
@@ -229,6 +261,8 @@ public class WardenCombatController : MonoBehaviour
         _staggerDropAmount = 0f;
         _hitRecoilTimer = 0f;
         _barrierFlareTimer = 0f;
+        ResetNeutralSteering();
+        if (_twinBladeAnimator != null) { _twinBladeAnimator.Reset(visualController); }
         ApplyRigVisualOffset(Vector3.zero, Quaternion.identity);
 
         ResetCombatStateModifiers();

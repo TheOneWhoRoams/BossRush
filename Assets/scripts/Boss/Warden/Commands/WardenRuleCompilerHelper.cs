@@ -13,6 +13,7 @@ public static class WardenRuleCompilerHelper
         compiler.RegisterCommand(BossCommandType.WardenJavelinThrow, CreateJavelinThrowCommand);
         compiler.RegisterCommand(BossCommandType.WardenShardAssault, CreateShardAssaultCommand);
         compiler.RegisterCommand(BossCommandType.WardenSpearRush, CreateSpearRushCommand);
+        compiler.RegisterCommand(BossCommandType.WardenTwinSwordCross, CreateTwinSwordCrossCommand);
         compiler.RegisterCommand(BossCommandType.WardenCavalryCharge, CreateCavalryChargeCommand);
         compiler.RegisterCommand(BossCommandType.WardenAscension, CreateAscensionCommand);
         compiler.RegisterCommand(BossCommandType.WardenFinalMeasure, CreateFinalMeasureCommand);
@@ -71,6 +72,21 @@ public static class WardenRuleCompilerHelper
     private static IBossCommand CreateSpearRushCommand(BossRuleData ruleData)
     {
         return new WardenSpearRushCommand(
+            ruleData.windupDuration,
+            ruleData.recoveryDuration,
+            ruleData.damage,
+            ruleData.radius,
+            ruleData.poiseDamage,
+            ruleData.knockbackForce,
+            ruleData.knockbackUpwardForce,
+            ruleData.placesMirror,
+            ruleData.attackModifier
+        );
+    }
+
+    private static IBossCommand CreateTwinSwordCrossCommand(BossRuleData ruleData)
+    {
+        return new WardenTwinSwordCrossCommand(
             ruleData.windupDuration,
             ruleData.recoveryDuration,
             ruleData.damage,

@@ -224,6 +224,11 @@ public class BossPacingController
             return 1.05f;
         }
 
+        if (commandType == BossCommandType.WardenTwinSwordCross)
+        {
+            return 0.85f;
+        }
+
         if (commandType == BossCommandType.WardenJavelinThrow)
         {
             return 1.10f;

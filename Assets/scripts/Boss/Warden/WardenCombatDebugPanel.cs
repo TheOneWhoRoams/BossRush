@@ -5,7 +5,7 @@ public class WardenCombatDebugPanel
     private const float PanelWidth = 286f;
     private const float PanelMargin = 12f;
     private const float PanelTopOffset = 132f;
-    private const float PanelHeight = 436f;
+    private const float PanelHeight = 462f;
 
     private readonly string[] _attackLabels;
     private readonly BossCommandType[] _attackCommands;
@@ -19,6 +19,7 @@ public class WardenCombatDebugPanel
             "Javelin Throw",
             "Shard Assault",
             "Spear Rush",
+            "Twin Blade Cross",
             "Cavalry Charge",
             "Ascension",
             "Final Measure"
@@ -30,6 +31,7 @@ public class WardenCombatDebugPanel
             BossCommandType.WardenJavelinThrow,
             BossCommandType.WardenShardAssault,
             BossCommandType.WardenSpearRush,
+            BossCommandType.WardenTwinSwordCross,
             BossCommandType.WardenCavalryCharge,
             BossCommandType.WardenAscension,
             BossCommandType.WardenFinalMeasure

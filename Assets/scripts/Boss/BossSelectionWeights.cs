@@ -19,6 +19,7 @@ public class BossSelectionWeights
 
     [Header("Crystalline Warden Base Weights")]
     [Min(0f)] public float wardenSpearRushWeight = 1.25f;
+    [Min(0f)] public float wardenTwinSwordCrossWeight = 1.35f;
     [Min(0f)] public float wardenJavelinThrowWeight = 1.15f;
     [Min(0f)] public float wardenCavalryChargeWeight = 0.95f;
     [Min(0f)] public float wardenReflectedLaserWeight = 1.20f;
@@ -73,6 +74,11 @@ public class BossSelectionWeights
         if (commandType == BossCommandType.WardenSpearRush)
         {
             return ClampNonNegative(wardenSpearRushWeight);
+        }
+
+        if (commandType == BossCommandType.WardenTwinSwordCross)
+        {
+            return ClampNonNegative(wardenTwinSwordCrossWeight);
         }
 
         if (commandType == BossCommandType.WardenJavelinThrow)

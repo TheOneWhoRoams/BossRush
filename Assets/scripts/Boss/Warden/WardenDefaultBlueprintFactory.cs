@@ -24,7 +24,7 @@ public static class WardenDefaultBlueprintFactory
 
     private static void AddPhase1Rules(List<BossRuleData> rules)
     {
-        // Phase 1 (Base) — 8 (HealPunish) + 20 + 19 + 17 + 20 + 12 = 96 / 100
+        // Phase 1 (Base) — 8 (HealPunish) + 17 + 9 + 19 + 17 + 20 + 9 = 99 / 100
         rules.Add(CreateRule(
             "warden_p1_spear",
             -235f,
@@ -37,12 +37,32 @@ public static class WardenDefaultBlueprintFactory
             1.05f,
             6.5f,
             22f,
-            10f,
+            6f,
             85f,
             16f,
             4f,
-            20,
+            17,
             true
+        ));
+
+        rules.Add(CreateRule(
+            "warden_p1_twin_cross",
+            -235f,
+            180f,
+            BossRulePhase.Always,
+            BossConditionType.PlayerDistanceLessThan,
+            10f,
+            BossCommandType.WardenTwinSwordCross,
+            1.9f,
+            0.90f,
+            8.0f,
+            15f,
+            6f,
+            75f,
+            15f,
+            4f,
+            9,
+            false
         ));
 
         rules.Add(CreateRule(
@@ -117,18 +137,18 @@ public static class WardenDefaultBlueprintFactory
             1.40f,
             10.0f,
             18f,
-            10f,
+            6f,
             70f,
             12f,
             3f,
-            12,
+            9,
             false
         ));
     }
 
     private static void AddPhase2Rules(List<BossRuleData> rules)
     {
-        // Phase 2 (Enraged at 50% HP) — 14 (FasterCooldowns) + 11 + 13 + 20 + 19 + 17 + 20 + 12 + 21 = 147 / 150
+        // Phase 2 (Enraged at 50% HP) — 14 (FasterCooldowns) + 11 + 13 + 17 + 9 + 19 + 17 + 20 + 9 + 21 = 150 / 150
         rules.Add(CreateRule(
             "warden_p2_enrage_finale",
             -235f,
@@ -181,12 +201,32 @@ public static class WardenDefaultBlueprintFactory
             1.00f,
             6.5f,
             25f,
-            10f,
+            6f,
             90f,
             18f,
             4f,
-            20,
+            17,
             true
+        ));
+
+        rules.Add(CreateRule(
+            "warden_p2_twin_cross",
+            -235f,
+            30f,
+            BossRulePhase.EnragedOnly,
+            BossConditionType.PlayerDistanceLessThan,
+            10f,
+            BossCommandType.WardenTwinSwordCross,
+            1.9f,
+            0.85f,
+            8.0f,
+            15f,
+            6f,
+            80f,
+            17f,
+            4f,
+            9,
+            false
         ));
 
         rules.Add(CreateRule(
@@ -261,11 +301,11 @@ public static class WardenDefaultBlueprintFactory
             1.35f,
             9.5f,
             18f,
-            10f,
+            6f,
             75f,
             14f,
             3f,
-            12,
+            9,
             false
         ));
 

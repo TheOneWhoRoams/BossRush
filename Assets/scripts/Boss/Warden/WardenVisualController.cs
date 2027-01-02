@@ -58,7 +58,7 @@ public class WardenVisualController : MonoBehaviour
     public bool IsWalkTestActive { get { return _isWalkTestActive; } }
     public WardenModelArchetype CurrentModelArchetype { get { return modelArchetype; } }
     public WardenMaterialPresetId CurrentMaterialPreset { get { return materialPreset; } }
-
+    public WardenPlateRuntime[] Plates { get { return _plates; } }
     private void Awake()
     {
         _homePosition = transform.position;

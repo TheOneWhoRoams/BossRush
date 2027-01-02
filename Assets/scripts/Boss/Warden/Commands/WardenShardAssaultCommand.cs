@@ -3,8 +3,11 @@ using UnityEngine;
 
 public class WardenShardAssaultCommand : IBossCommand
 {
-    private const float MinChargeDuration = 1.85f;
-    private const float ChargeWindupScale = 1.45f;
+    private const float MinChargeDuration = 1.15f;
+    private const float MaxChargeDuration = 4.60f;
+    private const float BaseReactionDuration = 0.95f;
+    private const float CoverTravelSpeed = 7.20f;
+    private const float ReferenceWindupSeconds = 1.20f;
     private const float OrbCenterHeight = 3.10f;
     private const int MinChargeSpikes = 4;
     private const int MaxChargeSpikes = 24;
@@ -71,8 +74,7 @@ public class WardenShardAssaultCommand : IBossCommand
         if (mirrors != null) { mirrors.SetCoverShadowHighlight(orbCenter, true); }
 
         float spinDeg = 0f;
-        float effectiveWindup = _windupDuration * context.ActiveWindupMultiplier;
-        float chargeDuration = Mathf.Max(MinChargeDuration, effectiveWindup * ChargeWindupScale);
+        float chargeDuration = ComputeVariableChargeDuration(context, mirrors, orbCenter);
 
         context.StartBossAudioLoop(CombatAudioCueId.BossRuneChargeLoop, orbCenter);
 
@@ -262,6 +264,26 @@ public class WardenShardAssaultCommand : IBossCommand
         }
 
         mirrors.DamageAllCombatMirrors(crackProgress01);
+    }
+
+    private float ComputeVariableChargeDuration(BossContext context, WardenMirrorManager mirrors, Vector3 orbCenter)
+    {
+        float effectiveWindup = _windupDuration * context.ActiveWindupMultiplier;
+        float speedFactor = 1.0f;
+        if (effectiveWindup > 0.01f)
+        {
+            speedFactor = Mathf.Clamp(effectiveWindup / ReferenceWindupSeconds, 0.78f, 1.25f);
+        }
+
+        float coverDistance = 0f;
+        if (mirrors != null && context.PlayerTransform != null)
+        {
+            coverDistance = mirrors.GetNearestCoverDistanceXZ(orbCenter, context.PlayerTransform.position);
+        }
+
+        float travelSeconds = coverDistance / CoverTravelSpeed;
+        float totalSeconds = (BaseReactionDuration * speedFactor) + travelSeconds;
+        return Mathf.Clamp(totalSeconds, MinChargeDuration, MaxChargeDuration);
     }
 
     private float ResolveFloorY(BossContext context, WardenCombatController combat)

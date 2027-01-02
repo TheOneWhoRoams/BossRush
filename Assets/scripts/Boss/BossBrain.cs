@@ -128,20 +128,28 @@ public class BossBrain : MonoBehaviour
         bool canAct = CanConsiderAction();
         if (_commandRunner.TryExecuteSpecialMoves(_bootstrap.Context, _bootstrap.CombatAttackRigs, canAct) == true)
         {
+            if (wardenCombat != null) { wardenCombat.ResetNeutralSteering(); }
             return;
         }
 
-        if (canAct == false || _commandRunner.IsExecutingCommand == true || _commandRunner.IsInNeutralLockout(Time.time) == true)
+        if (canAct == false || _commandRunner.IsExecutingCommand == true)
         {
+            if (wardenCombat != null) { wardenCombat.ResetNeutralSteering(); }
             return;
         }
 
-        if (_commandRunner.HasCompiledRules == false)
+        bool startedCommand = false;
+        if (_commandRunner.IsInNeutralLockout(Time.time) == false && _commandRunner.HasCompiledRules == true)
         {
-            return;
+            _commandRunner.EvaluateRules(_bootstrap.Context, _isPhase2, selectionWeights);
+            startedCommand = _commandRunner.IsExecutingCommand;
         }
 
-        _commandRunner.EvaluateRules(_bootstrap.Context, _isPhase2, selectionWeights);
+        if (wardenCombat != null)
+        {
+            if (startedCommand == true) { wardenCombat.ResetNeutralSteering(); }
+            else { wardenCombat.TickNeutralMovement(playerTransform, _isPhase2, Time.deltaTime); }
+        }
     }
 
     private void OnDestroy()

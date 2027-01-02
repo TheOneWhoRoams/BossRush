@@ -180,6 +180,17 @@ public static class BossAttackTuningSpec
             return spec;
         }
 
+        if (commandType == BossCommandType.WardenTwinSwordCross)
+        {
+            spec.SizeFieldHeader = "SLASH REACH";
+            spec.SizeTooltipTitle = "Slash Reach";
+            spec.SizeTooltipBody = "How wide the twin flank greatswords sweep during the left-right-cross combo.";
+            spec.SmallOptionLabel = "Short";
+            spec.MediumOptionLabel = "Medium";
+            spec.LargeOptionLabel = "Long";
+            return spec;
+        }
+
         if (commandType == BossCommandType.WardenCavalryCharge)
         {
             spec.SizeFieldHeader = "CHARGE WIDTH";
