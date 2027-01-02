@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class WardenDebugOverlay
 {
@@ -11,18 +10,23 @@ public class WardenDebugOverlay
     private readonly WardenFormId[] _formIds;
     private readonly WardenMaterialPresetId[] _presetIds;
     private bool _isSlowMo;
+    private WardenCombatDebugPanel _combatPanel;
+    private WardenVisualController _cachedController;
+    private BossBrain _cachedBrain;
+    private WardenCombatController _cachedCombat;
+    private Resources _cachedResources;
 
     public WardenDebugOverlay()
     {
         _formLabels = new string[]
         {
-            "[1] Sentinel",
-            "[2] Spear Rush",
-            "[3] Javelin",
-            "[4] Cavalry",
-            "[5] Shard Orb",
-            "[6] Ascension",
-            "[7] Final Meas."
+            "Sentinel",
+            "Spear Rush",
+            "Javelin",
+            "Cavalry",
+            "Shard Orb",
+            "Ascension",
+            "Final Meas."
         };
 
         _formIds = new WardenFormId[]
@@ -44,32 +48,6 @@ public class WardenDebugOverlay
             WardenMaterialPresetId.StylizedMatCapJade,
             WardenMaterialPresetId.KintsugiObsidian
         };
-    }
-
-    public void HandleHotkeys(WardenVisualController controller, bool isEnabled)
-    {
-        if (isEnabled == false || controller == null)
-        {
-            return;
-        }
-
-        Keyboard kb = Keyboard.current;
-        if (kb == null)
-        {
-            return;
-        }
-
-        if (kb.digit1Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.Sentinel); }
-        else if (kb.digit2Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.SpearRush); }
-        else if (kb.digit3Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.JavelinThrow); }
-        else if (kb.digit4Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.Cavalry); }
-        else if (kb.digit5Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.ShardAssault); }
-        else if (kb.digit6Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.Ascension); }
-        else if (kb.digit7Key.wasPressedThisFrame == true) { controller.TransitionToForm(WardenFormId.FinalMeasure); }
-        else if (kb.rKey.wasPressedThisFrame == true) { controller.ReplayCurrentFromSentinel(); }
-        else if (kb.mKey.wasPressedThisFrame == true) { controller.CycleMaterialPreset(); }
-        else if (kb.gKey.wasPressedThisFrame == true) { controller.ToggleModelArchetype(); }
-        else if (kb.wKey.wasPressedThisFrame == true) { controller.SetWalkTestActive(controller.IsWalkTestActive == false); }
     }
 
     public static TrailRenderer ConfigureTrail(GameObject host, Material trailMaterial, float width)
@@ -121,7 +99,7 @@ public class WardenDebugOverlay
 
         Rect panelRect = new Rect(Screen.width - PanelWidth - PanelMargin, PanelMargin, PanelWidth, PanelHeight);
         GUILayout.BeginArea(panelRect, GUI.skin.box);
-        GUILayout.Label("Warden Debug (1-7, R, M, G, W)");
+        GUILayout.Label("Warden Debug (Hold Alt)");
 
         DrawStatus(controller);
         DrawModelArchetypeToggle(controller);
@@ -130,6 +108,45 @@ public class WardenDebugOverlay
         DrawInspectionTools(controller);
 
         GUILayout.EndArea();
+
+        DrawCombatPanelIfAttached(controller);
+    }
+
+    private void DrawCombatPanelIfAttached(WardenVisualController controller)
+    {
+        if (_cachedController != controller)
+        {
+            _cachedController = controller;
+            _cachedBrain = controller.GetComponent<BossBrain>();
+            _cachedCombat = controller.GetComponent<WardenCombatController>();
+            _cachedResources = controller.GetComponentInChildren<Resources>();
+        }
+
+        if (_cachedBrain == null)
+        {
+            _cachedBrain = controller.GetComponent<BossBrain>();
+            if (_cachedBrain == null)
+            {
+                return;
+            }
+        }
+
+        if (_cachedCombat == null)
+        {
+            _cachedCombat = controller.GetComponent<WardenCombatController>();
+        }
+
+        if (_cachedResources == null)
+        {
+            _cachedResources = controller.GetComponentInChildren<Resources>();
+        }
+
+        if (_combatPanel == null)
+        {
+            _combatPanel = new WardenCombatDebugPanel();
+        }
+
+        _combatPanel.Draw(controller, _cachedBrain, _cachedCombat, _cachedResources);
     }
 
     private void DrawStatus(WardenVisualController controller)
@@ -146,10 +163,14 @@ public class WardenDebugOverlay
 
     private void DrawModelArchetypeToggle(WardenVisualController controller)
     {
-        string label = "[G] Model: Jade Golem (Switch to Legacy)";
-        if (controller.CurrentModelArchetype == WardenModelArchetype.LegacySpire)
+        string label = "Model: Sword Array (Next: Golem)";
+        if (controller.CurrentModelArchetype == WardenModelArchetype.JadeGolem)
         {
-            label = "[G] Model: Legacy Spire (Switch to Golem)";
+            label = "Model: Jade Golem (Next: Legacy)";
+        }
+        else if (controller.CurrentModelArchetype == WardenModelArchetype.LegacySpire)
+        {
+            label = "Model: Legacy Spire (Next: Swords)";
         }
 
         if (GUILayout.Button(label) == true)
@@ -195,7 +216,7 @@ public class WardenDebugOverlay
 
     private void DrawMaterialPresets(WardenVisualController controller)
     {
-        GUILayout.Label("--- Material Concepts ([M] Cycle) ---");
+        GUILayout.Label("--- Material Concepts ---");
 
         int index = 0;
         while (index < _presetIds.Length)
@@ -232,7 +253,7 @@ public class WardenDebugOverlay
     {
         GUILayout.Label("--- Inspection Controls ---");
 
-        if (GUILayout.Button("[R] Replay Morph From Sentinel") == true)
+        if (GUILayout.Button("Replay Morph From Sentinel") == true)
         {
             controller.ReplayCurrentFromSentinel();
         }
@@ -282,10 +303,10 @@ public class WardenDebugOverlay
 
         GUILayout.EndHorizontal();
 
-        string walkLabel = "[W] Walk Test: OFF";
+        string walkLabel = "Walk Test: OFF";
         if (controller.IsWalkTestActive == true)
         {
-            walkLabel = "[W] Walk Test: ON (Orbiting Plaza)";
+            walkLabel = "Walk Test: ON (Orbiting Plaza)";
         }
 
         if (GUILayout.Button(walkLabel) == true)
@@ -293,10 +314,10 @@ public class WardenDebugOverlay
             controller.SetWalkTestActive(controller.IsWalkTestActive == false);
         }
 
-        string enrageLabel = "Enrage Crystal Glow: OFF";
+        string enrageLabel = "Enrage Seal Absorb: OFF";
         if (controller.IsEnrageGlowPreview == true)
         {
-            enrageLabel = "Enrage Crystal Glow: ON";
+            enrageLabel = "Enrage Seal Absorb: ON";
         }
 
         if (GUILayout.Button(enrageLabel) == true)

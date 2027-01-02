@@ -120,7 +120,7 @@ public static class WardenMaterialPresets
         }
         if (preset == WardenMaterialPresetId.StylizedMatCapJade)
         {
-            if (isEnraged == true) { return new Color(1.00f, 0.42f, 0.14f, 1f); }
+            if (isEnraged == true) { return new Color(0.36f, 1.00f, 0.64f, 1f); }
             return new Color(0.34f, 0.96f, 0.68f, 1f);
         }
         if (isEnraged == true) { return new Color(1.00f, 0.24f, 0.08f, 1f); }
@@ -217,13 +217,18 @@ public static class WardenMaterialPresets
     private static void ApplyStylizedMatCapJade(bool isEnraged, Material primary, Material accent, Material trim, Material core, Material trail)
     {
         Color coreGlow = new Color(0.24f, 0.96f, 0.66f, 1f);
+        Color eyeCoreGlow = coreGlow;
         float breathSpeed = 1.75f;
         float coreBleed = 0.82f;
+        float coreFalloff = 0.84f;
         if (isEnraged == true)
         {
-            coreGlow = new Color(1.00f, 0.34f, 0.12f, 1f);
-            breathSpeed = 2.90f;
-            coreBleed = 1.45f;
+            // Keep jade chest crisp luminous emerald-gold (never muddy tan!) while eyes & halo burn fiery!
+            coreGlow = new Color(0.36f, 1.00f, 0.62f, 1f);
+            eyeCoreGlow = new Color(1.00f, 0.78f, 0.24f, 1f);
+            breathSpeed = 2.95f;
+            coreBleed = 1.08f;
+            coreFalloff = 1.12f;
         }
 
         // Primary: Dense carved imperial porcelain-jade using studio MatCap dome (zero polygon wireframe lines!)
@@ -231,17 +236,17 @@ public static class WardenMaterialPresets
             new Color(0.36f, 0.80f, 0.60f, 1f), new Color(0.42f, 0.98f, 0.68f, 1f),
             new Color(0.86f, 1.00f, 0.92f, 1f), coreGlow, new Color(0.96f, 0.80f, 0.42f, 1f), new Color(0.02f, 0.06f, 0.05f, 1f));
         SetSurface(primary, 0.98f, 0.02f, 0.86f, 0.00f, 0.72f, 2.5f, 0.68f, 0.76f, 0.46f, 0.72f, 0.52f, 0.03f, 0.34f);
-        SetDetails(primary, 1.00f, 0.00f, 0.64f, coreBleed, 0.84f, breathSpeed, 0.62f);
+        SetDetails(primary, 1.00f, 0.00f, 0.64f, coreBleed, coreFalloff, breathSpeed, 0.62f);
 
         // Accent: Heavy dark weathered bronze-slate temple armor contrasting cleanly against bright carved jade
         SetColors(accent, new Color(0.14f, 0.16f, 0.18f, 1f), new Color(0.04f, 0.05f, 0.06f, 1f),
             new Color(0.22f, 0.25f, 0.26f, 1f), new Color(0.26f, 0.48f, 0.42f, 1f),
             new Color(0.70f, 0.84f, 0.78f, 1f), coreGlow, new Color(0.90f, 0.74f, 0.36f, 1f), new Color(0.00f, 0.01f, 0.01f, 1f));
         SetSurface(accent, 1.00f, 0.00f, 0.36f, 0.12f, 0.38f, 3.2f, 0.26f, 0.08f, 0.30f, 1.15f, 0.48f, 0.08f, 0.38f);
-        SetDetails(accent, 0.95f, 0.00f, 0.46f, coreBleed * 0.55f, 0.88f, breathSpeed, 0.48f);
+        SetDetails(accent, 0.95f, 0.00f, 0.46f, coreBleed * 0.55f, coreFalloff + 0.08f, breathSpeed, 0.48f);
 
-        ApplyImperialGoldTrim(trim, coreGlow, breathSpeed, isEnraged);
-        ApplyCoreAndTrail(core, trail, coreGlow, new Color(0.46f, 0.96f, 0.76f, 0.84f), isEnraged);
+        ApplyImperialGoldTrim(trim, eyeCoreGlow, breathSpeed, isEnraged);
+        ApplyCoreAndTrail(core, trail, eyeCoreGlow, new Color(0.46f, 0.96f, 0.76f, 0.84f), isEnraged);
     }
 
     private static void ApplyKintsugiObsidian(bool isEnraged, Material primary, Material accent, Material trim, Material core, Material trail)
@@ -293,10 +298,13 @@ public static class WardenMaterialPresets
     {
         if (core != null)
         {
-            float emBoost = 1.65f;
-            if (isEnraged == true) { emBoost = 2.35f; }
-            if (core.HasProperty(BaseColorId) == true) { core.SetColor(BaseColorId, coreGlow); }
-            if (core.HasProperty(ColorId) == true) { core.SetColor(ColorId, coreGlow); }
+            float emBoost = 0.72f;
+            if (isEnraged == true) { emBoost = 1.25f; }
+            Color deepJewel = new Color(coreGlow.r * 0.42f, coreGlow.g * 0.62f, coreGlow.b * 0.58f, 1f);
+            if (core.HasProperty(BaseColorId) == true) { core.SetColor(BaseColorId, deepJewel); }
+            if (core.HasProperty(ColorId) == true) { core.SetColor(ColorId, deepJewel); }
+            if (core.HasProperty(SmoothnessId) == true) { core.SetFloat(SmoothnessId, 0.92f); }
+            if (core.HasProperty(MetallicId) == true) { core.SetFloat(MetallicId, 0.25f); }
             if (core.HasProperty(EmissionColorId) == true) { core.SetColor(EmissionColorId, coreGlow * emBoost); }
         }
         if (trail != null)

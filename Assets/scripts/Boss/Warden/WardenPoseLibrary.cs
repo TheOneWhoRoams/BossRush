@@ -55,6 +55,11 @@ public static class WardenPoseLibrary
 
     public static void PopulateFormPoses(WardenModelArchetype archetype, WardenFormId formId, WardenPlatePose[] p, out Vector3 corePos, out Vector3 coreScale)
     {
+        if (archetype == WardenModelArchetype.SwordArray)
+        {
+            WardenSwordArrayPoses.PopulateFormPoses(formId, p, out corePos, out coreScale);
+            return;
+        }
         if (archetype == WardenModelArchetype.JadeGolem)
         {
             WardenGuardianPoses.PopulateFormPoses(formId, p, out corePos, out coreScale);

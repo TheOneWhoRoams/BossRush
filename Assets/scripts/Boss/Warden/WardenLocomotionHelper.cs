@@ -39,6 +39,7 @@ public static class WardenLocomotionHelper
         Vector3 coreTargetPos)
     {
         if (state == null || plates == null || state.WalkBlend <= 0.005f) { return false; }
+        if (archetype == WardenModelArchetype.SwordArray) { return WardenSwordMotionHelper.TryApplySwordLocomotion(currentForm, state, idleTime, plates, coreTransform, coreTargetPos); }
         if (currentForm == WardenFormId.Sentinel && archetype == WardenModelArchetype.JadeGolem) { ApplyGolemStompWalk(state, plates, coreTransform, coreTargetPos); return true; }
         if (currentForm == WardenFormId.Cavalry) { ApplyCavalryGallop(state, plates, coreTransform, coreTargetPos); return true; }
         if (currentForm == WardenFormId.Sentinel && archetype == WardenModelArchetype.LegacySpire) { ApplyLegacySpireWalk(state, plates, coreTransform, coreTargetPos); return true; }

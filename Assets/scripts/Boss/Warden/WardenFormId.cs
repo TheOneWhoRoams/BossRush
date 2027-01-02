@@ -3,7 +3,8 @@ using UnityEngine;
 public enum WardenModelArchetype
 {
     JadeGolem = 0,
-    LegacySpire = 1
+    LegacySpire = 1,
+    SwordArray = 2
 }
 
 public enum WardenFormId
@@ -71,7 +72,14 @@ public enum WardenMeshId
     OrbShellFacet = 29,
     OrbLongSpike = 30,
     MirrorSlab = 31,
-    HaloChevron = 32
+    HaloChevron = 32,
+
+    // Wuxia Floating Sword Array meshes
+    SwordJianPrimary = 38,
+    SwordJianCrystal = 39,
+    SwordJianGrand = 40,
+    SwordRingArc = 41,
+    SwordCoreFinial = 42
 }
 
 public struct WardenPlateDefinition

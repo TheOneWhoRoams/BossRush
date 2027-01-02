@@ -36,6 +36,7 @@ public class BossGraphBlockData
     public float poiseDamage = 100f;
     public float knockbackForce = 18f;
     public float knockbackUpwardForce = 6f;
+    public bool placesMirror = false;
 
     // Modifier properties
     public BossAttackModifier attackModifier = BossAttackModifier.None;

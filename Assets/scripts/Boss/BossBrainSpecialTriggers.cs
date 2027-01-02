@@ -136,7 +136,7 @@ public class BossBrainSpecialTriggers
         return false;
     }
 
-    public void ActivatePhase2(BossContext context, BossTreeVisualController treeVisuals)
+    public void ActivatePhase2(BossContext context, BossTreeVisualController treeVisuals, WardenCombatController wardenCombat = null)
     {
         _hasPendingOnFightStartMove = false;
         _hasConsumedOnFightStartMove = true;
@@ -152,10 +152,8 @@ public class BossBrainSpecialTriggers
             ApplyActiveEnrageMultipliers(context);
         }
 
-        if (treeVisuals != null)
-        {
-            treeVisuals.SetPhase2(true);
-        }
+        if (treeVisuals != null) { treeVisuals.SetPhase2(true); }
+        if (wardenCombat != null) { wardenCombat.SetPhase2(true); }
     }
 
     public bool TryExecutePendingOnFightStartMove(
@@ -356,6 +354,17 @@ public class BossBrainSpecialTriggers
         fallback.poiseDamage = 90f;
         fallback.knockbackForce = 18f;
         fallback.knockbackUpwardForce = 6f;
+
+        if ((int)commandType >= 100)
+        {
+            fallback.windupDuration = 0.85f;
+            fallback.recoveryDuration = 0.90f;
+            fallback.cooldownDuration = 5.0f;
+            fallback.radius = 12f;
+            fallback.poiseDamage = 75f;
+            fallback.placesMirror = false;
+        }
+
         return fallback;
     }
 
@@ -364,6 +373,7 @@ public class BossBrainSpecialTriggers
         BossRuleData copy = new BossRuleData();
         copy.commandType = source.commandType;
         copy.attackModifier = modifier;
+        copy.placesMirror = source.placesMirror;
         if (source.customBurstDelays != null && source.customBurstDelays.Length > 0)
         {
             copy.customBurstDelays = new float[source.customBurstDelays.Length];

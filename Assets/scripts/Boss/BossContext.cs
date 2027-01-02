@@ -10,6 +10,7 @@ public class BossContext
     private readonly PlayerStateMachine _playerStateMachine;
     private readonly Resources _playerResources;
     private readonly PlayerMotor _playerMotor;
+    private readonly PlayerLockOn _playerLockOn;
     private readonly Collider _playerMainCollider;
     private readonly Collider[] _overlapBuffer;
     private readonly List<IDamageable> _hitTargetsBuffer;
@@ -25,6 +26,7 @@ public class BossContext
     private readonly Transform[] _bloomSpawnPoints;
     private readonly CombatAudioController _audioController;
     private readonly BossArenaAtmosphereController _atmosphereController;
+    private readonly WardenCombatController _wardenCombat;
     private bool _isPhase2;
     private bool _isInInterruptibleRecovery;
     private float _activeCooldownMultiplier = 1f;
@@ -37,6 +39,7 @@ public class BossContext
     public PlayerStateMachine PlayerStateMachine { get { return _playerStateMachine; } }
     public Resources PlayerResources { get { return _playerResources; } }
     public PlayerMotor PlayerMotor { get { return _playerMotor; } }
+    public PlayerLockOn PlayerLockOn { get { return _playerLockOn; } }
     public Collider PlayerMainCollider { get { return _playerMainCollider; } }
     public Collider[] OverlapBuffer { get { return _overlapBuffer; } }
     public List<IDamageable> HitTargetsBuffer { get { return _hitTargetsBuffer; } }
@@ -51,6 +54,10 @@ public class BossContext
     public Transform[] BloomSpawnPoints { get { return _bloomSpawnPoints; } }
     public CombatAudioController AudioController { get { return _audioController; } }
     public BossArenaAtmosphereController AtmosphereController { get { return _atmosphereController; } }
+    public WardenCombatController WardenCombat { get { return _wardenCombat; } }
+    public WardenVisualController WardenVisuals { get { if (_wardenCombat != null) { return _wardenCombat.Visuals; } return null; } }
+    public WardenMirrorManager WardenMirrors { get { if (_wardenCombat != null) { return _wardenCombat.MirrorManager; } return null; } }
+    public WardenAttackVfxPool WardenVfx { get { if (_wardenCombat != null) { return _wardenCombat.VfxPool; } return null; } }
     public bool IsPhase2 { get { return _isPhase2; } }
     public bool IsInInterruptibleRecovery { get { return _isInInterruptibleRecovery; } }
     public float ActiveCooldownMultiplier { get { return _activeCooldownMultiplier; } }
@@ -63,6 +70,11 @@ public class BossContext
             if (_treeVisuals != null)
             {
                 return _treeVisuals.FloorY;
+            }
+
+            if (_wardenCombat != null)
+            {
+                return _wardenCombat.ArenaFloorY;
             }
 
             if (_bossRootTransform != null)
@@ -103,6 +115,11 @@ public class BossContext
                 return _treeVisuals.CorePivot.position;
             }
 
+            if (_wardenCombat != null)
+            {
+                return _wardenCombat.GetLockWorldPosition();
+            }
+
             if (_bossTransform != null)
             {
                 return _bossTransform.position + (Vector3.up * 2.5f);
@@ -133,7 +150,8 @@ public class BossContext
         BossBloomVariantHazards bloomVariantHazards,
         Transform[] bloomSpawnPoints,
         CombatAudioController audioController = null,
-        BossArenaAtmosphereController atmosphereController = null)
+        BossArenaAtmosphereController atmosphereController = null,
+        WardenCombatController wardenCombat = null)
     {
         _bossTransform = bossTransform;
         _bossRootTransform = bossRootTransform;
@@ -154,6 +172,7 @@ public class BossContext
         _bloomSpawnPoints = bloomSpawnPoints;
         _audioController = audioController;
         _atmosphereController = atmosphereController;
+        _wardenCombat = wardenCombat;
 
         if (_playerTransform != null)
         {
@@ -167,6 +186,12 @@ public class BossContext
             if (_playerMotor == null)
             {
                 _playerMotor = _playerTransform.GetComponentInChildren<PlayerMotor>();
+            }
+
+            _playerLockOn = _playerTransform.GetComponentInParent<PlayerLockOn>();
+            if (_playerLockOn == null)
+            {
+                _playerLockOn = _playerTransform.GetComponentInChildren<PlayerLockOn>();
             }
 
             _playerMainCollider = _playerTransform.GetComponentInChildren<Collider>();

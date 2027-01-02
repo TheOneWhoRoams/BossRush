@@ -355,6 +355,7 @@ Transform:
   - {fileID: 965549484}
   - {fileID: 718835216}
   - {fileID: 667198219}
+  - {fileID: 1364038600}
   m_Father: {fileID: 1081494870}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &14748225
@@ -6883,7 +6884,7 @@ Transform:
   m_GameObject: {fileID: 450697241}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 38.2}
+  m_LocalPosition: {x: 0, y: 0, z: 41}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -10456,7 +10457,7 @@ Transform:
   m_GameObject: {fileID: 644487982}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0.27563736, z: 0, w: 0.9612617}
-  m_LocalPosition: {x: -12, y: 8, z: 88}
+  m_LocalPosition: {x: -27.7, y: -11.9, z: 94.6}
   m_LocalScale: {x: 1.5, y: 1.28, z: 1.25}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -14308,6 +14309,84 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 870876787}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &876346474
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 876346475}
+  - component: {fileID: 876346477}
+  - component: {fileID: 876346476}
+  m_Layer: 6
+  m_Name: WardenHurtbox
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &876346475
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 876346474}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1574432950}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &876346476
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 876346474}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab342e92102970742921d81267553c6f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BossHurtbox
+  hurtboxZone: 0
+  bossResources: {fileID: 1574432948}
+  visualController: {fileID: 0}
+  wardenCombat: {fileID: 1574432953}
+  damageTakenMultiplier: 1
+  poiseDamageMultiplier: 1
+  heavyExposedDamageMultiplier: 1.6
+  rangedCoreDamageMultiplier: 2
+  meleeGroundedCoreDamageMultiplier: 1.85
+  weakpointPoiseMultiplier: 1.5
+--- !u!136 &876346477
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 876346474}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 1.55
+  m_Height: 5.8
+  m_Direction: 1
+  m_Center: {x: 0, y: 2.85, z: 0}
 --- !u!1 &877717531
 GameObject:
   m_ObjectHideFlags: 0
@@ -22361,6 +22440,65 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1363783910}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1364038598
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1364038600}
+  - component: {fileID: 1364038599}
+  m_Layer: 0
+  m_Name: PalaceGateSeal
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1364038599
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1364038598}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 839ce852926260f4590a63a158af7bf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WardenGateSealController
+  targetWarden: {fileID: 1574432949}
+  outerBaguaTexture: {fileID: 2800000, guid: 83f2ba4b7bdfdef49b7b8f777dd78b47, type: 3}
+  innerFuluTexture: {fileID: 2800000, guid: ef8df62e753ecfc41b55086bba2a29d7, type: 3}
+  taijiCoreTexture: {fileID: 2800000, guid: a902d4bae3bb5f040b3a830cd579f54c, type: 3}
+  gateSealDiameter: 8.8
+  haloDiameter: 5.2
+  haloLocalOffset: {x: 0, y: 4.78, z: -0.95}
+  sealedCrimsonColor: {r: 1, g: 0.16, b: 0.08, a: 0.96}
+  sealedGoldColor: {r: 1, g: 0.78, b: 0.28, a: 0.94}
+  enragedCrimsonColor: {r: 1, g: 0.28, b: 0.08, a: 1}
+  enragedGoldColor: {r: 1, g: 0.88, b: 0.36, a: 1}
+  spinSpeed: 14
+  chargeDuration: 0.42
+  absorbFlightDuration: 0.72
+  flightArcSpread: 4.2
+--- !u!4 &1364038600
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1364038598}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
+  m_LocalPosition: {x: 0, y: 9.65, z: 28.4}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 14251068}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1365577466
 GameObject:
   m_ObjectHideFlags: 0
@@ -23337,8 +23475,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StageResetManager
   playerResources: {fileID: 88313467}
-  bossResources: {fileID: 0}
-  bossBrain: {fileID: 0}
+  bossResources: {fileID: 1574432948}
+  bossBrain: {fileID: 1574432951}
   resetDelay: 2.5
 --- !u!4 &1415919071
 Transform:
@@ -25076,6 +25214,9 @@ GameObject:
   - component: {fileID: 1574432950}
   - component: {fileID: 1574432949}
   - component: {fileID: 1574432948}
+  - component: {fileID: 1574432953}
+  - component: {fileID: 1574432952}
+  - component: {fileID: 1574432951}
   m_Layer: 0
   m_Name: CrystallineWarden
   m_TagString: Untagged
@@ -25095,13 +25236,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96137d6059d5f16499d4f2c77a9ff50c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Resources
-  maxHealth: 100
+  maxHealth: 1200
   maxStamina: 100
   staminaRegenRate: 25
   staminaRegenDelay: 1
-  maxPoise: 100
-  poiseRegenRate: 20
-  poiseRegenDelay: 3
+  maxPoise: 180
+  poiseRegenRate: 16
+  poiseRegenDelay: 3.5
   flaskCount: 5
   flaskRestoreAmount: 40
   logDamage: 0
@@ -25123,10 +25264,15 @@ MonoBehaviour:
   staggerSpread: 0.11
   enableFlightTrails: 1
   crystalOpacity: 0.6
+  modelArchetype: 2
+  materialPreset: 3
   showDebugOverlay: 1
   autoFacePlayer: 0
   faceTurnSpeed: 220
+  walkTestSpeed: 3.4
+  walkTestRadius: 6.5
   playerTransform: {fileID: 88313459}
+  gateSeal: {fileID: 1364038599}
 --- !u!4 &1574432950
 Transform:
   m_ObjectHideFlags: 0
@@ -25139,9 +25285,379 @@ Transform:
   m_LocalPosition: {x: 0, y: 0.05, z: 5.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 876346475}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1574432951
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1574432947}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be95cd481f5741ed86e90161e8192c15, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BossBrain
+  bossOrigin: {fileID: 1574432950}
+  bossResources: {fileID: 1574432948}
+  playerTransform: {fileID: 88313459}
+  playerStateMachine: {fileID: 88313466}
+  telegraphVisualRoot: {fileID: 0}
+  shockwaveMaterial: {fileID: 0}
+  treeVisuals: {fileID: 0}
+  wardenCombat: {fileID: 1574432953}
+  audioController: {fileID: 1336828329}
+  atmosphereController: {fileID: 0}
+  damageableLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  overlapBufferSize: 16
+  shockwaveGroundOffsetY: 0.12
+  phase2HealthRatio: 0.5
+  startEncounterOnStart: 1
+  selectionWeights:
+    useWeightedSelection: 1
+    vineLashWeight: 1.3
+    rootSweepWeight: 1.05
+    focusLensWeight: 1
+    glyphRuptureWeight: 0.85
+    bloomWeight: 0.45
+    radialShockwaveWeight: 0.9
+    roundRobinBeamsWeight: 0.95
+    buzzsawCoreWeight: 0.95
+    wardenSpearRushWeight: 1.25
+    wardenJavelinThrowWeight: 1.15
+    wardenCavalryChargeWeight: 0.95
+    wardenReflectedLaserWeight: 1.2
+    wardenShardAssaultWeight: 1.05
+    wardenAscensionWeight: 0.85
+    wardenFinalMeasureWeight: 0.8
+    priorityRankFalloff: 0.78
+    consecutiveRepeatMultiplier: 0.2
+    bloomActiveHazardMultiplier: 0.15
+    bloomHardSuppressVolatileCount: 3
+    bloomHardSuppressMineCount: 4
+  defaultBlueprint:
+    blueprintName: CorruptedTree_Boss01
+    bossArchetype: 0
+    maxThreatBudget: 100
+    maxEnrageThreatBudget: 150
+    enrageHealthRatio: 0.5
+    enrageModifier: 1
+    enrageThreatCost: 14
+    healPunishMode: 1
+    healPunishThreatCost: 8
+    paceMode: 0
+    rules:
+    - nodeId: node_1
+      nextNodeId: 
+      uiPosX: -235
+      uiPosY: 310
+      conditionType: 0
+      conditionThreshold: 12
+      rulePhase: 0
+      commandType: 2
+      attackModifier: 0
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.2
+      recoveryDuration: 1.5
+      cooldownDuration: 8
+      damage: 25
+      radius: 10
+      poiseDamage: 90
+      knockbackForce: 14
+      knockbackUpwardForce: 4
+      threatCost: 20
+      placesMirror: 0
+    - nodeId: node_2
+      nextNodeId: 
+      uiPosX: 235
+      uiPosY: 250
+      conditionType: 0
+      conditionThreshold: 18
+      rulePhase: 0
+      commandType: 1
+      attackModifier: 0
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.2
+      recoveryDuration: 1
+      cooldownDuration: 8
+      damage: 15
+      radius: 10
+      poiseDamage: 70
+      knockbackForce: 12
+      knockbackUpwardForce: 4
+      threatCost: 16
+      placesMirror: 0
+    - nodeId: node_3
+      nextNodeId: 
+      uiPosX: -235
+      uiPosY: 40
+      conditionType: 0
+      conditionThreshold: 18
+      rulePhase: 0
+      commandType: 7
+      attackModifier: 0
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.2
+      recoveryDuration: 1.15
+      cooldownDuration: 8
+      damage: 25
+      radius: 6
+      poiseDamage: 85
+      knockbackForce: 16
+      knockbackUpwardForce: 5
+      threatCost: 17
+      placesMirror: 0
+    - nodeId: node_4
+      nextNodeId: 
+      uiPosX: 235
+      uiPosY: -20
+      conditionType: 1
+      conditionThreshold: 6
+      rulePhase: 0
+      commandType: 6
+      attackModifier: 0
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.9
+      recoveryDuration: 1.45
+      cooldownDuration: 8
+      damage: 25
+      radius: 6
+      poiseDamage: 90
+      knockbackForce: 14
+      knockbackUpwardForce: 4
+      threatCost: 13
+      placesMirror: 0
+    - nodeId: node_5
+      nextNodeId: 
+      uiPosX: -235
+      uiPosY: -230
+      conditionType: 1
+      conditionThreshold: 12
+      rulePhase: 0
+      commandType: 3
+      attackModifier: 0
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.9
+      recoveryDuration: 2.15
+      cooldownDuration: 8
+      damage: 25
+      radius: 10
+      poiseDamage: 100
+      knockbackForce: 14
+      knockbackUpwardForce: 4
+      threatCost: 16
+      placesMirror: 0
+    - nodeId: node_6
+      nextNodeId: 
+      uiPosX: 235
+      uiPosY: -290
+      conditionType: 1
+      conditionThreshold: 12
+      rulePhase: 0
+      commandType: 4
+      attackModifier: 0
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.9
+      recoveryDuration: 1
+      cooldownDuration: 8
+      damage: 15
+      radius: 6
+      poiseDamage: 40
+      knockbackForce: 10
+      knockbackUpwardForce: 3
+      threatCost: 9
+      placesMirror: 0
+    - nodeId: node_7
+      nextNodeId: 
+      uiPosX: -235
+      uiPosY: 360
+      conditionType: 2
+      conditionThreshold: 12
+      rulePhase: 1
+      commandType: 5
+      attackModifier: 0
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.9
+      recoveryDuration: 1.3
+      cooldownDuration: 8
+      damage: 40
+      radius: 14
+      poiseDamage: 110
+      knockbackForce: 28
+      knockbackUpwardForce: 7
+      threatCost: 14
+      placesMirror: 0
+    - nodeId: node_8
+      nextNodeId: 
+      uiPosX: 235
+      uiPosY: 300
+      conditionType: 0
+      conditionThreshold: 12
+      rulePhase: 1
+      commandType: 2
+      attackModifier: 101
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.2
+      recoveryDuration: 1.5
+      cooldownDuration: 8
+      damage: 25
+      radius: 10
+      poiseDamage: 90
+      knockbackForce: 14
+      knockbackUpwardForce: 4
+      threatCost: 26
+      placesMirror: 0
+    - nodeId: node_9
+      nextNodeId: 
+      uiPosX: -235
+      uiPosY: 90
+      conditionType: 0
+      conditionThreshold: 18
+      rulePhase: 1
+      commandType: 1
+      attackModifier: 202
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.2
+      recoveryDuration: 1
+      cooldownDuration: 8
+      damage: 15
+      radius: 10
+      poiseDamage: 70
+      knockbackForce: 12
+      knockbackUpwardForce: 4
+      threatCost: 22
+      placesMirror: 0
+    - nodeId: node_10
+      nextNodeId: 
+      uiPosX: 235
+      uiPosY: 30
+      conditionType: 0
+      conditionThreshold: 18
+      rulePhase: 1
+      commandType: 7
+      attackModifier: 701
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.2
+      recoveryDuration: 1.15
+      cooldownDuration: 8
+      damage: 25
+      radius: 10
+      poiseDamage: 85
+      knockbackForce: 16
+      knockbackUpwardForce: 5
+      threatCost: 28
+      placesMirror: 0
+    - nodeId: node_11
+      nextNodeId: 
+      uiPosX: -235
+      uiPosY: -180
+      conditionType: 1
+      conditionThreshold: 6
+      rulePhase: 1
+      commandType: 6
+      attackModifier: 602
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.9
+      recoveryDuration: 1.45
+      cooldownDuration: 8
+      damage: 25
+      radius: 10
+      poiseDamage: 90
+      knockbackForce: 14
+      knockbackUpwardForce: 4
+      threatCost: 23
+      placesMirror: 0
+    - nodeId: node_12
+      nextNodeId: 
+      uiPosX: 235
+      uiPosY: -240
+      conditionType: 1
+      conditionThreshold: 12
+      rulePhase: 1
+      commandType: 3
+      attackModifier: 301
+      customBurstDelays:
+      - 0.58
+      - 1.18
+      windupDuration: 1.9
+      recoveryDuration: 2.15
+      cooldownDuration: 8
+      damage: 25
+      radius: 10
+      poiseDamage: 100
+      knockbackForce: 14
+      knockbackUpwardForce: 4
+      threatCost: 21
+      placesMirror: 0
+    graphBlocks: []
+    graphLinks: []
+--- !u!114 &1574432952
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1574432947}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04dccab302452424d98aee3c231ae14d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LockOnTarget
+  customLockAnchor: {fileID: 0}
+  lockAnchorOffset: {x: 0, y: 1.5, z: 0}
+  targetResources: {fileID: 1574432948}
+  bossTreeVisuals: {fileID: 0}
+  wardenCombat: {fileID: 1574432953}
+  treeStandingHeightOffset: 2.15
+  treeAnchorBlendSpeed: 10
+--- !u!114 &1574432953
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1574432947}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd6374e83a1205240b1180f4fcb2b09c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WardenCombatController
+  visualController: {fileID: 1574432949}
+  gateSealController: {fileID: 1364038599}
+  bossResources: {fileID: 1574432948}
+  arenaFloorY: 0
+  plazaCenterXZ: {x: 0, y: -1.5}
+  plazaSafeRadius: 18.5
+  walkMoveSpeed: 3.6
+  staggerDuration: 4
+  staggerDamageMultiplier: 1.5
 --- !u!1 &1575982615
 GameObject:
   m_ObjectHideFlags: 0
@@ -27737,8 +28253,8 @@ MonoBehaviour:
   playerStateMachine: {fileID: 88313466}
   cameraHandler: {fileID: 330585548}
   legacyDebugMenu: {fileID: 88313468}
-  bossBrain: {fileID: 0}
-  bossResources: {fileID: 0}
+  bossBrain: {fileID: 1574432951}
+  bossResources: {fileID: 1574432948}
   bossTreeVisuals: {fileID: 0}
   audioController: {fileID: 1336828329}
   showBossPoiseBar: 1

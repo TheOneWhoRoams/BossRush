@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class WardenCrystalMeshBuilder
 {
-    private const int MeshSlotCount = 38;
+    private const int MeshSlotCount = 43;
 
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int ShadowColorId = Shader.PropertyToID("_ShadowColor");
@@ -72,6 +72,13 @@ public class WardenCrystalMeshBuilder
 
     public Material ResolvePlateMaterial(int index, WardenPlateDefinition def)
     {
+        if (_activeArchetype == WardenModelArchetype.SwordArray)
+        {
+            if (WardenSwordMeshFactory.IsGoldTrimSlot(index) == true) { return _trimCrystalMaterial; }
+            if (WardenSwordMeshFactory.IsCorruptedCrystalSlot(index) == true) { return _corruptedCrystalMaterial; }
+            return _primaryCrystalMaterial;
+        }
+
         if (_activeArchetype == WardenModelArchetype.JadeGolem)
         {
             if (index == 1) { return _innerCoreMaterial; }
@@ -246,6 +253,11 @@ public class WardenCrystalMeshBuilder
 
     private void PopulateBodyMeshesForArchetype(WardenModelArchetype archetype)
     {
+        if (archetype == WardenModelArchetype.SwordArray)
+        {
+            WardenSwordMeshFactory.PopulateSwordArrayMeshes(_meshes);
+            return;
+        }
         if (archetype == WardenModelArchetype.JadeGolem)
         {
             WardenGuardianMeshFactory.PopulateGuardianBodyMeshes(_meshes);

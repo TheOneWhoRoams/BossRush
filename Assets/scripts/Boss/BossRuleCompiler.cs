@@ -16,6 +16,7 @@ public class BossRuleCompiler
 
         RegisterDefaultConditions();
         RegisterDefaultCommands();
+        WardenRuleCompilerHelper.RegisterWardenRules(this);
     }
 
     public void RegisterCondition(BossConditionType conditionType, ConditionCreator creator)

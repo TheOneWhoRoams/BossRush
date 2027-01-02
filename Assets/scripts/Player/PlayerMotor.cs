@@ -54,6 +54,8 @@ public class PlayerMotor : MonoBehaviour
     private readonly PlayerRollController _rollController = new PlayerRollController();
     private readonly PlayerKnockbackStaggerHelper _staggerHelper = new PlayerKnockbackStaggerHelper();
 
+    private bool _isJumpStaminaDisabled;
+
     public bool IsInRollIFrames { get { return _rollController.IsInRollIFrames; } }
     public bool IsInRollRecovery { get { return _rollController.IsInRollRecovery; } }
     public float RollLeapProgress { get { return _rollController.RollLeapProgress; } }
@@ -64,6 +66,7 @@ public class PlayerMotor : MonoBehaviour
     public bool IsLockedOnRoll { get { return _rollController.IsLockedOnRoll; } }
     public float MoveSpeed { get { return moveSpeed; } }
     public float SprintSpeed { get { return sprintSpeed; } }
+    public bool IsJumpStaminaDisabled { get { return _isJumpStaminaDisabled; } }
 
     internal float VerticalVelocity { get { return _locomotionMotor.VerticalVelocity; } }
 
@@ -175,6 +178,11 @@ public class PlayerMotor : MonoBehaviour
         }
     }
 
+    public void SetJumpStaminaDisabled(bool disabled)
+    {
+        _isJumpStaminaDisabled = disabled;
+    }
+
     public void ApplyKnockback(Vector3 horizontalDirection, float horizontalForce, float upwardForce)
     {
         if (_stateMachine.IsDead == true)
@@ -243,9 +251,15 @@ public class PlayerMotor : MonoBehaviour
 
     private void HandleJump()
     {
+        float effectiveJumpStaminaCost = jumpStaminaCost;
+        if (_isJumpStaminaDisabled == true)
+        {
+            effectiveJumpStaminaCost = 0f;
+        }
+
         _locomotionMotor.TryJump(
             _stateMachine, _controller, _resources, cameraTransform, _input.MoveInput,
-            horizontalJumpForce, jumpHeight, jumpStaminaCost, gravity
+            horizontalJumpForce, jumpHeight, effectiveJumpStaminaCost, gravity
         );
     }
 

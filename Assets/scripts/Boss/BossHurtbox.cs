@@ -19,6 +19,7 @@ public class BossHurtbox : MonoBehaviour
     [SerializeField] private BossHurtboxZone hurtboxZone = BossHurtboxZone.LowerTrunk;
     [SerializeField] private Resources bossResources;
     [SerializeField] private BossTreeVisualController visualController;
+    [SerializeField] private WardenCombatController wardenCombat;
 
     [Header("Base Zone Multipliers")]
     [Tooltip("Scales non-weakpoint HP damage on LowerTrunk, and all HP damage on Core.")]
@@ -54,6 +55,13 @@ public class BossHurtbox : MonoBehaviour
         get { return bossResources; }
     }
 
+    public void ConfigureForWarden(Resources resources, WardenCombatController warden)
+    {
+        bossResources = resources;
+        wardenCombat = warden;
+        visualController = null;
+    }
+
     private void Awake()
     {
         if (bossResources == null)
@@ -64,6 +72,11 @@ public class BossHurtbox : MonoBehaviour
         if (visualController == null)
         {
             visualController = GetComponentInParent<BossTreeVisualController>();
+        }
+
+        if (wardenCombat == null)
+        {
+            wardenCombat = GetComponentInParent<WardenCombatController>();
         }
     }
 
@@ -79,12 +92,23 @@ public class BossHurtbox : MonoBehaviour
             return false;
         }
 
+        if (wardenCombat != null && wardenCombat.IsBarrierInvulnerable == true)
+        {
+            wardenCombat.NotifyBarrierBlockedHit();
+            return false;
+        }
+
         bool isCoreExposed = false;
         bool isStaggered = false;
         if (visualController != null)
         {
             isCoreExposed = visualController.IsCoreExposed;
             isStaggered = visualController.IsStaggered;
+        }
+
+        if (wardenCombat != null)
+        {
+            isStaggered = wardenCombat.IsStaggered;
         }
 
         if (hurtboxZone == BossHurtboxZone.Core && isCoreExposed == false)
@@ -124,11 +148,22 @@ public class BossHurtbox : MonoBehaviour
             }
         }
 
+        if (wardenCombat != null)
+        {
+            finalDamage = finalDamage * wardenCombat.IncomingDamageMultiplier;
+            finalPoise = finalPoise * wardenCombat.IncomingPoiseMultiplier;
+        }
+
         bossResources.TakeDamage(finalDamage);
 
         if (isStaggered == false && finalPoise > 0f && bossResources.IsDead() == false)
         {
             bossResources.TakePoiseDamage(finalPoise);
+        }
+
+        if (wardenCombat != null)
+        {
+            wardenCombat.NotifyHitReceived(finalDamage, finalPoise, attackKind);
         }
 
         if (isWeakpointCrit == true && visualController != null)

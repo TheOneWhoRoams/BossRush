@@ -201,7 +201,14 @@ public static class BossBlueprintSanitizer
 
             rule.windupDuration = presets.GetWindupValue(presets.GetWindupIndex(SanitizeFloat(rule.windupDuration, 1.2f, 0f, 10f)));
             rule.recoveryDuration = SanitizeFloat(rule.recoveryDuration, 1.0f, MinRecovery, MaxRecovery);
-            rule.cooldownDuration = presets.GetCooldownValue(presets.GetCooldownIndex(SanitizeFloat(rule.cooldownDuration, 4.5f, 0f, 30f)));
+            if (rule.commandType == BossCommandType.WardenAscension || rule.commandType == BossCommandType.WardenFinalMeasure)
+            {
+                rule.cooldownDuration = SanitizeFloat(rule.cooldownDuration, 26.0f, 16.0f, 36.0f);
+            }
+            else
+            {
+                rule.cooldownDuration = presets.GetCooldownValue(presets.GetCooldownIndex(SanitizeFloat(rule.cooldownDuration, 4.5f, 0f, 30f)));
+            }
             rule.damage = presets.GetDamageValue(presets.GetDamageIndex(SanitizeFloat(rule.damage, 25f, 0f, 200f)));
             rule.radius = presets.GetRadiusValue(presets.GetRadiusIndex(SanitizeFloat(rule.radius, 10f, 0f, 50f)));
             rule.poiseDamage = SanitizeFloat(rule.poiseDamage, 90f, MinPoiseDamage, MaxPoiseDamage);
@@ -304,9 +311,23 @@ public static class BossBlueprintSanitizer
 
     private static BossConditionType SanitizeConditionForPhase(BossConditionType cond, BossRulePhase phase)
     {
-        if (cond == BossConditionType.PlayerDistanceLessThan || cond == BossConditionType.PlayerDistanceGreaterThan) { return cond; }
-        if (cond == BossConditionType.OnFightStart && phase == BossRulePhase.Always) { return cond; }
-        if (cond == BossConditionType.OnEnrage && phase == BossRulePhase.EnragedOnly) { return cond; }
+        if (cond == BossConditionType.PlayerDistanceLessThan
+            || cond == BossConditionType.PlayerDistanceGreaterThan
+            || cond == BossConditionType.MirrorIsActive)
+        {
+            return cond;
+        }
+
+        if (cond == BossConditionType.OnFightStart && phase == BossRulePhase.Always)
+        {
+            return cond;
+        }
+
+        if (cond == BossConditionType.OnEnrage && phase == BossRulePhase.EnragedOnly)
+        {
+            return cond;
+        }
+
         return BossConditionType.PlayerDistanceLessThan;
     }
 

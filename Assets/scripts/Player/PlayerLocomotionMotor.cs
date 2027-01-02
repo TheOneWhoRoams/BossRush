@@ -52,7 +52,7 @@ public class PlayerLocomotionMotor
             return;
         }
 
-        if (resources != null && resources.HasStamina() == false)
+        if (resources != null && jumpStaminaCost > 0f && resources.HasStamina() == false)
         {
             return;
         }

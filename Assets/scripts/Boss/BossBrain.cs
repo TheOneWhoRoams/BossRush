@@ -11,6 +11,7 @@ public class BossBrain : MonoBehaviour
     [SerializeField] private GameObject telegraphVisualRoot;
     [SerializeField] private Material shockwaveMaterial;
     [SerializeField] private BossTreeVisualController treeVisuals;
+    [SerializeField] private WardenCombatController wardenCombat;
     [SerializeField] private CombatAudioController audioController;
     [SerializeField] private BossArenaAtmosphereController atmosphereController;
 
@@ -46,6 +47,7 @@ public class BossBrain : MonoBehaviour
     public BossHealPunishMode ActiveHealPunishMode { get { if (_commandRunner == null) { return BossHealPunishMode.Off; } return _commandRunner.ActiveHealPunishMode; } }
     public BossPaceMode ActivePaceMode { get { if (_commandRunner == null) { return BossPaceMode.Normal; } return _commandRunner.ActivePaceMode; } }
     public float RemainingNeutralLockout { get { if (_commandRunner == null) { return 0f; } return _commandRunner.GetRemainingNeutralLockout(Time.time); } }
+    public BossContext ActiveContext { get { if (_bootstrap == null) { return null; } return _bootstrap.Context; } }
 
     public event Action OnPhase2Triggered;
 
@@ -69,6 +71,8 @@ public class BossBrain : MonoBehaviour
             treeVisuals.OnStaggerRecovered += HandleStaggerRecovered;
         }
 
+        if (wardenCombat != null) { wardenCombat.OnStaggerRecovered += HandleStaggerRecovered; }
+
         if (_bootstrap != null && _bootstrap.PlayerHealing != null)
         {
             _bootstrap.PlayerHealing.OnHealStarted += HandlePlayerHealStarted;
@@ -88,6 +92,8 @@ public class BossBrain : MonoBehaviour
         {
             treeVisuals.OnStaggerRecovered -= HandleStaggerRecovered;
         }
+
+        if (wardenCombat != null) { wardenCombat.OnStaggerRecovered -= HandleStaggerRecovered; }
 
         if (_bootstrap != null && _bootstrap.PlayerHealing != null)
         {
@@ -238,7 +244,7 @@ public class BossBrain : MonoBehaviour
             transform, gameObject.name,
             ref bossOrigin, ref bossResources, ref playerTransform, ref playerStateMachine,
             telegraphVisualRoot, shockwaveMaterial,
-            ref treeVisuals, ref audioController, ref atmosphereController,
+            ref treeVisuals, ref wardenCombat, ref audioController, ref atmosphereController,
             damageableLayers, overlapBufferSize, shockwaveGroundOffsetY
         );
 
@@ -250,7 +256,8 @@ public class BossBrain : MonoBehaviour
         {
             lockTarget = gameObject.AddComponent<LockOnTarget>();
         }
-        lockTarget.ConfigureForBossTree(bossResources, treeVisuals);
+        if (wardenCombat != null) { lockTarget.ConfigureForWarden(bossResources, wardenCombat); }
+        else { lockTarget.ConfigureForBossTree(bossResources, treeVisuals); }
 
         _isInitialized = true;
     }
@@ -324,6 +331,10 @@ public class BossBrain : MonoBehaviour
         {
             treeVisuals.TriggerStagger(playerTransform);
         }
+        else if (wardenCombat != null)
+        {
+            wardenCombat.TriggerStagger();
+        }
         else
         {
             _isStaggered = false;
@@ -364,7 +375,7 @@ public class BossBrain : MonoBehaviour
         _isPhase2 = true;
         BossContext context = null;
         if (_bootstrap != null) { context = _bootstrap.Context; }
-        _commandRunner.SpecialTriggers.ActivatePhase2(context, treeVisuals);
+        _commandRunner.SpecialTriggers.ActivatePhase2(context, treeVisuals, wardenCombat);
 
         if (OnPhase2Triggered != null) { OnPhase2Triggered.Invoke(); }
     }

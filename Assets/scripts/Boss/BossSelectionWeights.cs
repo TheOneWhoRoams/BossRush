@@ -17,6 +17,15 @@ public class BossSelectionWeights
     [Min(0f)] public float roundRobinBeamsWeight = 0.95f;
     [Min(0f)] public float buzzsawCoreWeight = 0.95f;
 
+    [Header("Crystalline Warden Base Weights")]
+    [Min(0f)] public float wardenSpearRushWeight = 1.25f;
+    [Min(0f)] public float wardenJavelinThrowWeight = 1.15f;
+    [Min(0f)] public float wardenCavalryChargeWeight = 0.95f;
+    [Min(0f)] public float wardenReflectedLaserWeight = 1.20f;
+    [Min(0f)] public float wardenShardAssaultWeight = 1.05f;
+    [Min(0f)] public float wardenAscensionWeight = 0.85f;
+    [Min(0f)] public float wardenFinalMeasureWeight = 0.80f;
+
     [Header("Priority & Anti-Spam")]
     [Range(0.1f, 1.0f)] public float priorityRankFalloff = 0.78f;
     [Range(0f, 1.0f)] public float consecutiveRepeatMultiplier = 0.20f;
@@ -59,6 +68,41 @@ public class BossSelectionWeights
         if (commandType == BossCommandType.BuzzsawCore)
         {
             return ClampNonNegative(buzzsawCoreWeight);
+        }
+
+        if (commandType == BossCommandType.WardenSpearRush)
+        {
+            return ClampNonNegative(wardenSpearRushWeight);
+        }
+
+        if (commandType == BossCommandType.WardenJavelinThrow)
+        {
+            return ClampNonNegative(wardenJavelinThrowWeight);
+        }
+
+        if (commandType == BossCommandType.WardenCavalryCharge)
+        {
+            return ClampNonNegative(wardenCavalryChargeWeight);
+        }
+
+        if (commandType == BossCommandType.WardenReflectedLaser)
+        {
+            return ClampNonNegative(wardenReflectedLaserWeight);
+        }
+
+        if (commandType == BossCommandType.WardenShardAssault)
+        {
+            return ClampNonNegative(wardenShardAssaultWeight);
+        }
+
+        if (commandType == BossCommandType.WardenAscension)
+        {
+            return ClampNonNegative(wardenAscensionWeight);
+        }
+
+        if (commandType == BossCommandType.WardenFinalMeasure)
+        {
+            return ClampNonNegative(wardenFinalMeasureWeight);
         }
 
         return ClampNonNegative(radialShockwaveWeight);

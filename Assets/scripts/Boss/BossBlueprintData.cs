@@ -6,7 +6,8 @@ public enum BossConditionType
     PlayerDistanceLessThan = 0,
     PlayerDistanceGreaterThan = 1,
     OnEnrage = 2,
-    OnFightStart = 3
+    OnFightStart = 3,
+    MirrorIsActive = 4
 }
 
 public enum BossCommandType
@@ -18,7 +19,14 @@ public enum BossCommandType
     Bloom = 4,
     GlyphRupture = 5,
     RoundRobinBeams = 6,
-    BuzzsawCore = 7
+    BuzzsawCore = 7,
+    WardenReflectedLaser = 100,
+    WardenJavelinThrow = 101,
+    WardenShardAssault = 102,
+    WardenSpearRush = 103,
+    WardenCavalryCharge = 104,
+    WardenAscension = 105,
+    WardenFinalMeasure = 106
 }
 
 public enum BossRulePhase
@@ -109,6 +117,7 @@ public class BossRuleData
     public float knockbackForce = 18f;
     public float knockbackUpwardForce = 6f;
     public int threatCost = 10;
+    public bool placesMirror = false;
 }
 
 [Serializable]

@@ -10,6 +10,7 @@ public class LockOnTarget : MonoBehaviour
     [SerializeField] private Vector3 lockAnchorOffset = new Vector3(0f, 1.5f, 0f);
     [SerializeField] private Resources targetResources;
     [SerializeField] private BossTreeVisualController bossTreeVisuals;
+    [SerializeField] private WardenCombatController wardenCombat;
     [SerializeField] private float treeStandingHeightOffset = 2.15f;
     [SerializeField] private float treeAnchorBlendSpeed = 10f;
 
@@ -52,6 +53,11 @@ public class LockOnTarget : MonoBehaviour
                 return bossTreeVisuals.IsPhase2;
             }
 
+            if (wardenCombat != null)
+            {
+                return wardenCombat.IsPhase2;
+            }
+
             return false;
         }
     }
@@ -68,6 +74,14 @@ public class LockOnTarget : MonoBehaviour
                 }
             }
 
+            if (wardenCombat != null)
+            {
+                if (wardenCombat.IsStaggered == true)
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
     }
@@ -79,6 +93,11 @@ public class LockOnTarget : MonoBehaviour
             if (bossTreeVisuals != null)
             {
                 return bossTreeVisuals.IsStaggered;
+            }
+
+            if (wardenCombat != null)
+            {
+                return wardenCombat.IsStaggered;
             }
 
             return false;
@@ -131,6 +150,16 @@ public class LockOnTarget : MonoBehaviour
     {
         targetResources = resources;
         bossTreeVisuals = treeVisuals;
+        wardenCombat = null;
+        _isForceInvalid = false;
+        _hasSmoothedPos = false;
+    }
+
+    public void ConfigureForWarden(Resources resources, WardenCombatController warden)
+    {
+        targetResources = resources;
+        wardenCombat = warden;
+        bossTreeVisuals = null;
         _isForceInvalid = false;
         _hasSmoothedPos = false;
     }
@@ -141,6 +170,7 @@ public class LockOnTarget : MonoBehaviour
         lockAnchorOffset = offset;
         targetResources = resources;
         bossTreeVisuals = null;
+        wardenCombat = null;
         _isForceInvalid = false;
         _hasSmoothedPos = false;
     }
@@ -200,6 +230,11 @@ public class LockOnTarget : MonoBehaviour
             }
         }
 
+        if (wardenCombat != null)
+        {
+            return wardenCombat.GetLockWorldPosition();
+        }
+
         if (customLockAnchor != null)
         {
             return customLockAnchor.position + lockAnchorOffset;
@@ -222,6 +257,11 @@ public class LockOnTarget : MonoBehaviour
         if (bossTreeVisuals == null)
         {
             bossTreeVisuals = GetComponent<BossTreeVisualController>();
+        }
+
+        if (wardenCombat == null)
+        {
+            wardenCombat = GetComponent<WardenCombatController>();
         }
     }
 }

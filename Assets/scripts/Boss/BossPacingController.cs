@@ -219,6 +219,41 @@ public class BossPacingController
             return 1.45f;
         }
 
+        if (commandType == BossCommandType.WardenSpearRush)
+        {
+            return 1.05f;
+        }
+
+        if (commandType == BossCommandType.WardenJavelinThrow)
+        {
+            return 1.10f;
+        }
+
+        if (commandType == BossCommandType.WardenReflectedLaser)
+        {
+            return 1.35f;
+        }
+
+        if (commandType == BossCommandType.WardenShardAssault)
+        {
+            return 1.65f;
+        }
+
+        if (commandType == BossCommandType.WardenCavalryCharge)
+        {
+            return 1.50f;
+        }
+
+        if (commandType == BossCommandType.WardenAscension)
+        {
+            return 1.80f;
+        }
+
+        if (commandType == BossCommandType.WardenFinalMeasure)
+        {
+            return 1.90f;
+        }
+
         return 1.35f;
     }
 

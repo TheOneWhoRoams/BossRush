@@ -12,6 +12,7 @@ public class BossBrainBootstrap
     private BossVolatilePool _volatilePool;
     private BossBloomVariantHazards _bloomVariantHazards;
     private PlayerHealing _playerHealing;
+    private WardenCombatController _wardenCombat;
 
     public BossContext Context
     {
@@ -38,6 +39,7 @@ public class BossBrainBootstrap
         GameObject telegraphVisualRoot,
         Material shockwaveMaterial,
         ref BossTreeVisualController treeVisuals,
+        ref WardenCombatController wardenCombat,
         ref CombatAudioController audioController,
         ref BossArenaAtmosphereController atmosphereController,
         LayerMask damageableLayers,
@@ -51,9 +53,16 @@ public class BossBrainBootstrap
             ref playerTransform,
             ref playerStateMachine,
             ref treeVisuals,
+            ref wardenCombat,
             ref audioController,
             ref atmosphereController
         );
+
+        _wardenCombat = wardenCombat;
+        if (_wardenCombat != null)
+        {
+            _wardenCombat.EnsureInitialized();
+        }
 
         Renderer[] telegraphRenderers = CollectTelegraphRenderers(telegraphVisualRoot);
 
@@ -102,7 +111,8 @@ public class BossBrainBootstrap
             _bloomVariantHazards,
             bloomSpawnPoints,
             audioController,
-            atmosphereController
+            atmosphereController,
+            _wardenCombat
         );
 
         _context.SetTelegraphVisualEnabled(false);
@@ -116,6 +126,19 @@ public class BossBrainBootstrap
         if (activeSession != null && activeSession.HasCustomBlueprint == true)
         {
             return activeSession.ActiveBlueprint;
+        }
+
+        if (_wardenCombat != null)
+        {
+            if (defaultBlueprint != null
+                && defaultBlueprint.bossArchetype == BossArchetypeId.CrystallineWarden
+                && defaultBlueprint.rules != null
+                && defaultBlueprint.rules.Count > 0)
+            {
+                return defaultBlueprint;
+            }
+
+            return BossDefaultBlueprintFactory.CreateDefaultForArchetype(BossArchetypeId.CrystallineWarden);
         }
 
         if (defaultBlueprint != null && defaultBlueprint.rules != null && defaultBlueprint.rules.Count > 0)
@@ -176,6 +199,11 @@ public class BossBrainBootstrap
         {
             _bloomVariantHazards.ClearAll();
         }
+
+        if (_wardenCombat != null)
+        {
+            _wardenCombat.ClearAllEffects();
+        }
     }
 
     public void ResetStateForStop(BossTreeVisualController treeVisuals)
@@ -192,6 +220,11 @@ public class BossBrainBootstrap
             treeVisuals.SetCoreExposed(false);
             treeVisuals.ResetUpperTrunkToRest();
             treeVisuals.ResetCoreAndBarkToRest();
+        }
+
+        if (_wardenCombat != null)
+        {
+            _wardenCombat.ResetForStop();
         }
 
         ClearHazards();
@@ -236,6 +269,7 @@ public class BossBrainBootstrap
 
         _context = null;
         _playerHealing = null;
+        _wardenCombat = null;
     }
 
     private void ResolveFallbackReferences(
@@ -245,6 +279,7 @@ public class BossBrainBootstrap
         ref Transform playerTransform,
         ref PlayerStateMachine playerStateMachine,
         ref BossTreeVisualController treeVisuals,
+        ref WardenCombatController wardenCombat,
         ref CombatAudioController audioController,
         ref BossArenaAtmosphereController atmosphereController)
     {
@@ -261,6 +296,11 @@ public class BossBrainBootstrap
         if (treeVisuals == null)
         {
             treeVisuals = ownerTransform.GetComponent<BossTreeVisualController>();
+        }
+
+        if (wardenCombat == null)
+        {
+            wardenCombat = ownerTransform.GetComponent<WardenCombatController>();
         }
 
         if (playerTransform == null && playerStateMachine != null)
@@ -296,6 +336,11 @@ public class BossBrainBootstrap
         BossTreeVisualController treeVisuals,
         Transform[] bloomSpawnPoints)
     {
+        if (_wardenCombat != null)
+        {
+            return;
+        }
+
         Vector3 trunkCenterXZ = new Vector3(bossOrigin.position.x, 0f, bossOrigin.position.z);
         float arenaFloorY = ownerTransform.position.y;
 

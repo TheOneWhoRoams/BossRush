@@ -144,6 +144,73 @@ public static class BossAttackTuningSpec
             return spec;
         }
 
+        if (commandType == BossCommandType.WardenReflectedLaser)
+        {
+            spec.ShowSize = false;
+            spec.LockedSizeThreat = 5;
+            return spec;
+        }
+
+        if (commandType == BossCommandType.WardenJavelinThrow)
+        {
+            spec.ShowSize = false;
+            spec.LockedSizeThreat = 4;
+            return spec;
+        }
+
+        if (commandType == BossCommandType.WardenShardAssault)
+        {
+            spec.SizeFieldHeader = "SHARD SPREAD";
+            spec.SizeTooltipTitle = "Shard Spread";
+            spec.SizeTooltipBody = "How wide the crystal shard barrage fans across the arena.";
+            spec.SmallOptionLabel = "Narrow";
+            spec.MediumOptionLabel = "Medium";
+            spec.LargeOptionLabel = "Wide";
+            return spec;
+        }
+
+        if (commandType == BossCommandType.WardenSpearRush)
+        {
+            spec.SizeFieldHeader = "REACH";
+            spec.SizeTooltipTitle = "Lunge Reach";
+            spec.SizeTooltipBody = "How far the Warden surges forward during the crystalline spear thrust.";
+            spec.SmallOptionLabel = "Short";
+            spec.MediumOptionLabel = "Medium";
+            spec.LargeOptionLabel = "Long";
+            return spec;
+        }
+
+        if (commandType == BossCommandType.WardenCavalryCharge)
+        {
+            spec.SizeFieldHeader = "CHARGE WIDTH";
+            spec.SizeTooltipTitle = "Charge Width";
+            spec.SizeTooltipBody = "How wide the crystalline cavalry stampede sweeps across the arena.";
+            spec.SmallOptionLabel = "Narrow";
+            spec.MediumOptionLabel = "Medium";
+            spec.LargeOptionLabel = "Wide";
+            return spec;
+        }
+
+        if (commandType == BossCommandType.WardenAscension)
+        {
+            spec.ShowWindup = false;
+            spec.LockedWindupThreat = 2;
+            spec.SizeFieldHeader = "BLAST SIZE";
+            spec.SizeTooltipTitle = "Impact Radius";
+            spec.SizeTooltipBody = "How wide the aerial descent shockwave spreads when the Warden crashes down.";
+            return spec;
+        }
+
+        if (commandType == BossCommandType.WardenFinalMeasure)
+        {
+            spec.ShowWindup = false;
+            spec.LockedWindupThreat = 2;
+            spec.SizeFieldHeader = "WAVE SIZE";
+            spec.SizeTooltipTitle = "Shockwave Reach";
+            spec.SizeTooltipBody = "How far the prismatic detonation waves expand across the sanctuary floor.";
+            return spec;
+        }
+
         // RadialShockwave
         spec.SizeFieldHeader = "BLAST SIZE";
         spec.SizeTooltipTitle = "Blast Size";

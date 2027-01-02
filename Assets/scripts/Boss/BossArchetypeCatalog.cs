@@ -326,8 +326,23 @@ public static class BossArchetypeCatalog
 
     private static void RegisterCrystallineWarden()
     {
-        List<BossCommandType> commands = new List<BossCommandType>(0);
-        List<string> labels = new List<string>(0);
+        List<BossCommandType> commands = new List<BossCommandType>(7);
+        commands.Add(BossCommandType.WardenReflectedLaser);
+        commands.Add(BossCommandType.WardenJavelinThrow);
+        commands.Add(BossCommandType.WardenShardAssault);
+        commands.Add(BossCommandType.WardenSpearRush);
+        commands.Add(BossCommandType.WardenCavalryCharge);
+        commands.Add(BossCommandType.WardenAscension);
+        commands.Add(BossCommandType.WardenFinalMeasure);
+
+        List<string> labels = new List<string>(7);
+        labels.Add("Reflected Laser");
+        labels.Add("Javelin Throw");
+        labels.Add("Shard Assault");
+        labels.Add("Spear Rush");
+        labels.Add("Calling in the Cavalry");
+        labels.Add("Ascension");
+        labels.Add("Final Measure");
 
         BossArchetypeDefinition def = new BossArchetypeDefinition(
             BossArchetypeId.CrystallineWarden,
@@ -345,9 +360,9 @@ public static class BossArchetypeCatalog
             36f,
             commands,
             labels,
-            BossCommandType.RadialShockwave,
-            BossCommandType.RadialShockwave,
-            BossCommandType.RadialShockwave
+            BossCommandType.WardenSpearRush,
+            BossCommandType.WardenSpearRush,
+            BossCommandType.WardenJavelinThrow
         );
 
         _definitions.Add(def);

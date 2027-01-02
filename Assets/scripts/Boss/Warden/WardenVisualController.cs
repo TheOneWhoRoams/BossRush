@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class WardenVisualController : MonoBehaviour
 {
@@ -10,7 +9,7 @@ public class WardenVisualController : MonoBehaviour
     [SerializeField] private float staggerSpread = 0.11f;
     [SerializeField] private bool enableFlightTrails = true;
     [SerializeField, Range(0.20f, 1.00f)] private float crystalOpacity = 0.60f;
-    [SerializeField] private WardenModelArchetype modelArchetype = WardenModelArchetype.JadeGolem;
+    [SerializeField] private WardenModelArchetype modelArchetype = WardenModelArchetype.SwordArray;
     [SerializeField] private WardenMaterialPresetId materialPreset = WardenMaterialPresetId.StylizedMatCapJade;
 
     [Header("Inspection")]
@@ -20,6 +19,7 @@ public class WardenVisualController : MonoBehaviour
     [SerializeField] private float walkTestSpeed = 2.1f;
     [SerializeField] private float walkTestRadius = 6.5f;
     [SerializeField] private Transform playerTransform;
+    [SerializeField] private WardenGateSealController gateSeal;
 
     private WardenCrystalMeshBuilder _meshBuilder;
     private WardenPlateMotionController _motionController;
@@ -71,7 +71,6 @@ public class WardenVisualController : MonoBehaviour
     private void Update()
     {
         EnsureBuilt();
-        if (_debugOverlay != null) { _debugOverlay.HandleHotkeys(this, showDebugOverlay); }
 
         if (_isWalkTestActive == true)
         {
@@ -224,8 +223,9 @@ public class WardenVisualController : MonoBehaviour
 
     public void ToggleModelArchetype()
     {
-        if (modelArchetype == WardenModelArchetype.JadeGolem) { SetModelArchetype(WardenModelArchetype.LegacySpire); }
-        else { SetModelArchetype(WardenModelArchetype.JadeGolem); }
+        if (modelArchetype == WardenModelArchetype.SwordArray) { SetModelArchetype(WardenModelArchetype.JadeGolem); }
+        else if (modelArchetype == WardenModelArchetype.JadeGolem) { SetModelArchetype(WardenModelArchetype.LegacySpire); }
+        else { SetModelArchetype(WardenModelArchetype.SwordArray); }
     }
 
     public void SetMaterialPreset(WardenMaterialPresetId preset)
@@ -255,6 +255,8 @@ public class WardenVisualController : MonoBehaviour
     {
         _isEnrageGlowPreview = enabled;
         ApplyCurrentMaterialLook();
+        if (gateSeal == null) { gateSeal = Object.FindAnyObjectByType<WardenGateSealController>(); }
+        if (gateSeal != null) { gateSeal.SetEnrageAbsorbed(enabled, this); }
     }
 
     private void ApplyCurrentMaterialLook()

@@ -9,6 +9,11 @@ public static class BossDefaultBlueprintFactory
             return CreateDefaultVerticalSlice();
         }
 
+        if (archetype == BossArchetypeId.CrystallineWarden)
+        {
+            return CreateDefaultCrystallineWarden();
+        }
+
         BossArchetypeDefinition def = BossArchetypeCatalog.Get(archetype);
         BossBlueprintData blueprint = new BossBlueprintData();
         blueprint.bossArchetype = archetype;
@@ -30,6 +35,11 @@ public static class BossDefaultBlueprintFactory
         blueprint.paceMode = BossPaceMode.Normal;
         blueprint.rules = new List<BossRuleData>();
         return blueprint;
+    }
+
+    public static BossBlueprintData CreateDefaultCrystallineWarden()
+    {
+        return WardenDefaultBlueprintFactory.CreateDefaultCrystallineWarden();
     }
 
     public static BossBlueprintData CreateDefaultVerticalSlice()
