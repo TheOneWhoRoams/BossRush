@@ -5,7 +5,7 @@ public class WardenSpearRushCommand : IBossCommand
 {
     private const float MaxEngageDuration = 0.60f;
     private const float EngageStopDistance = 5.00f;
-    private const float InitialTellDuration = 0.24f;
+    private const float InitialTellDuration = 0.40f;
     private const float CloseBranchMaxDistance = 8.40f;
     private const float MidComboThrowDistance = 8.80f;
     private const float StabActiveDuration = 0.24f;
@@ -99,12 +99,12 @@ public class WardenSpearRushCommand : IBossCommand
 
     private IEnumerator ExecuteCloseMeleeBranch(BossContext context, WardenCombatController combat, WardenVisualController visuals, WardenMirrorManager mirrors, WardenAttackVfxPool vfx)
     {
-        float stab1Windup = Mathf.Max(0.32f, 0.42f * context.ActiveWindupMultiplier);
+        float stab1Windup = Mathf.Max(0.48f, 0.58f * context.ActiveWindupMultiplier);
         IEnumerator stab1 = ExecuteSpearStab(context, combat, vfx, stab1Windup, 1.85f, 2.65f, 2.10f, 5.10f, _damage * 0.75f, _poiseDamage * 0.70f, _knockbackForce * 0.65f, _knockbackUpwardForce * 0.45f);
         while (stab1.MoveNext() == true) { yield return stab1.Current; }
 
         float beatElapsed = 0f;
-        while (beatElapsed < 0.16f)
+        while (beatElapsed < 0.24f)
         {
             beatElapsed = beatElapsed + Time.deltaTime;
             FacePlayerIfAvailable(context, combat, 420f, Time.deltaTime);
@@ -119,9 +119,17 @@ public class WardenSpearRushCommand : IBossCommand
             yield break;
         }
 
-        float stab2Windup = Mathf.Max(0.28f, 0.36f * context.ActiveWindupMultiplier);
+        float stab2Windup = Mathf.Max(0.36f, 0.44f * context.ActiveWindupMultiplier);
         IEnumerator stab2 = ExecuteSpearStab(context, combat, vfx, stab2Windup, 2.05f, 3.05f, 2.35f, 5.50f, _damage * 0.80f, _poiseDamage * 0.75f, _knockbackForce * 0.75f, _knockbackUpwardForce * 0.50f);
         while (stab2.MoveNext() == true) { yield return stab2.Current; }
+
+        float quakeBeat = 0f;
+        while (quakeBeat < 0.14f)
+        {
+            quakeBeat = quakeBeat + Time.deltaTime;
+            FacePlayerIfAvailable(context, combat, 320f, Time.deltaTime);
+            yield return null;
+        }
 
         IEnumerator orbQuake = WardenOrbQuakeHelper.ExecuteOrbEarthquakeSlam(
             context, combat, visuals, vfx, _damage, _poiseDamage, _knockbackForce, _knockbackUpwardForce

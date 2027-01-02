@@ -7,15 +7,15 @@ public class WardenCavalryChargeCommand : IBossCommand
     private const float WindupTrackRatio = 0.65f;
     private const float LaneLength = 24.0f;
     private const float LaneWidth = 4.6f;
-    private const float ChargeSpeed = 23.5f;
+    private const float ChargeSpeed = 54.0f;
     private const float PlazaEdgeMargin = 2.4f;
     private const float TrampleHitRadius = 2.4f;
-    private const float CleaveTriggerPlayerDistance = 5.5f;
-    private const float CleaveTriggerLaneRatio = 0.55f;
+    private const float CleaveTriggerPlayerDistance = 7.5f;
+    private const float CleaveTriggerLaneRatio = 0.45f;
     private const float DefaultCleaveRadius = 5.6f;
-    private const float CleaveActiveHitDuration = 0.16f;
-    private const float CleaveVisualDuration = 0.28f;
-    private const float DecelerationDuration = 0.38f;
+    private const float CleaveActiveHitDuration = 0.14f;
+    private const float CleaveVisualDuration = 0.22f;
+    private const float DecelerationDuration = 0.26f;
     private const float MinRecoveryDuration = 0.50f;
 
     private readonly float _windupDuration;
@@ -97,6 +97,8 @@ public class WardenCavalryChargeCommand : IBossCommand
 
                 wardenCombat.FaceTargetOnPlaza(startPos + (chargeDir * LaneLength), 720f, dt);
                 float lockT = Mathf.Clamp01((windupElapsed - trackEndTime) / Mathf.Max(0.05f, windup - trackEndTime));
+                float coil = lockT * lockT * (3.0f - (2.0f * lockT));
+                wardenCombat.SetCommandRigOffset(new Vector3(0f, 0.16f * coil, -1.05f * coil), Quaternion.Euler(-8.0f * coil, 0f, 0f));
                 pulse01 = 0.65f + (0.35f * Mathf.Abs(Mathf.Sin(lockT * Mathf.PI * 3.0f)));
             }
 
@@ -114,6 +116,8 @@ public class WardenCavalryChargeCommand : IBossCommand
 
         BossCombatHitHelper.ClearHitTargets(context);
         context.PlayAudioAt(CombatAudioCueId.BossRootSweepWhoosh, bossTransform.position);
+        context.PlayAudioAt(CombatAudioCueId.BossFocusBeamFire, bossTransform.position);
+        wardenCombat.SetCommandRigOffset(new Vector3(0f, -0.18f, 0.55f), Quaternion.Euler(12.0f, 0f, 0f));
 
         float travelled = 0f;
         float chargeElapsed = 0f;
@@ -130,15 +134,16 @@ public class WardenCavalryChargeCommand : IBossCommand
             float step = ChargeSpeed * dt;
             if (travelled + step > plannedDistance) { step = plannedDistance - travelled; }
 
+            Vector3 prevPos = currentPos;
             Vector3 nextPos = wardenCombat.ClampToPlaza(currentPos + (chargeDir * step), PlazaEdgeMargin);
-            float actualStep = Vector3.Distance(new Vector3(currentPos.x, 0f, currentPos.z), new Vector3(nextPos.x, 0f, nextPos.z));
+            float actualStep = Vector3.Distance(new Vector3(prevPos.x, 0f, prevPos.z), new Vector3(nextPos.x, 0f, nextPos.z));
             currentPos = nextPos;
             bossTransform.position = currentPos;
             wardenCombat.FaceTargetOnPlaza(currentPos + (chargeDir * 10.0f), 720f, dt);
             travelled = travelled + Mathf.Max(actualStep, step * 0.25f);
 
             UpdateChargeLaneFade(vfx, startPos, chargeDir, floorY, chargeElapsed);
-            ApplyTrampleHit(context, currentPos);
+            ApplyTrampleHit(context, prevPos, currentPos);
 
             if (_placesMirror == true && mirrorSpawned == false && travelled >= plannedDistance * 0.50f)
             {
@@ -184,7 +189,11 @@ public class WardenCavalryChargeCommand : IBossCommand
             float dt = Time.deltaTime;
             decelElapsed = decelElapsed + dt;
             float decelT = Mathf.Clamp01(decelElapsed / DecelerationDuration);
-            float currentSpeed = Mathf.Lerp(ChargeSpeed * 0.65f, 0f, decelT);
+            float currentSpeed = Mathf.Lerp(ChargeSpeed * 0.34f, 0f, decelT);
+            wardenCombat.SetCommandRigOffset(
+                new Vector3(0f, Mathf.Lerp(-0.18f, 0f, decelT), Mathf.Lerp(0.55f, 0f, decelT)),
+                Quaternion.Euler(Mathf.Lerp(-7.0f, 0f, decelT), 0f, 0f)
+            );
 
             if (currentSpeed > 0.05f)
             {
@@ -211,6 +220,7 @@ public class WardenCavalryChargeCommand : IBossCommand
             yield return null;
         }
 
+        wardenCombat.ClearCommandRigOffset();
         if (vfx != null) { vfx.HideCavalry(); }
         if (dismounted == false && visuals != null) { visuals.TransitionToForm(WardenFormId.Sentinel); }
 
@@ -243,16 +253,17 @@ public class WardenCavalryChargeCommand : IBossCommand
         if (context == null) { return; }
         context.SetInterruptibleRecovery(false);
         context.StopBossAudioLoop();
-        if (context.WardenCombat != null) { context.WardenCombat.ResetCombatStateModifiers(); }
+        if (context.WardenCombat != null) { context.WardenCombat.ClearCommandRigOffset(); context.WardenCombat.ResetCombatStateModifiers(); }
         if (context.WardenVfx != null) { context.WardenVfx.HideCavalry(); }
         if (context.WardenVisuals != null) { context.WardenVisuals.TransitionToForm(WardenFormId.Sentinel); }
     }
 
-    private void ApplyTrampleHit(BossContext context, Vector3 currentPos)
+    private void ApplyTrampleHit(BossContext context, Vector3 prevPos, Vector3 currentPos)
     {
-        Vector3 trampleCenter = currentPos + (Vector3.up * 1.45f);
-        BossCombatHitHelper.ApplyOverlapSphereHit(
-            context, trampleCenter, TrampleHitRadius, currentPos,
+        Vector3 p0 = prevPos + (Vector3.up * 1.45f);
+        Vector3 p1 = currentPos + (Vector3.up * 1.45f);
+        BossCombatHitHelper.ApplyOverlapCapsuleHit(
+            context, p0, p1, TrampleHitRadius, currentPos,
             _damage * 0.85f, _poiseDamage * 0.85f, _knockbackForce, _knockbackUpwardForce, true
         );
     }
